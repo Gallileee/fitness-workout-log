@@ -102,9 +102,10 @@ function query(table) {
 
   function run() {
     if (state.action === "insert") {
-      const row = { ...state.payload, id: nextId++ }
-      setRows([row, ...rows()])
-      return ok(state.single ? row : [row])
+      // Like PostgREST, insert takes one row or an array of rows.
+      const inserted = [state.payload].flat().map((payload) => ({ ...payload, id: nextId++ }))
+      setRows([...inserted, ...rows()])
+      return ok(state.single ? inserted[0] : inserted)
     }
     if (state.action === "upsert") {
       // onConflict may name several columns ("user_id,week_start"), like a composite key.

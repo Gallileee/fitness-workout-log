@@ -1,0 +1,213 @@
+// src/lib/csvImport.js
+// Reads a CSV file back into workouts: the app's own export (see csvExport.js),
+// also after it was opened and saved in Excel or Google Sheets. Pure functions,
+// tested with Vitest; the file picker and the preview are in Settings.
+//
+// The import is all or nothing: if any row is wrong, nothing is imported and
+// the errors name the line, so the owner can fix the file and try again.
+// Workouts that are already in the account (same date, type and exercises) are
+// skipped, so importing the same file twice doesn't double the history.
+import { CSV_COLUMNS } from "./csvExport.js"
+import { parseLocalDate } from "./stats.js"
+import { WORKOUT_TYPES } from "./workoutTypes.js"
+
+export const MAX_IMPORT_BYTES = 1024 * 1024
+export const MAX_IMPORT_WORKOUTS = 2000
+// More than this many errors are summarised, so a wrong file doesn't flood the page.
+export const MAX_REPORTED_ERRORS = 5
+
+const TYPES = new Set(WORKOUT_TYPES.map((t) => t.value))
+
+// Splits CSV text into rows of fields (RFC 4180): quoted fields may contain the
+// delimiter, line breaks and doubled quotes; lines end in CRLF or LF. Each row
+// remembers the line it starts on, for error messages. Throws on a quote that
+// is never closed.
+export function parseCsv(text, delimiter = ",") {
+  const rows = []
+  let row = []
+  let field = ""
+  let quoted = false
+  let line = 1
+  let rowLine = 1
+  let i = 0
+  const s = String(text ?? "").replace(/^\uFEFF/, "")
+
+  const endField = () => {
+    row.push(field)
+    field = ""
+  }
+  const endRow = () => {
+    endField()
+    // A blank line (one empty field) is not a row.
+    if (!(row.length === 1 && row[0] === "")) rows.push({ line: rowLine, fields: row })
+    row = []
+  }
+
+  while (i < s.length) {
+    const c = s[i]
+    if (quoted) {
+      if (c === '"') {
+        if (s[i + 1] === '"') {
+          field += '"'
+          i += 2
+          continue
+        }
+        quoted = false
+      } else {
+        if (c === "\n") line++
+        field += c
+      }
+      i++
+      continue
+    }
+    if (c === '"' && field === "") {
+      quoted = true
+    } else if (c === delimiter) {
+      endField()
+    } else if (c === "\r" && s[i + 1] === "\n") {
+      // CRLF: the \n ends the row on the next step.
+    } else if (c === "\n" || c === "\r") {
+      endRow()
+      line++
+      rowLine = line
+    } else {
+      field += c
+    }
+    i++
+  }
+  if (quoted) throw new Error(`Řádek ${rowLine}: uvozovky nejsou uzavřené.`)
+  if (field !== "" || row.length) endRow()
+  return rows
+}
+
+// Excel in a Czech locale saves CSV with semicolons; the header tells which one it is.
+export function detectDelimiter(text) {
+  const header = String(text ?? "").replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0]
+  const count = (ch) => header.split(ch).length - 1
+  return count(";") > count(",") ? ";" : ","
+}
+
+// The export puts an apostrophe before cells a spreadsheet would run as a
+// formula; this takes it off again.
+function unescapeText(value) {
+  const s = value.trim()
+  return /^'[=+\-@\t\r]/.test(s) ? s.slice(1) : s
+}
+
+// A number cell, also with a decimal comma (87,5) as a Czech spreadsheet saves it.
+function parseNumber(value) {
+  const s = value.trim().replace(",", ".")
+  if (s === "" || !/^-?\d+(\.\d+)?$/.test(s)) return null
+  return Number(s)
+}
+
+function exerciseFrom(fields, col, errors, line) {
+  const name = unescapeText(fields[col.exercise] ?? "")
+  const raw = { sets: fields[col.sets] ?? "", reps: fields[col.reps] ?? "", weight: fields[col.weight_kg] ?? "" }
+  if (!name) {
+    if (raw.sets.trim() || raw.reps.trim() || raw.weight.trim()) errors.push({ line, message: "chybí název cviku." })
+    return null
+  }
+  const sets = parseNumber(raw.sets)
+  const reps = parseNumber(raw.reps)
+  const weight = parseNumber(raw.weight)
+  if (!Number.isInteger(sets) || sets < 1) errors.push({ line, message: `série musí být celé číslo od 1 (je „${raw.sets}“).` })
+  else if (!Number.isInteger(reps) || reps < 1) errors.push({ line, message: `opakování musí být celé číslo od 1 (je „${raw.reps}“).` })
+  else if (weight === null || weight < 0) errors.push({ line, message: `váha musí být číslo od 0 v kg (je „${raw.weight}“).` })
+  else return { name, sets, reps, weight }
+  return null
+}
+
+// Parses the CSV text into { workouts, errors }. Workouts come back oldest
+// first, each as { date, type, note, exercises }, without ids. Consecutive
+// rows with the same date, type and note are one workout, as the export
+// writes them.
+export function csvToWorkouts(text) {
+  const errors = []
+  let rows
+  try {
+    rows = parseCsv(text, detectDelimiter(text))
+  } catch (err) {
+    return { workouts: [], errors: [{ line: null, message: err.message }] }
+  }
+  if (!rows.length) return { workouts: [], errors: [{ line: null, message: "Soubor je prázdný." }] }
+
+  const header = rows[0].fields.map((h) => h.trim().toLowerCase())
+  const missing = CSV_COLUMNS.filter((c) => !header.includes(c))
+  if (missing.length) {
+    return {
+      workouts: [],
+      errors: [{ line: 1, message: `chybí sloupce ${missing.join(", ")}. Importovat jde soubor z „Stáhnout CSV“.` }],
+    }
+  }
+  const col = Object.fromEntries(CSV_COLUMNS.map((c) => [c, header.indexOf(c)]))
+
+  const workouts = []
+  let current = null
+  let currentKey = null
+  for (const { line, fields } of rows.slice(1)) {
+    const date = (fields[col.date] ?? "").trim()
+    const type = (fields[col.workout_type] ?? "").trim().toLowerCase()
+    const note = unescapeText(fields[col.note] ?? "")
+    const before = errors.length
+    if (!parseLocalDate(date)) errors.push({ line, message: `datum musí být RRRR-MM-DD (je „${date}“).` })
+    if (!TYPES.has(type)) errors.push({ line, message: `neznámý typ tréninku „${type}“.` })
+    const exercise = exerciseFrom(fields, col, errors, line)
+    if (errors.length > before) continue
+
+    const key = JSON.stringify([date, type, note])
+    if (key !== currentKey) {
+      current = { date, type, note, exercises: [] }
+      currentKey = key
+      workouts.push(current)
+    }
+    if (exercise) current.exercises.push(exercise)
+  }
+
+  if (!errors.length && workouts.length > MAX_IMPORT_WORKOUTS) {
+    errors.push({ line: null, message: `Soubor má ${workouts.length} tréninků; najednou jde importovat nejvýš ${MAX_IMPORT_WORKOUTS}.` })
+  }
+  if (!errors.length && !workouts.length) errors.push({ line: null, message: "V souboru nejsou žádné tréninky." })
+  if (errors.length) return { workouts: [], errors }
+  return { workouts: workouts.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), errors }
+}
+
+// What makes two workouts the same for the import: date, type and the
+// exercises in order (name, sets, reps, weight). The note doesn't count, so a
+// workout whose note was edited later isn't imported again.
+export function workoutSignature(workout) {
+  const exercises = (workout?.exercises || []).map((ex) => [
+    String(ex?.name ?? "").trim(),
+    Number(ex?.sets),
+    Number(ex?.reps),
+    Number(ex?.weight),
+  ])
+  return JSON.stringify([workout?.date ?? "", workout?.type ?? "", exercises])
+}
+
+// Splits the parsed workouts into the new ones and those already in the
+// account (or repeated in the file itself).
+export function planImport(parsed, existing) {
+  const seen = new Set((existing || []).map(workoutSignature))
+  const fresh = []
+  let duplicates = 0
+  for (const workout of parsed) {
+    const signature = workoutSignature(workout)
+    if (seen.has(signature)) {
+      duplicates++
+    } else {
+      seen.add(signature)
+      fresh.push(workout)
+    }
+  }
+  return { fresh, duplicates }
+}
+
+// "Řádek 4: …" or just the message for errors about the whole file; with more
+// than MAX_REPORTED_ERRORS, the rest is counted.
+export function formatImportErrors(errors) {
+  const shown = errors.slice(0, MAX_REPORTED_ERRORS).map((e) => (e.line ? `Řádek ${e.line}: ${e.message}` : e.message))
+  const rest = errors.length - shown.length
+  if (rest > 0) shown.push(`… a ${rest} ${rest === 1 ? "další chyba" : rest < 5 ? "další chyby" : "dalších chyb"}.`)
+  return shown
+}

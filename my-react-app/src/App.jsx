@@ -337,6 +337,24 @@ function App() {
     }
   }
 
+  // Saves the workouts from a CSV import in one request, so either all of them
+  // are saved or none. Returns how many were saved; throws on failure, and
+  // Settings shows the error.
+  const handleImport = async (imported) => {
+    const payload = imported.map((w, i) => ({
+      user_id: user.userId,
+      date: w.date,
+      type: w.type,
+      note: w.note,
+      exercises: w.exercises.map((ex, j) => ({ ...ex, id: Date.now() + i * 1000 + j + Math.random() })),
+    }))
+    const { data, error } = await supabase.from("workouts").insert(payload).select()
+    if (error) throw new Error(error.message)
+    const saved = data || []
+    setWorkouts((prev) => [...saved, ...prev].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)))
+    return saved.length
+  }
+
   // A new workout starts as today's: today's date and, on a training day, the
   // planned type with last time's exercises as one-tap choices ("Dnešní cviky").
   const handleNewWorkout = () => {
@@ -465,6 +483,7 @@ function App() {
       user={user}
       onLogout={handleLogout}
       workouts={workouts}
+      onImport={handleImport}
       wakeLockStatus={wakeLockStatus}
       workoutActive={workout.active}
       notifyStatus={restNotify.status}

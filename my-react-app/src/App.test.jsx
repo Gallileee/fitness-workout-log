@@ -292,6 +292,30 @@ describe("App", () => {
     expect(await screen.findByText("Added by the app test")).toBeTruthy()
   })
 
+  test("a CSV import adds the new workouts to the list and skips those already there", async () => {
+    const user = await renderApp()
+    await user.click(screen.getByRole("button", { name: "Nastavení" }))
+    // Today's date, so the workout is on the list's first page; exercise names no other test
+    // uses, since the demo data is shared by the tests in this file.
+    const today = toIsoDate(new Date())
+    const csv = [
+      "date,workout_type,exercise,sets,reps,weight_kg,note",
+      `${today},push,CSV Test Press,4,6,90,Imported from CSV`,
+      `${today},push,CSV Test Dips,3,10,0,Imported from CSV`,
+    ].join("\r\n")
+    const input = document.querySelector('input[type="file"]')
+    await user.upload(input, new File([csv], "workouts.csv", { type: "text/csv" }))
+    await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
+    expect(await screen.findByText("Importováno: 1 trénink.")).toBeTruthy()
+
+    // The same file again: nothing new.
+    await user.upload(input, new File([csv], "workouts.csv", { type: "text/csv" }))
+    expect(screen.getByText(/1 už máš, ty se přeskočí\. Nic nového k importu\./)).toBeTruthy()
+
+    await user.click(screen.getByRole("button", { name: "Přehled" }))
+    expect(await screen.findByText("Imported from CSV")).toBeTruthy()
+  })
+
   test("when saving fails, the form stays open with the error and the entered data", async () => {
     const user = await renderApp()
     const form = await fillNewWorkout(user, "Must not get lost")

@@ -225,3 +225,89 @@ describe("Rest notification", () => {
     expect(screen.getByText(/Tento prohlížeč oznámení neumí/)).toBeTruthy()
   })
 })
+
+describe("CSV import", () => {
+  const HEADER = "date,workout_type,exercise,sets,reps,weight_kg,note"
+  const existing = [
+    { id: 1, date: "2026-10-27", type: "pull", note: "", exercises: [{ id: 5, name: "Pull-up", sets: 3, reps: 8, weight: 0 }] },
+  ]
+  const csvFile = (lines, name = "workouts.csv") => new File([lines.join("\r\n") + "\r\n"], name, { type: "text/csv" })
+
+  function setupImport(onImport = vi.fn(async (list) => list.length)) {
+    const user = userEvent.setup()
+    const { container } = render(
+      <Settings
+        preferences={DEFAULT_PREFERENCES}
+        onChange={vi.fn()}
+        user={{ email: "lifter@example.com" }}
+        onLogout={vi.fn()}
+        workouts={existing}
+        onImport={onImport}
+      />,
+    )
+    const upload = (file) => user.upload(container.querySelector('input[type="file"]'), file)
+    return { user, onImport, upload }
+  }
+
+  test("is hidden when the app gives no way to save", () => {
+    setup()
+    expect(screen.queryByRole("button", { name: "Nahrát CSV" })).toBeNull()
+  })
+
+  test("previews the file, skips what the account has, and saves only after confirming", async () => {
+    const { user, onImport, upload } = setupImport()
+    await upload(
+      csvFile([HEADER, "2026-10-27,pull,Pull-up,3,8,0,", "2026-10-31,push,Bench Press,4,6,87.5,", "2026-11-01,legs,Squat,5,5,100,"]),
+    )
+
+    expect(screen.getByText("workouts.csv: 3 tréninky, 1 už máš, ty se přeskočí. Nové tréninky se přidají k historii.")).toBeTruthy()
+    expect(onImport).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole("button", { name: "Importovat 2 tréninky" }))
+    expect(onImport).toHaveBeenCalledWith([
+      { date: "2026-10-31", type: "push", note: "", exercises: [{ name: "Bench Press", sets: 4, reps: 6, weight: 87.5 }] },
+      { date: "2026-11-01", type: "legs", note: "", exercises: [{ name: "Squat", sets: 5, reps: 5, weight: 100 }] },
+    ])
+    expect((await screen.findByRole("status")).textContent).toBe("Importováno: 2 tréninky. Přeskočeno (už v účtu): 1.")
+    expect(screen.getByRole("button", { name: "Vybrat jiný soubor" })).toBeTruthy()
+  })
+
+  test("cancelling the preview saves nothing", async () => {
+    const { user, onImport, upload } = setupImport()
+    await upload(csvFile([HEADER, "2026-10-31,push,Bench Press,4,6,87.5,"]))
+    await user.click(screen.getByRole("button", { name: "Zrušit" }))
+    expect(onImport).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "Nahrát CSV" })).toBeTruthy()
+  })
+
+  test("a file with nothing new offers no import", async () => {
+    const { upload } = setupImport()
+    await upload(csvFile([HEADER, "2026-10-27,pull,Pull-up,3,8,0,"]))
+    expect(screen.getByText(/1 už máš, ty se přeskočí\. Nic nového k importu\./)).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /^Importovat/ })).toBeNull()
+  })
+
+  test("a wrong file shows its errors by line and imports nothing", async () => {
+    const { onImport, upload } = setupImport()
+    await upload(csvFile([HEADER, "2026-10-31,cardio,Run,1,1,0,"], "run.csv"))
+    const alert = screen.getByRole("alert")
+    expect(alert.textContent).toContain("run.csv")
+    expect(alert.textContent).toContain("Řádek 2: neznámý typ tréninku „cardio“.")
+    expect(onImport).not.toHaveBeenCalled()
+  })
+
+  test("refuses a file over 1 MB without reading it", async () => {
+    const { upload } = setupImport()
+    await upload(new File(["x".repeat(1024 * 1024 + 1)], "big.csv", { type: "text/csv" }))
+    expect(screen.getByRole("alert").textContent).toContain("větší než 1 MB")
+  })
+
+  test("shows the error when saving fails", async () => {
+    const { user, upload } = setupImport(vi.fn(async () => {
+      throw new Error("Failed to fetch")
+    }))
+    await upload(csvFile([HEADER, "2026-10-31,push,Bench Press,4,6,87.5,"]))
+    await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
+    expect((await screen.findByRole("alert")).textContent).toContain("Tréninky se nepodařilo uložit: Failed to fetch")
+  })
+})
