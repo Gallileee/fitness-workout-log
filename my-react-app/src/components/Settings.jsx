@@ -1,11 +1,12 @@
 // src/components/Settings.jsx
-// Settings grouped into sections (Vzhled, Trénink with keep-screen-on and the plate calculator, Účet with the CSV export). Every choice is one
+// Settings grouped into sections (Vzhled, Trénink with keep-screen-on and the plate calculator, Účet with the CSV export and import). Every choice is one
 // row with the same structure: title and hint on the left, the control on the
 // right. Wide controls (colours, font styles) go full width under the title.
-import { useEffect } from "react"
+import { useEffect, useRef, useState } from "react"
 import Icon from "./Icon"
 import { FONT_THEMES, loadFontTheme } from "../lib/fonts"
 import { workoutsToCsv, csvBlob, exportFileName } from "../lib/csvExport"
+import { csvToWorkouts, planImport, formatImportErrors, MAX_IMPORT_BYTES } from "../lib/csvImport"
 import { BARS, PLATES } from "../lib/plates"
 import { platesKey } from "../lib/preferences"
 
@@ -134,6 +135,7 @@ function Settings({
   user,
   onLogout,
   workouts = [],
+  onImport,
   wakeLockStatus = "off",
   workoutActive = false,
   notifyStatus = "off",
@@ -254,6 +256,7 @@ function Settings({
                 Stáhnout CSV
               </button>
             </SettingRow>
+            {onImport && <ImportRow workouts={workouts} onImport={onImport} />}
           </SettingsSection>
         </div>
       </div>
@@ -309,6 +312,112 @@ function PlatesRow({ preferences, onSelect }) {
       </div>
     </SettingRow>
   )
+}
+
+// Import from a CSV file: pick a file, see what it adds, then confirm. Nothing
+// is saved before the confirmation, and a wrong file only shows its errors.
+// state.status: idle | reading | preview | saving | done | error
+function ImportRow({ workouts, onImport }) {
+  const [state, setState] = useState({ status: "idle" })
+  const inputRef = useRef(null)
+  const busy = state.status === "reading" || state.status === "saving"
+
+  const pick = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (!file) return
+    if (file.size > MAX_IMPORT_BYTES) {
+      setState({ status: "error", lines: ["Soubor je větší než 1 MB. Rozděl ho na menší části."] })
+      return
+    }
+    setState({ status: "reading" })
+    let text
+    try {
+      text = await file.text()
+    } catch {
+      setState({ status: "error", lines: ["Soubor se nepodařilo přečíst."] })
+      return
+    }
+    const { workouts: parsed, errors } = csvToWorkouts(text)
+    if (errors.length) {
+      setState({ status: "error", fileName: file.name, lines: formatImportErrors(errors) })
+      return
+    }
+    setState({ status: "preview", fileName: file.name, total: parsed.length, ...planImport(parsed, workouts) })
+  }
+
+  const confirm = async () => {
+    const { fresh, duplicates } = state
+    setState({ ...state, status: "saving" })
+    try {
+      const count = await onImport(fresh)
+      setState({ status: "done", count, duplicates })
+    } catch (err) {
+      setState({ status: "error", lines: [`Tréninky se nepodařilo uložit: ${err.message}`] })
+    }
+  }
+
+  return (
+    <SettingRow title="Import tréninků" hint={importHint(state)} wide={state.status !== "idle"}>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".csv,text/csv"
+        className="visually-hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={pick}
+      />
+      {(state.status === "preview" || state.status === "saving") && state.fresh.length > 0 ? (
+        <div className="import-actions">
+          <button type="button" className="btn btn-primary" onClick={confirm} disabled={busy}>
+            {state.status === "saving" ? "Ukládám…" : `Importovat ${countLabel(state.fresh.length)}`}
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => setState({ status: "idle" })} disabled={busy}>
+            Zrušit
+          </button>
+        </div>
+      ) : (
+        <div className="import-actions">
+          <button type="button" className="btn btn-secondary" onClick={() => inputRef.current?.click()} disabled={busy}>
+            <Icon name="upload" size={18} />
+            {state.status === "reading" ? "Čtu soubor…" : state.status === "idle" ? "Nahrát CSV" : "Vybrat jiný soubor"}
+          </button>
+        </div>
+      )}
+      {state.status === "error" && (
+        <div className="alert alert-error import-result" role="alert">
+          {state.fileName && <strong className="import-file">{state.fileName}</strong>}
+          <ul>
+            {state.lines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {state.status === "done" && (
+        <div className="alert alert-success import-result" role="status">
+          Importováno: {countLabel(state.count)}.
+          {state.duplicates > 0 && ` Přeskočeno (už v účtu): ${state.duplicates}.`}
+        </div>
+      )}
+    </SettingRow>
+  )
+}
+
+function countLabel(count) {
+  const noun = count === 1 ? "trénink" : count >= 2 && count <= 4 ? "tréninky" : "tréninků"
+  return `${count} ${noun}`
+}
+
+function importHint(state) {
+  if (state.status === "preview" || state.status === "saving") {
+    const parts = [`${state.fileName}: ${countLabel(state.total)}`]
+    if (state.duplicates) parts.push(`${state.duplicates} už máš, ty se přeskočí`)
+    if (!state.fresh.length) return `${parts.join(", ")}. Nic nového k importu.`
+    return `${parts.join(", ")}. Nové tréninky se přidají k historii.`
+  }
+  return "CSV z „Stáhnout CSV“, i po úpravě v Excelu. Tréninky, které už máš, se přeskočí."
 }
 
 function exportHint(count) {

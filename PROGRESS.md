@@ -1,5 +1,46 @@
 # Progress log
 
+## 2026-11-28 (27th run): CSV import
+
+The export had no way back: a file from *Stáhnout CSV*, a spreadsheet kept before the app, or a second account
+could not be brought in. Every next step left was a browser check, an owner decision or the live database, so this
+run added the import. Workout trackers commonly offer one (Hevy imports Strong's CSV, several apps import both);
+this one reads the app's own format first.
+
+Acceptance criteria:
+- Settings → Účet has *Nahrát CSV*. The file is read in the browser; nothing is saved before the owner confirms a
+  preview that says how many workouts the file has and how many are already in the account.
+- The app's own export reads back exactly (quotes, commas and line breaks in notes, the apostrophe the export puts
+  before formula-like cells), also after Czech Excel saved it with semicolons and decimal commas.
+- All or nothing: any wrong row (date, type, sets, reps, weight, missing name, unclosed quote, missing columns)
+  imports nothing and the errors name the line; more than 5 are counted. Files over 1 MB or with more than 2000
+  workouts are refused.
+- Workouts already in the account (same date, type and exercises in order; the note doesn't count) are skipped,
+  also when repeated in the file, so importing the same file twice adds nothing.
+- The new workouts are saved in one insert and appear in the list in date order.
+
+Done:
+- `src/lib/csvImport.js`: an RFC 4180 parser with line numbers, delimiter detection from the header, `csvToWorkouts`
+  (columns found by name in any order; consecutive rows with the same date, type and note are one workout),
+  `workoutSignature` / `planImport` for the duplicates, `formatImportErrors`.
+- `Settings` `ImportRow` (idle, reading, preview, saving, done, error), an upload icon, `.alert-success`.
+  `App.handleImport` inserts the rows with new exercise ids; the demo client's insert now takes an array, like
+  PostgREST.
+- README: the feature, its limits (own format only, merging of identical neighbours, no undo) and the owner's decision
+  to keep English workout types (old next step 5).
+
+Tests: 27 new (363 in total): the parser (quotes, CRLF/LF, BOM, unclosed quote with its line), the round trip of the
+export, Czech Excel, column order, grouping, every kind of row error, the limits, duplicates, the Settings flow
+(preview, confirm, cancel, nothing new, errors, 1 MB, failed save) and the whole app importing the same file twice.
+Mutation check on `csvImport.js`: 10/10 mutants killed (the weight-boundary one only after its test used -0.5).
+
+Verified (Node 22): `vitest run` 363/363, ESLint clean, `vite build` passes. Browser: starting the demo server was
+declined, so the demo build was opened in Edge through Playwright with the files served from disk. At 1440×900
+re-importing the app's own export said *24 tréninků, 24 už máš … Nic nového k importu*, a 3-row file previewed
+*2 tréninky* with a filled *Importovat 2 tréninky*, the import showed *Importováno: 2 tréninky.* and the workout in the
+list; a semicolon file with a Czech date and *cardio* listed both lines. Same at 375×812, no horizontal scroll, no
+console errors.
+
 ## 2026-11-24 (26th run, interactive): the rest of the UI review
 
 Next step 5, which the owner asked for right after the 25th run.
@@ -712,4 +753,5 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 3. Apply `20261124000000_weekly_plan_history.sql` to the live Supabase project (owner; until then the app measures
    every week by the current plan). Later, if wanted: show which plan a past week was measured by in the bar's tooltip.
 4. Delete the unused leftovers (`app.js`, `abl category/`, `controllers/`, `dao/`, `db.sqlite`, `users.json`) and `ajv`. Check with the owner first.
-5. Owner's call from the UI review: keep the English workout types (*Push*, *Pull*, *Legs*) next to Czech *Volno*, or translate them.
+5. CSV import from other apps: detect a Strong or Hevy export by its header and map its per-set rows to
+   sets × reps × weight (needs a real sample file of each). Later, if wanted: undo the last import (remember its ids).
