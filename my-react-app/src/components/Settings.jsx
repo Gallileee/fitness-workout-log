@@ -7,6 +7,7 @@ import Icon from "./Icon"
 import { FONT_THEMES, loadFontTheme } from "../lib/fonts"
 import { workoutsToCsv, csvBlob, exportFileName } from "../lib/csvExport"
 import { csvToWorkouts, planImport, formatImportErrors, MAX_IMPORT_BYTES } from "../lib/csvImport"
+import { knownExerciseNames, namesToReview, renameExercises } from "../lib/exerciseNames"
 import { BARS, PLATES } from "../lib/plates"
 import { platesKey } from "../lib/preferences"
 
@@ -318,29 +319,31 @@ function PlatesRow({ preferences, onSelect }) {
 // is saved before the confirmation, and a wrong file only shows its errors.
 // Strong and Hevy files are read too; Strong doesn't say its weight unit, so
 // its preview asks, starting from the unit chosen in Settings.
+// Exercise names the app doesn't know are listed with a choice of the owner's
+// or built-in names, filled in where one clearly fits (see exerciseNames.js),
+// so imported history continues the same exercises.
 // state.status: idle | reading | preview | saving | done | error
 function ImportRow({ workouts, onImport, units }) {
   const [state, setState] = useState({ status: "idle" })
   const inputRef = useRef(null)
   const busy = state.status === "reading" || state.status === "saving"
+  const known = knownExerciseNames(workouts)
 
-  const preview = (text, fileName, weightUnit) => {
+  // The new workouts and the duplicates, with the names as chosen.
+  const withPlan = (next) => ({ ...next, ...planImport(renameExercises(next.parsed, next.map), workouts) })
+
+  const preview = (text, fileName, weightUnit, previousMap = {}) => {
     const { workouts: parsed, errors, format, skipped } = csvToWorkouts(text, { weightUnit })
     if (errors.length) {
       setState({ status: "error", fileName, lines: formatImportErrors(errors) })
       return
     }
-    setState({
-      status: "preview",
-      text,
-      fileName,
-      format,
-      skipped,
-      weightUnit,
-      total: parsed.length,
-      ...planImport(parsed, workouts),
-    })
+    const names = namesToReview(parsed, known)
+    const map = Object.fromEntries(names.map((n) => [n.name, previousMap[n.name] ?? n.suggestion ?? ""]))
+    setState(withPlan({ status: "preview", text, fileName, format, skipped, weightUnit, total: parsed.length, parsed, names, map }))
   }
+
+  const rename = (name, target) => setState(withPlan({ ...state, map: { ...state.map, [name]: target } }))
 
   const pick = async (event) => {
     const file = event.target.files?.[0]
@@ -399,7 +402,7 @@ function ImportRow({ workouts, onImport, units }) {
                   value={unit}
                   checked={state.weightUnit === unit}
                   disabled={busy}
-                  onChange={() => preview(state.text, state.fileName, unit)}
+                  onChange={() => preview(state.text, state.fileName, unit, state.map)}
                 />
                 <span>{unit}</span>
               </label>
@@ -408,6 +411,9 @@ function ImportRow({ workouts, onImport, units }) {
         </div>
       )}
       {skippedText && <p className="import-skipped">{skippedText}</p>}
+      {previewing && state.names.length > 0 && (
+        <NameMapping names={state.names} map={state.map} known={known} onChange={rename} disabled={busy} />
+      )}
       {previewing && state.fresh.length > 0 ? (
         <div className="import-actions">
           <button type="button" className="btn btn-primary" onClick={confirm} disabled={busy}>
@@ -442,6 +448,44 @@ function ImportRow({ workouts, onImport, units }) {
         </div>
       )}
     </SettingRow>
+  )
+}
+
+// One row per imported exercise name the app doesn't know: keep it as a new
+// exercise, or save it under a known name.
+function NameMapping({ names, map, known, onChange, disabled }) {
+  const matched = names.filter((n) => map[n.name]).length
+  const options = [...known].sort((a, b) => a.localeCompare(b, "cs"))
+  return (
+    <fieldset className="import-names">
+      <legend>
+        Názvy cviků: {matched} spárováno, {names.length - matched} {names.length - matched === 1 ? "nový" : "nových"}
+      </legend>
+      <p className="import-names-hint">
+        Spárovaný cvik naváže na tvou historii, návrhy a rekordy. Předvyplněné páry aplikace odhadla podle názvu.
+      </p>
+      <ul>
+        {names.map(({ name }) => (
+          <li key={name} className="import-name-row">
+            <span className="import-name-from">{name}</span>
+            <select
+              className="input input-select input-compact"
+              aria-label={`Uložit „${name}“ jako`}
+              value={map[name] ?? ""}
+              onChange={(e) => onChange(name, e.target.value)}
+              disabled={disabled}
+            >
+              <option value="">Nový cvik (ponechat název)</option>
+              {options.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
   )
 }
 

@@ -720,6 +720,62 @@ textarea.input {
   max-width: 60ch;
 }
 
+/* Imported exercise names the app doesn't know, each with its known name. */
+.import-names {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+
+.import-names legend {
+  padding: 0 var(--space-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.import-names-hint {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.import-names ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-name-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.import-name-row:first-child {
+  border-top: none;
+}
+
+.import-name-from {
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.import-name-row .input-select {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .import-name-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .import-result {
   margin-top: var(--space-3);
 }

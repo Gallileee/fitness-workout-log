@@ -264,8 +264,9 @@ describe("CSV import", () => {
     expect(onImport).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole("button", { name: "Importovat 2 tréninky" }))
+    // "Bench Press" is saved under the built-in name it clearly means.
     expect(onImport).toHaveBeenCalledWith([
-      { date: "2026-10-31", type: "push", note: "", exercises: [{ name: "Bench Press", sets: 4, reps: 6, weight: 87.5 }] },
+      { date: "2026-10-31", type: "push", note: "", exercises: [{ name: "Bench Press (Barbell)", sets: 4, reps: 6, weight: 87.5 }] },
       { date: "2026-11-01", type: "legs", note: "", exercises: [{ name: "Squat", sets: 5, reps: 5, weight: 100 }] },
     ])
     expect((await screen.findByRole("status")).textContent).toBe("Importováno: 2 tréninky. Přeskočeno (už v účtu): 1.")
@@ -332,6 +333,65 @@ describe("CSV import", () => {
 
     await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
     expect(onImport.mock.calls[0][0][0].exercises[0].weight).toBe(185)
+  })
+
+  test("unknown exercise names are listed with a suggested match, and the choice is what gets saved", async () => {
+    const { user, onImport, upload } = setupImport()
+    await upload(
+      csvFile([
+        HEADER,
+        "2026-11-03,push,Barbell Bench Press,4,6,90,",
+        "2026-11-03,push,Hip Thrust (Barbell),3,10,100,",
+        "2026-11-03,push,Pull-up,3,8,0,",
+      ]),
+    )
+    const names = screen.getByRole("group", { name: /^Názvy cviků/ })
+    expect(names.querySelector("legend").textContent).toBe("Názvy cviků: 1 spárováno, 1 nový")
+    // Pull-up is in the account's history already, so it isn't listed.
+    expect(within(names).getAllByRole("combobox")).toHaveLength(2)
+    const bench = within(names).getByRole("combobox", { name: "Uložit „Barbell Bench Press“ jako" })
+    const thrust = within(names).getByRole("combobox", { name: "Uložit „Hip Thrust (Barbell)“ jako" })
+    expect(bench.value).toBe("Bench Press (Barbell)")
+    expect(thrust.value).toBe("")
+
+    await user.selectOptions(bench, "")
+    await user.selectOptions(thrust, "Romanian Deadlift")
+    expect(names.querySelector("legend").textContent).toBe("Názvy cviků: 1 spárováno, 1 nový")
+
+    await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
+    expect(onImport.mock.calls[0][0][0].exercises.map((e) => e.name)).toEqual([
+      "Barbell Bench Press",
+      "Romanian Deadlift",
+      "Pull-up",
+    ])
+  })
+
+  test("a renamed workout that matches one in the account becomes a duplicate", async () => {
+    const { upload } = setupImport()
+    await upload(csvFile([HEADER, "2026-10-27,pull,Pull Up,3,8,0,"]))
+    // "Pull Up" is matched to the account's "Pull-up", so it's the same workout as the one already there.
+    expect(screen.getByText(/1 už máš, ty se přeskočí\. Nic nového k importu\./)).toBeTruthy()
+    await userEvent.setup().selectOptions(screen.getByRole("combobox", { name: "Uložit „Pull Up“ jako" }), "")
+    expect(screen.getByRole("button", { name: "Importovat 1 trénink" })).toBeTruthy()
+  })
+
+  test("changing Strong's unit keeps the chosen names", async () => {
+    const { user, onImport, upload } = setupImport()
+    await upload(
+      csvFile(
+        [
+          STRONG[0],
+          '"2025-11-24 18:02:11","Push Day","1h","Barbell Bench Press","1","185","6","","0","","",""',
+        ],
+        "strong.csv",
+      ),
+    )
+    await user.selectOptions(screen.getByRole("combobox", { name: "Uložit „Barbell Bench Press“ jako" }), "")
+    const unit = screen.getByRole("radiogroup", { name: "Váhy v souboru ze Strongu jsou v" })
+    await user.click(within(unit).getByRole("radio", { name: "lb" }))
+    expect(screen.getByRole("combobox", { name: "Uložit „Barbell Bench Press“ jako" }).value).toBe("")
+    await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
+    expect(onImport.mock.calls[0][0][0].exercises).toEqual([{ name: "Barbell Bench Press", sets: 1, reps: 6, weight: 83.91 }])
   })
 
   test("a Hevy file needs no unit question", async () => {

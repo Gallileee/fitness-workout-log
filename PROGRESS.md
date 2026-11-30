@@ -1,5 +1,43 @@
 # Progress log
 
+## 2026-11-30 (29th run, interactive): matching exercise names on import
+
+The owner picked this after the Strong and Hevy import was merged. Imported names such as *Barbell Bench Press* or
+*Squat (Barbell)* didn't match the app's *Bench Press (Barbell)* or *Squat (Barbell Back)*, so imported history
+started new exercises: no *Minule*, no overload suggestion, separate records and 1RM lines.
+
+Acceptance criteria:
+- Every imported name the app doesn't know as it is (case aside), from the owner's workouts or the built-in list,
+  is listed once in the preview with a select: *Nový cvik (ponechat název)* or any known name.
+- The select starts at the one known name that clearly fits: same words in any order (brackets, hyphens, case,
+  plurals, *Pullup* / *DB* / *OHP* / *RDL* written out), and the same equipment or none on one side; same
+  equipment beats no equipment. Two fitting names, different equipment or extra words: no suggestion.
+- The owner's own names come before the built-in ones. Two synonyms are listed explicitly: *Squat* is the back
+  squat, *Bicep Curl* is the curl.
+- What is saved, and which workouts count as already in the account, follows the choices; renamed entries that
+  end up next to each other with the same reps and weight are joined. Switching Strong's unit keeps the choices.
+
+Done:
+- `src/lib/exerciseNames.js`: `nameKey`, `knownExerciseNames`, `matchExercise`, `namesToReview`,
+  `renameExercises`.
+- Settings: `NameMapping` (a fieldset *Názvy cviků: 3 spárováno, 2 nových* with one select per name), the import
+  plan recomputed from the renamed workouts.
+- README: the feature; the CSV limitation no longer says names are kept as exported, and says what matching can't do.
+
+Tests: 27 new (407 in total): 17 Strong/Hevy names against the built-in list, non-matches (equipment, grip, unknown),
+the bodyweight squat, the owner's names first, an exact name winning, ambiguity, the review list, renaming and
+joining; in Settings the list and its choices, a rename turning a workout into a duplicate, the unit switch keeping
+choices; the old preview test now expects *Bench Press* → *Bench Press (Barbell)*. Mutation check on
+`exerciseNames.js`: 14/14 killed (after a test for an exact name next to a same-words one; a redundant guard for
+names without words was removed).
+
+Verified (Node 22): `vitest run` 407/407, ESLint clean, `vite build` passes. Browser (`npm run demo` from the
+worktree): a Strong file with 8 exercises listed 5 (*Názvy cviků: 3 spárováno, 2 nových*: *Chest Dip* → *Dips
+(Chest)*, *Squat (Barbell)* → *Squat (Barbell Back)*, *Pull Up* → *Pull-up*; *Hip Thrust (Barbell)* and *Triceps
+Pushdown (Cable - Straight Bar)* new); the three exact names weren't listed. At 375×812 each name sits above its
+select, no horizontal scroll; after the import the workout lists the matched names. No console errors apart from
+the worktree's font 403s.
+
 ## 2026-11-30 (28th run, interactive): import from Strong and Hevy
 
 The owner picked next step 5 from the previous run's proposal. People who move to this app usually come from
@@ -802,5 +840,5 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
    every week by the current plan). Later, if wanted: show which plan a past week was measured by in the bar's tooltip.
 4. Delete the unused leftovers (`app.js`, `abl category/`, `controllers/`, `dao/`, `db.sqlite`, `users.json`) and `ajv`. Check with the owner first.
 5. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
-   of the formats). Then, if wanted: map their exercise names to the app's list (e.g. *Bench Press (Barbell)* is
-   the same, *Barbell Bench Press* isn't), and undo the last import (remember its ids).
+   of the formats) and look at which names it matches. Then, if wanted: remember the name choices for the next
+   import, and undo the last import (remember its ids).
