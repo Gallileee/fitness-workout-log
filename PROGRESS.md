@@ -1,5 +1,18 @@
 # Progress log
 
+## 2026-11-30 (31st run, interactive): removing the leftover experiments
+
+The owner chose next step 4 (which needed their OK) from a list of options.
+
+Removed: `app.js` (an Express "Hello World" with an unused Ajv schema), `abl category/createAbl.js`,
+`controllers/category.js`, `dao/storage/category-dao.js` (empty stubs), `db.sqlite` (an SQLite file with an empty
+`users` table) and `users.json` (`[]`), plus the `ajv` dependency, which only `app.js` used. Nothing referenced them:
+the server is `server.js`, the app is `my-react-app/`, and no workflow, test or doc pointed at them except the README
+limitation that listed them, which is gone too.
+
+Verified (Node 22): `node --test test/server.test.js` 12/12 in the worktree, and again after a clean `npm ci` from
+the new lockfile in an empty folder (no `ajv` installed). The frontend is unchanged.
+
 ## 2026-11-30 (30th run, interactive): remembering name choices on import
 
 The owner picked this after the name matching was merged. Without it, every new export from Strong or Hevy asked
@@ -870,6 +883,5 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 2. Decide on the `workouts` schema gaps: FK `user_id → auth.users on delete cascade`, `created_at default now()`.
 3. Apply `20261124000000_weekly_plan_history.sql` to the live Supabase project (owner; until then the app measures
    every week by the current plan). Later, if wanted: show which plan a past week was measured by in the bar's tooltip.
-4. Delete the unused leftovers (`app.js`, `abl category/`, `controllers/`, `dao/`, `db.sqlite`, `users.json`) and `ajv`. Check with the owner first.
-5. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
+4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches. Then, if wanted: undo the last import (remember its ids).
