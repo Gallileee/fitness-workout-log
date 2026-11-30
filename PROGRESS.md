@@ -1,5 +1,38 @@
 # Progress log
 
+## 2026-11-30 (32nd run, interactive): the browser check, and its four fixes
+
+The owner picked next step 1, which had waited since the 18th run because the demo server couldn't be started in
+unattended runs. Checked in `npm run demo` in the browser pane at 1024 px and 375×812:
+
+- Plate calculator: 100 kg → 2 plates a side over the 20 kg bar; 83 kg → the 82,5 kg load and *o 0,5 kg méně*;
+  15 and 0,5 kg → *Lehčí než prázdná osa*; 20 kg → *Jen prázdná osa*; the sleeve drawing fits the form and the sheet
+  at 375 px. Leg Press counts only the plates; the loading select (Osa / Stroj / Jeden konec / Nezobrazovat) changes
+  the result at once and is saved per exercise (setting it back to the default removes the entry).
+- Delete confirmation: the row opens in the card with focus on *Zrušit*, Escape closes it and gives the focus back to
+  the trash button, *Smazat* deletes; 44 px buttons on a phone, no horizontal scroll.
+- Rep range per exercise: *4–6* turns *4×7 · 87,5 kg* into *4×4 · 90 kg (horní hranice 4–6 → přidej váhu)* and is
+  saved; *Obecný* removes it again.
+
+Found and fixed:
+1. Heavy loads listed every plate (*25 + 25 + 25 + 25 + 15 kg*, 20 plates for 1000 kg), and on a phone the line
+   broke between *15* and *kg*. Plates are now counted (*4 × 25 + 15 kg*, `groupPlates` in `plates.js`), and every
+   number keeps its unit with a non-breaking space (*(osa 20 kg)* wraps as one).
+2. *Jeden konec* (landmine) said *váha stroje se nepočítá*; it's a bar, so it now says *osa se nepočítá*.
+3. After a delete the keyboard focus fell to the page (`<body>`). It now goes to the next workout's trash button, or
+   the previous one's when the last card was deleted, or the empty-list text.
+4. The edit and delete buttons were named by the ISO date (*Smazat trénink 2026-11-26*); they now use the Czech date
+   (*Smazat trénink čt 26. 11. 2026*).
+
+Not a bug: the white buttons in this browser came from a saved accent (*Monochromatická*).
+
+Tests: 3 new and 4 changed (418 in total): `groupPlates`, the grouped machine text, the landmine text, the Czech
+labels, focus after deleting the first, the last and the only workout. Mutation check: 6/6 killed.
+
+Verified (Node 22): `vitest run` 418/418, ESLint clean, `vite build` passes. Browser at 375×812 after the fixes:
+*Na každou stranu: 4 × 25 + 15 kg (osa 20 kg).* with *(osa 20 kg).* on the second line, *Na jeden konec: 10 × 25 kg
+(osa se nepočítá).*, deleting the first workout focused *Smazat trénink st 25. 11. 2026*; no console errors.
+
 ## 2026-11-30 (31st run, interactive): removing the leftover experiments
 
 The owner chose next step 4 (which needed their OK) from a list of options.
@@ -879,7 +912,7 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 
 ## Next steps (in order)
 
-1. Browser check of the plate calculator, with the machine / landmine loading and its picker (see the 18th and 19th runs), of the inline delete confirmation (20th run) and of the rep range picker (21st run). A real notification on an Android phone (22nd run; the browser pane blocks notifications, so only a stand-in was checked). Later, if wanted: a sled weight per machine (some lifters log plates + sled), and a way to turn the calculator on for exercises the name doesn't mark as plate-loaded.
+1. A real rest notification on an Android phone (22nd run; the browser pane blocks notifications, so only a stand-in was checked). Later, for the plate calculator, if wanted: a sled weight per machine (some lifters log plates + sled), and a way to turn the calculator on for exercises the name doesn't mark as plate-loaded.
 2. Decide on the `workouts` schema gaps: FK `user_id → auth.users on delete cascade`, `created_at default now()`.
 3. Apply `20261124000000_weekly_plan_history.sql` to the live Supabase project (owner; until then the app measures
    every week by the current plan). Later, if wanted: show which plan a past week was measured by in the bar's tooltip.

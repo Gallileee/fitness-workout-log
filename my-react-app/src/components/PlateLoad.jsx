@@ -3,7 +3,7 @@
 // and as a small drawing of one sleeve. Works for a barbell, a plate-loaded machine
 // (leg press: no bar to count) and a landmine (T-bar row: all plates on one end).
 import { useId } from "react"
-import { barWeight, loadBar } from "../lib/plates"
+import { barWeight, groupPlates, loadBar } from "../lib/plates"
 
 const formatNumber = (value) => value.toLocaleString("cs-CZ", { maximumFractionDigits: 2 })
 
@@ -14,17 +14,34 @@ const LOADING_LABELS = {
   none: "Nezobrazovat",
 }
 
-// The sentence for a load result, e.g. "Na každou stranu: 25 + 15 kg (osa 20 kg)."
+const NBSP = "\u00a0"
+
+// "3 × 25 + 15 kg": repeated plates counted, with non-breaking spaces so a group and the
+// unit don't wrap apart on a phone.
+function plateText(perSide, unit) {
+  const groups = groupPlates(perSide).map(({ plate, count }) =>
+    count > 1 ? `${count}${NBSP}×${NBSP}${formatNumber(plate)}` : formatNumber(plate),
+  )
+  return `${groups.join(" + ")}${NBSP}${unit}`
+}
+
+// What the plates don't include: the bar's weight is part of the total, a machine's sled and
+// a landmine's bar aren't counted.
+const NOT_COUNTED = { machine: "váha stroje se nepočítá", landmine: "osa se nepočítá" }
+
+// The sentence for a load result, e.g. "Na každou stranu: 2 × 25 + 15 kg (osa 20 kg)."
+// Weights in the sentence keep their number and unit on one line ("osa 20 kg").
 function describeLoad(result, { loading, barTotal, unit }) {
-  if (result.status === "belowBar") return `Lehčí než prázdná osa (${formatNumber(barTotal)} ${unit}).`
-  if (result.perSide.length === 0 && result.status === "exact") return `Jen prázdná osa (${formatNumber(barTotal)} ${unit}).`
+  const amount = (value) => `${formatNumber(value)}${NBSP}${unit}`
+  if (result.status === "belowBar") return `Lehčí než prázdná osa (${amount(barTotal)}).`
+  if (result.perSide.length === 0 && result.status === "exact") return `Jen prázdná osa (${amount(barTotal)}).`
 
   const where = loading === "landmine" ? "Na jeden konec" : "Na každou stranu"
-  const plates = result.perSide.length > 0 ? `${result.perSide.map(formatNumber).join(" + ")} ${unit}` : "nic"
-  const what = loading === "barbell" ? `osa ${formatNumber(barTotal)} ${unit}` : "váha stroje se nepočítá"
+  const plates = result.perSide.length > 0 ? plateText(result.perSide, unit) : "nic"
+  const what = loading === "barbell" ? `osa${NBSP}${amount(barTotal)}` : NOT_COUNTED[loading]
   let text = `${where}: ${plates} (${what})`
   if (result.status === "under") {
-    text += ` – přesně to nejde, naloženo ${formatNumber(result.loaded)} ${unit}, o ${formatNumber(result.missing)} ${unit} méně.`
+    text += ` – přesně to nejde, naloženo ${amount(result.loaded)}, o ${amount(result.missing)} méně.`
   } else {
     text += "."
   }

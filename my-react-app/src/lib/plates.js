@@ -94,6 +94,18 @@ const MAX_TARGET = 1000
 // unbounded-knapsack DP over the per-side weight: the reachable weight closest to the
 // target, then the fewest plates, then the heaviest plates first.
 // sides: 2 for a bar or a machine with two sleeves, 1 for a landmine (all plates on one end).
+// Groups a plate list (heaviest first) into runs of the same plate:
+// [25, 25, 25, 15] -> [{ plate: 25, count: 3 }, { plate: 15, count: 1 }].
+export function groupPlates(perSide) {
+  const groups = []
+  for (const plate of perSide || []) {
+    const last = groups.at(-1)
+    if (last && last.plate === plate) last.count++
+    else groups.push({ plate, count: 1 })
+  }
+  return groups
+}
+
 export function loadBar(target, { bar, plates, sides = 2 }) {
   const total = Number(target)
   const barKg = Number(bar)

@@ -10,6 +10,9 @@ import { workoutTypeLabel } from "../lib/workoutTypes"
 // rejects, the error message stays in the card (the workout is still there).
 // `pageSize`: how many workouts to show at first; *Zobrazit další* adds as many again,
 // so the page stays short without a scroll area inside the card.
+// returnFocusTo marker: the list became empty, focus its empty text.
+const EMPTY = Symbol("empty")
+
 function WorkoutList({ workouts, units, onEdit, onDelete, emptyText = "Zatím žádné tréninky.", pageSize = Infinity }) {
   const all = Array.isArray(workouts) ? workouts : []
   const [shown, setShown] = useState(pageSize)
@@ -33,14 +36,19 @@ function WorkoutList({ workouts, units, onEdit, onDelete, emptyText = "Zatím ž
     }
   }, [])
 
+  const emptyRef = useRef(null)
+
   // Focus "Zrušit" when asking (the safe choice), and the trash button again after cancelling
-  // or after a failed delete (once it is enabled again).
+  // or after a failed delete (once it is enabled again). After a delete, the next workout's
+  // trash button (or the previous one's, or the empty list), so the keyboard focus isn't lost.
   useEffect(() => {
     if (confirmId != null) {
       cancelRef.current?.focus()
     } else if (busyId == null && returnFocusTo.current != null) {
-      trashRefs.current.get(returnFocusTo.current)?.focus()
+      const target = returnFocusTo.current
       returnFocusTo.current = null
+      if (target === EMPTY) emptyRef.current?.focus()
+      else trashRefs.current.get(target)?.focus()
     }
   }, [confirmId, busyId])
 
@@ -55,10 +63,14 @@ function WorkoutList({ workouts, units, onEdit, onDelete, emptyText = "Zatím ž
   }
 
   const confirmDelete = async (id) => {
+    // Where the focus goes once the card is gone: the next card, else the previous one.
+    const index = list.findIndex((w) => w.id === id)
+    const neighbour = list[index + 1] ?? list[index - 1]
     setConfirmId(null)
     setBusyId(id)
     try {
       await onDelete(id)
+      if (mounted.current) returnFocusTo.current = neighbour ? neighbour.id : EMPTY
     } catch (err) {
       if (mounted.current) {
         setErrors((prev) => ({ ...prev, [id]: `Nepovedlo se smazat trénink: ${err?.message || "neznámá chyba"}` }))
@@ -70,7 +82,11 @@ function WorkoutList({ workouts, units, onEdit, onDelete, emptyText = "Zatím ž
   }
 
   if (all.length === 0) {
-    return <p className="empty">{emptyText}</p>
+    return (
+      <p className="empty" ref={emptyRef} tabIndex={-1}>
+        {emptyText}
+      </p>
+    )
   }
 
   return (
@@ -90,7 +106,7 @@ function WorkoutList({ workouts, units, onEdit, onDelete, emptyText = "Zatím ž
                   className="icon-btn"
                   type="button"
                   onClick={() => onEdit(w.id)}
-                  aria-label={`Upravit trénink ${w.date || ""}`}
+                  aria-label={`Upravit trénink ${formatWorkoutDate(w.date, { withYear: true })}`}
                   title="Upravit"
                   disabled={busy}
                 >
@@ -104,7 +120,7 @@ function WorkoutList({ workouts, units, onEdit, onDelete, emptyText = "Zatím ž
                   className="icon-btn icon-btn-danger"
                   type="button"
                   onClick={() => ask(w.id)}
-                  aria-label={`Smazat trénink ${w.date || ""}`}
+                  aria-label={`Smazat trénink ${formatWorkoutDate(w.date, { withYear: true })}`}
                   aria-expanded={asking}
                   title="Smazat"
                   disabled={busy || asking}
