@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, afterEach } from "vitest"
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { useState } from "react"
+import { cleanup, render, screen, within, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import Settings from "./Settings"
 import { DEFAULT_PREFERENCES, OPTIONS } from "../lib/preferences"
@@ -478,5 +479,79 @@ describe("CSV import", () => {
     await upload(csvFile([HEADER, "2026-10-31,push,Bench Press,4,6,87.5,"]))
     await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
     expect((await screen.findByRole("alert")).textContent).toContain("Tréninky se nepodařilo uložit: Failed to fetch")
+  })
+})
+
+describe("Workout templates", () => {
+  const TEMPLATES = [
+    { id: "t1", name: "Legs A", type: "legs", exercises: [{ name: "Squat (Barbell Back)", sets: 4, reps: 5, weight: 100 }] },
+    { id: "t2", name: "Push A", type: "push", exercises: [{ name: "Bench Press (Barbell)", sets: 4, reps: 6, weight: 85 }, { name: "Dips", sets: 3, reps: 10, weight: 0 }] },
+  ]
+  const renderWith = (props) => {
+    const user = userEvent.setup()
+    render(<Settings preferences={DEFAULT_PREFERENCES} onChange={vi.fn()} user={{ email: "lifter@example.com" }} onLogout={vi.fn()} {...props} />)
+    return user
+  }
+
+  test("lists the templates with their type and exercises", () => {
+    renderWith({ templates: TEMPLATES, onDeleteTemplate: vi.fn() })
+    const list = screen.getByRole("list", { name: "Šablony tréninků" })
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Legs ALegs · Squat (Barbell Back)",
+      "Push APush · Bench Press (Barbell), Dips",
+    ])
+  })
+
+  // Settings as the app uses it: a delete removes the template from the list.
+  function LiveSettings({ onDeleteTemplate }) {
+    const [templates, setTemplates] = useState(TEMPLATES)
+    const remove = async (id) => {
+      await onDeleteTemplate(id)
+      setTemplates((prev) => prev.filter((t) => t.id !== id))
+    }
+    return (
+      <Settings
+        preferences={DEFAULT_PREFERENCES}
+        onChange={() => {}}
+        user={{ email: "lifter@example.com" }}
+        onLogout={() => {}}
+        templates={templates}
+        onDeleteTemplate={remove}
+      />
+    )
+  }
+
+  test("deleting asks first; Zrušit gives the focus back, Smazat deletes and focuses the next one", async () => {
+    const onDeleteTemplate = vi.fn(async () => {})
+    const user = userEvent.setup()
+    render(<LiveSettings onDeleteTemplate={onDeleteTemplate} />)
+    // The trash button is replaced by the confirmation and comes back as a new element.
+    const trash = () => screen.getByRole("button", { name: "Smazat šablonu Legs A" })
+    await user.click(trash())
+    expect(document.activeElement.textContent).toBe("Zrušit")
+    await user.click(screen.getByRole("button", { name: "Zrušit" }))
+    await waitFor(() => expect(document.activeElement).toBe(trash()))
+    expect(onDeleteTemplate).not.toHaveBeenCalled()
+
+    await user.click(trash())
+    await user.click(within(screen.getByRole("group", { name: "Smazat šablonu Legs A?" })).getByRole("button", { name: "Smazat" }))
+    expect(onDeleteTemplate).toHaveBeenCalledWith("t1")
+    await waitFor(() => expect(screen.queryByText("Legs A")).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Smazat šablonu Push A" })))
+  })
+
+  test("a failed delete says so", async () => {
+    const user = renderWith({ templates: TEMPLATES, onDeleteTemplate: vi.fn(async () => { throw new Error("denied") }) })
+    await user.click(screen.getByRole("button", { name: "Smazat šablonu Push A" }))
+    await user.click(screen.getByRole("button", { name: "Smazat" }))
+    expect((await screen.findByRole("alert")).textContent).toBe("Šablonu se nepodařilo smazat: denied")
+  })
+
+  test("explains how to make one, and when they can't be loaded", () => {
+    renderWith({ templates: [], onDeleteTemplate: vi.fn() })
+    expect(screen.getByText(/Zatím žádné\. Trénink v historii uložíš jako šablonu ikonou záložky/)).toBeTruthy()
+    cleanup()
+    renderWith({ templates: [], templatesError: "relation does not exist", onDeleteTemplate: vi.fn() })
+    expect(screen.getByText(/Šablony teď nejdou načíst ani uložit \(relation does not exist\)\. Je v databázi tabulka workout_templates\?/)).toBeTruthy()
   })
 })

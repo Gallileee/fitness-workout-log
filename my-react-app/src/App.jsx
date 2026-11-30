@@ -32,6 +32,7 @@ import { useWakeLock } from "./lib/wakeLock"
 import { useWorkoutInProgress } from "./lib/workoutSession"
 import { useRestNotifications, showRestDoneNotification, closeRestNotifications } from "./lib/restNotification"
 import { useMediaQuery } from "./lib/useMediaQuery"
+import { loadTemplates, saveTemplate, deleteTemplate, templateFromWorkout, templateSaveName, withTemplate } from "./lib/templates"
 
 // Below this width "auto" layout switches to the mobile layout.
 const NARROW_VIEWPORT = "(max-width: 760px)"
@@ -93,6 +94,10 @@ function App() {
   // { state: "idle" | "loading" | "load-error" | "saving" | "saved" | "error", message? }
   const [planStatus, setPlanStatus] = useState({ state: "idle" })
   const planSaverRef = useRef(null)
+  // Workout templates (lib/templates.js); templatesError when they couldn't be loaded,
+  // e.g. before the migration is run: the app works on without them.
+  const [templates, setTemplates] = useState([])
+  const [templatesError, setTemplatesError] = useState("")
 
   const [preferences, setPreferences] = useState(() => loadPreferences(browserStorage()))
   const isNarrow = useMediaQuery(NARROW_VIEWPORT)
@@ -174,6 +179,8 @@ function App() {
     setWeeklyPlan(createDefaultWeeklyPlan())
     setPlanHistory([])
     setPlanStatus({ state: "idle" })
+    setTemplates([])
+    setTemplatesError("")
     setPage("overview")
     localStorage.removeItem("user")
   }
@@ -209,6 +216,41 @@ function App() {
       cancelled = true
     }
   }, [user, loadAttempt])
+
+  // LOAD TEMPLATES
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    loadTemplates(supabase, user.userId)
+      .then((list) => {
+        if (cancelled) return
+        setTemplates(list)
+        setTemplatesError("")
+      })
+      .catch((err) => {
+        console.error("Chyba při načítání šablon:", err)
+        if (!cancelled) setTemplatesError(err?.message || "neznámá chyba")
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [user])
+
+  // Saves a workout as a template under `name` (replacing one with that name).
+  // Throws on failure; the list card shows the error.
+  const handleSaveTemplate = async (workout, name) => {
+    const template = templateFromWorkout(workout, templateSaveName(templates, name))
+    if (!template) throw new Error("Trénink nemá žádné cviky.")
+    const saved = await saveTemplate(supabase, user.userId, template)
+    setTemplates((prev) => withTemplate(prev, saved))
+    setTemplatesError("")
+    return saved
+  }
+
+  const handleDeleteTemplate = async (id) => {
+    await deleteTemplate(supabase, user.userId, id)
+    setTemplates((prev) => prev.filter((t) => t.id !== id))
+  }
 
   // LOAD WEEKLY PLAN, and set up saving it for this user
   useEffect(() => {
@@ -455,6 +497,8 @@ function App() {
         units={units}
         onEdit={handleEditWorkout}
         onDelete={handleDeleteWorkout}
+        templates={templates}
+        onSaveTemplate={handleSaveTemplate}
         emptyText={emptyText}
         pageSize={WORKOUTS_PAGE_SIZE}
       />
@@ -484,6 +528,9 @@ function App() {
       onLogout={handleLogout}
       workouts={workouts}
       onImport={handleImport}
+      templates={templates}
+      templatesError={templatesError}
+      onDeleteTemplate={handleDeleteTemplate}
       wakeLockStatus={wakeLockStatus}
       workoutActive={workout.active}
       notifyStatus={restNotify.status}
@@ -508,6 +555,7 @@ function App() {
           setPreferences((p) => ({ ...p, exerciseRepRanges: withExerciseRepRange(p.exerciseRepRanges, name, range) }))
         }
         plannedExercises={plannedExercises}
+        templates={editingId === null ? templates : []}
         restTimer={restTimer}
         restSeconds={restSeconds}
         bar={preferences.bar}

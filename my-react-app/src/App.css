@@ -721,6 +721,80 @@ textarea.input {
 }
 
 /* Imported exercise names the app doesn't know, each with its known name. */
+/* Saving a workout as a template, inside its card. */
+.template-save {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+
+.template-save-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.template-save-row .input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.template-save p {
+  margin: 0;
+}
+
+.template-saved {
+  margin: var(--space-1) 0 var(--space-2);
+}
+
+/* Starting a new workout from a template. */
+.template-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.template-pick .field {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+/* Templates in Settings. */
+.template-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.template-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.template-list li:first-child {
+  border-top: none;
+}
+
+.template-list .template-meta {
+  min-width: 0;
+  font-size: var(--fs-sm);
+}
+
+.template-list .template-meta span {
+  display: block;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
 .import-names {
   margin: 0 0 var(--space-3);
   padding: var(--space-3) var(--space-4);

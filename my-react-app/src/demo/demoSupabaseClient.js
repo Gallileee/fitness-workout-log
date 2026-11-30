@@ -77,8 +77,23 @@ function samplePlanHistory() {
   ].map(({ week, days }) => ({ user_id: DEMO_USER.id, week_start: mondayWeeksAgo(week), days }))
 }
 
+// Two templates, so the new-workout form can start from one right away.
+function sampleTemplates() {
+  const t = (name, type, exercises) => ({ id: `template-${name}`, user_id: DEMO_USER.id, name, type, exercises })
+  const e = (name, sets, reps, weight) => ({ name, sets, reps, weight })
+  return [
+    t("Push A", "push", [e("Bench Press (Barbell)", 4, 6, 85), e("Overhead Press (Barbell)", 3, 8, 47.5), e("Lateral Raise (Dumbbell)", 3, 15, 10)]),
+    t("Legs A", "legs", [e("Squat (Barbell Back)", 4, 5, 105), e("Romanian Deadlift", 3, 8, 87.5), e("Standing Calf Raise", 4, 12, 60)]),
+  ]
+}
+
 // Rows per table. weekly_plans starts empty, like for a new account that kept the default plan.
-const tables = { workouts: sampleWorkouts(), weekly_plans: [], weekly_plan_history: samplePlanHistory() }
+const tables = {
+  workouts: sampleWorkouts(),
+  weekly_plans: [],
+  weekly_plan_history: samplePlanHistory(),
+  workout_templates: sampleTemplates(),
+}
 let session = { user: DEMO_USER }
 const listeners = new Set()
 
@@ -111,7 +126,7 @@ function query(table) {
       // onConflict may name several columns ("user_id,week_start"), like a composite key.
       const keys = (state.onConflict ?? "id").split(",").map((k) => k.trim())
       const existing = rows().find((r) => keys.every((key) => String(r[key]) === String(state.payload[key])))
-      const row = existing ? { ...existing, ...state.payload } : { ...state.payload }
+      const row = existing ? { ...existing, ...state.payload } : { id: nextId++, ...state.payload }
       setRows(existing ? rows().map((r) => (r === existing ? row : r)) : [row, ...rows()])
       return ok(state.single ? row : [row])
     }

@@ -10,6 +10,7 @@ import { csvToWorkouts, planImport, formatImportErrors, MAX_IMPORT_BYTES } from 
 import { knownExerciseNames, namesToReview, renameExercises } from "../lib/exerciseNames"
 import { BARS, PLATES } from "../lib/plates"
 import { platesKey, rememberedImportName, withImportNames } from "../lib/preferences"
+import { workoutTypeLabel } from "../lib/workoutTypes"
 
 const BAR_LABELS = { standard: "Olympijská", light: "Lehká", technique: "Technická" }
 const formatNumber = (value) => value.toLocaleString("cs-CZ", { maximumFractionDigits: 2 })
@@ -137,6 +138,9 @@ function Settings({
   onLogout,
   workouts = [],
   onImport,
+  templates = [],
+  templatesError = "",
+  onDeleteTemplate,
   wakeLockStatus = "off",
   workoutActive = false,
   notifyStatus = "off",
@@ -237,6 +241,9 @@ function Settings({
             />
             <BarRow preferences={preferences} onSelect={set} />
             <PlatesRow preferences={preferences} onSelect={set} />
+            {onDeleteTemplate && (
+              <TemplatesRow templates={templates} error={templatesError} onDelete={onDeleteTemplate} />
+            )}
           </SettingsSection>
 
           <SettingsSection title="Účet" icon="settings">
@@ -289,6 +296,97 @@ function BarRow({ preferences, onSelect }) {
     })),
   }
   return <ChoiceRow row={row} value={preferences.bar} onSelect={onSelect} />
+}
+
+// The saved workout templates, each deletable after a confirmation in its row.
+function TemplatesRow({ templates, error, onDelete }) {
+  const [confirmId, setConfirmId] = useState(null)
+  const [busyId, setBusyId] = useState(null)
+  const [deleteError, setDeleteError] = useState("")
+  const trashRefs = useRef(new Map())
+  const rowRef = useRef(null)
+  // After cancelling, the focus goes back to that trash button; after deleting, to the next
+  // template's (or the previous one's, or the row).
+  const focusTrash = (id) => requestAnimationFrame(() => (trashRefs.current.get(id) ?? rowRef.current)?.focus())
+
+  const cancel = () => {
+    const id = confirmId
+    setConfirmId(null)
+    focusTrash(id)
+  }
+
+  const remove = async (id) => {
+    const index = templates.findIndex((t) => t.id === id)
+    const neighbour = templates[index + 1] ?? templates[index - 1]
+    setBusyId(id)
+    setDeleteError("")
+    try {
+      await onDelete(id)
+      setConfirmId(null)
+      focusTrash(neighbour?.id)
+    } catch (err) {
+      setDeleteError(`Šablonu se nepodařilo smazat: ${err?.message || "neznámá chyba"}`)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const hint = error
+    ? `Šablony teď nejdou načíst ani uložit (${error}). Je v databázi tabulka workout_templates?`
+    : templates.length
+      ? "Nový trénink z nich začneš v poli Šablona. Novou uložíš ikonou záložky u tréninku v historii."
+      : "Zatím žádné. Trénink v historii uložíš jako šablonu ikonou záložky v jeho kartě."
+
+  return (
+    <SettingRow title="Šablony tréninků" hint={hint} wide={templates.length > 0}>
+      {templates.length > 0 && (
+        <ul className="template-list" ref={rowRef} tabIndex={-1} aria-label="Šablony tréninků">
+          {templates.map((t) => (
+            <li key={t.id}>
+              <div className="template-meta">
+                <strong>{t.name}</strong>
+                <span>
+                  {workoutTypeLabel(t.type)} · {t.exercises.map((ex) => ex.name).join(", ")}
+                </span>
+              </div>
+              {confirmId === t.id ? (
+                <div className="delete-confirm-actions" role="group" aria-label={`Smazat šablonu ${t.name}?`}>
+                  <button type="button" className="btn btn-ghost btn-small" onClick={cancel} autoFocus>
+                    Zrušit
+                  </button>
+                  <button type="button" className="btn btn-danger btn-small" onClick={() => remove(t.id)} disabled={busyId === t.id}>
+                    {busyId === t.id ? "Mažu…" : "Smazat"}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  ref={(el) => {
+                    if (el) trashRefs.current.set(t.id, el)
+                    else trashRefs.current.delete(t.id)
+                  }}
+                  type="button"
+                  className="icon-btn icon-btn-danger"
+                  aria-label={`Smazat šablonu ${t.name}`}
+                  title="Smazat"
+                  onClick={() => {
+                    setDeleteError("")
+                    setConfirmId(t.id)
+                  }}
+                >
+                  <Icon name="trash" size={18} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {deleteError && (
+        <p className="alert alert-error" role="alert">
+          {deleteError}
+        </p>
+      )}
+    </SettingRow>
+  )
 }
 
 // Plates the gym has, as toggles. Each unit keeps its own list, so switching units

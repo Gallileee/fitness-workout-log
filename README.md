@@ -9,6 +9,7 @@ It exists because most workout apps are either paid or bloated. This one does th
 - Sign up / log in (Supabase Auth); every user sees only their own workouts
 - Create, edit and delete workouts (date, type, exercises, note), choosing exercises from a built-in list or entering custom ones
 - **No browser pop-ups**: deleting asks inside the workout card (*Smazat celý trénink?* with *Zrušit* focused; Escape cancels), and a failed delete or load shows its error in the page, with *Zkusit znovu* when the workouts couldn't be loaded
+- **Workout templates** (*Push A*, *Legs B*, …), saved to your account: the bookmark icon on a workout in the history saves its type and exercises (with their sets, reps and weight) under a name, the workout type by default; a name that's taken (in any letters) replaces that template. In *Nový trénink*, the *Šablona* field sets the type and offers the template's exercises as one-tap buttons (*Cviky ze šablony Push A*); picking one fills in last time's numbers, or the template's when there's no history, and the template's target stays next to *Minule* (*Šablona Push A: 4×6 · 85 kg*, *Použít*). Settings → Trénink lists the templates and deletes them after a confirmation
 - **New workouts start as today's**: *Nový trénink* (or + on a phone) opens the form with today's date and, on a training day, the planned type and the exercises from your last workout of that type as one-tap buttons (*Dnešní cviky*). Tapping one fills in last time's numbers; added ones get a ✓
 - **Last time** (*Minule*): choosing an exercise shows what you did the last time you logged it, for example *4×6 · 87,5 kg*, and fills in sets, reps and weight from it
 - **Overload suggestion** (*Návrh*): the next step after last time, using double progression (e.g. *4×7 · 87,5 kg (+1 opakování)*), applied with one tap; the general rep range is set in Settings, and any exercise can have its own (*Rozsah pro tento cvik*, e.g. 12–15 for lateral raises, 4–6 for squats)
@@ -92,6 +93,12 @@ Without the table the app still works: the plan shows the default, edits stay in
 Run [`supabase/migrations/20261124000000_weekly_plan_history.sql`](supabase/migrations/20261124000000_weekly_plan_history.sql) after the weekly plan migration. It creates `weekly_plan_history` (primary key `user_id` + `week_start`, a Monday; `days` like `weekly_plans.days`; `updated_at`) with the same RLS policies, and copies every saved plan in as the plan for the week it was last saved in. Each plan save then also upserts the row for the current week (the Monday in the user's local time), so the last plan saved in a week is the one that week is measured by.
 
 Without the table the app still works: the plan loads and saves, and the adherence chart measures every week by the current plan (the console shows a warning).
+
+### Templates table
+
+Run [`supabase/migrations/20261130000000_workout_templates.sql`](supabase/migrations/20261130000000_workout_templates.sql). It creates `workout_templates` (`id`, `user_id`, `name` 1–40 characters, `type`, `exercises` jsonb with 1–30 entries, `updated_at`, unique `user_id` + `name`) with RLS policies to read, create, update and delete your own templates. The app saves with an upsert on `user_id,name`.
+
+Without the table the app still works: the new-workout form has no *Šablona* field, and Settings says templates can't be loaded or saved.
 
 ### Production build
 

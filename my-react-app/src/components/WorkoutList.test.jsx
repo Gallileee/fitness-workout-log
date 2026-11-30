@@ -182,3 +182,59 @@ describe("WorkoutList paging", () => {
     expect(screen.queryByRole("button", { name: /Zobrazit další/ })).toBeNull()
   })
 })
+
+describe("WorkoutList: saving as a template", () => {
+  test("the bookmark opens a name field with the type, and saving says where to find it", async () => {
+    const onSaveTemplate = vi.fn(async (_w, name) => ({ name }))
+    const { user } = setup({ onSaveTemplate })
+    const bookmark = screen.getByRole("button", { name: "Uložit trénink po 2. 11. 2026 jako šablonu" })
+    await user.click(bookmark)
+
+    const name = screen.getByLabelText("Název šablony")
+    expect(name.value).toBe("Push")
+    expect(document.activeElement).toBe(name)
+    await user.clear(name)
+    await user.type(name, "Push A{Enter}")
+
+    expect(onSaveTemplate).toHaveBeenCalledWith(WORKOUTS[0], "Push A")
+    expect(screen.getByRole("status").textContent).toBe("Uloženo jako šablona „Push A“. Najdeš ji v novém tréninku.")
+    expect(screen.queryByLabelText("Název šablony")).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(bookmark))
+  })
+
+  test("an empty name is refused in the card, and a taken one says it will be replaced", async () => {
+    const onSaveTemplate = vi.fn()
+    const { user } = setup({ onSaveTemplate, templates: [{ id: "t", name: "Legs A", type: "legs", exercises: [] }] })
+    await user.click(screen.getByRole("button", { name: "Uložit trénink st 4. 11. 2026 jako šablonu" }))
+    const name = screen.getByLabelText("Název šablony")
+    await user.clear(name)
+    await user.type(name, "legs a")
+    expect(screen.getByText("Přepíše šablonu „Legs A“.")).toBeTruthy()
+
+    await user.clear(name)
+    await user.click(screen.getByRole("button", { name: "Uložit" }))
+    expect(screen.getByRole("alert").textContent).toBe("Zadej název šablony.")
+    expect(onSaveTemplate).not.toHaveBeenCalled()
+  })
+
+  test("a failed save keeps the form with the error; Escape closes it", async () => {
+    const onSaveTemplate = vi.fn(async () => {
+      throw new Error("Failed to fetch")
+    })
+    const { user } = setup({ onSaveTemplate })
+    const bookmark = screen.getByRole("button", { name: "Uložit trénink po 2. 11. 2026 jako šablonu" })
+    await user.click(bookmark)
+    await user.click(screen.getByRole("button", { name: "Uložit" }))
+    expect((await screen.findByRole("alert")).textContent).toBe("Šablonu se nepodařilo uložit: Failed to fetch")
+    expect(screen.getByLabelText("Název šablony").value).toBe("Push")
+
+    await user.keyboard("{Escape}")
+    expect(screen.queryByLabelText("Název šablony")).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(bookmark))
+  })
+
+  test("no bookmark without onSaveTemplate or without exercises", () => {
+    render(<WorkoutList workouts={[{ id: 9, date: "2026-11-02", type: "push", exercises: [] }]} units="metric" onEdit={() => {}} onDelete={() => {}} onSaveTemplate={() => {}} />)
+    expect(screen.queryByRole("button", { name: /jako šablonu/ })).toBeNull()
+  })
+})

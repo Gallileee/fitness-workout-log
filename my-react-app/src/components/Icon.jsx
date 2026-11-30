@@ -13,6 +13,7 @@ const PATHS = {
   logout: "M10 5H5v14h5M14.5 8l4 4-4 4M18.5 12H9.5",
   download: "M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14",
   upload: "M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14",
+  bookmark: "M7 4h10v16l-5-4-5 4z",
   filter: "M4 6h16M7 12h10M10 18h4",
   timer: "M10 2.5h4M12 2.5v3M4 13.5a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 9.5v4l2.5 2",
 }
