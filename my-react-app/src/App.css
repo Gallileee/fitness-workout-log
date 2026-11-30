@@ -776,6 +776,12 @@ textarea.input {
   }
 }
 
+.import-remembered {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
 .import-result {
   margin-top: var(--space-3);
 }

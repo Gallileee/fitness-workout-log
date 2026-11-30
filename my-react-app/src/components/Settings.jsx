@@ -9,7 +9,7 @@ import { workoutsToCsv, csvBlob, exportFileName } from "../lib/csvExport"
 import { csvToWorkouts, planImport, formatImportErrors, MAX_IMPORT_BYTES } from "../lib/csvImport"
 import { knownExerciseNames, namesToReview, renameExercises } from "../lib/exerciseNames"
 import { BARS, PLATES } from "../lib/plates"
-import { platesKey } from "../lib/preferences"
+import { platesKey, rememberedImportName, withImportNames } from "../lib/preferences"
 
 const BAR_LABELS = { standard: "Olympijská", light: "Lehká", technique: "Technická" }
 const formatNumber = (value) => value.toLocaleString("cs-CZ", { maximumFractionDigits: 2 })
@@ -257,7 +257,16 @@ function Settings({
                 Stáhnout CSV
               </button>
             </SettingRow>
-            {onImport && <ImportRow workouts={workouts} onImport={onImport} units={preferences.units} />}
+            {onImport && (
+              <ImportRow
+                workouts={workouts}
+                onImport={onImport}
+                units={preferences.units}
+                remembered={preferences.importNames}
+                onRemember={(choices) => set("importNames", withImportNames(preferences.importNames, choices))}
+                onForget={() => set("importNames", {})}
+              />
+            )}
           </SettingsSection>
         </div>
       </div>
@@ -321,9 +330,10 @@ function PlatesRow({ preferences, onSelect }) {
 // its preview asks, starting from the unit chosen in Settings.
 // Exercise names the app doesn't know are listed with a choice of the owner's
 // or built-in names, filled in where one clearly fits (see exerciseNames.js),
-// so imported history continues the same exercises.
+// so imported history continues the same exercises. The choices are
+// remembered after a successful import and fill in the next preview.
 // state.status: idle | reading | preview | saving | done | error
-function ImportRow({ workouts, onImport, units }) {
+function ImportRow({ workouts, onImport, units, remembered = {}, onRemember, onForget }) {
   const [state, setState] = useState({ status: "idle" })
   const inputRef = useRef(null)
   const busy = state.status === "reading" || state.status === "saving"
@@ -338,8 +348,15 @@ function ImportRow({ workouts, onImport, units }) {
       setState({ status: "error", fileName, lines: formatImportErrors(errors) })
       return
     }
-    const names = namesToReview(parsed, known)
-    const map = Object.fromEntries(names.map((n) => [n.name, previousMap[n.name] ?? n.suggestion ?? ""]))
+    // A remembered choice counts only while its target is still a known name (or "keep as new").
+    const recall = (name) => {
+      const target = rememberedImportName(remembered, name)
+      return target === "" || known.includes(target) ? target : undefined
+    }
+    const names = namesToReview(parsed, known).map((n) => ({ ...n, remembered: recall(n.name) !== undefined }))
+    const map = Object.fromEntries(
+      names.map((n) => [n.name, previousMap[n.name] ?? recall(n.name) ?? n.suggestion ?? ""]),
+    )
     setState(withPlan({ status: "preview", text, fileName, format, skipped, weightUnit, total: parsed.length, parsed, names, map }))
   }
 
@@ -366,10 +383,11 @@ function ImportRow({ workouts, onImport, units }) {
   }
 
   const confirm = async () => {
-    const { fresh, duplicates } = state
+    const { fresh, duplicates, map } = state
     setState({ ...state, status: "saving" })
     try {
       const count = await onImport(fresh)
+      if (Object.keys(map).length) onRemember?.(map)
       setState({ status: "done", count, duplicates })
     } catch (err) {
       setState({ status: "error", lines: [`Tréninky se nepodařilo uložit: ${err.message}`] })
@@ -441,6 +459,15 @@ function ImportRow({ workouts, onImport, units }) {
           </ul>
         </div>
       )}
+      {!previewing && Object.keys(remembered).length > 0 && (
+        <p className="import-remembered">
+          {plural(Object.keys(remembered).length, "zapamatovaný název", "zapamatované názvy", "zapamatovaných názvů")}{" "}
+          cviků z importů.{" "}
+          <button type="button" className="btn btn-ghost btn-small" onClick={onForget} disabled={busy}>
+            Zapomenout
+          </button>
+        </p>
+      )}
       {state.status === "done" && (
         <div className="alert alert-success import-result" role="status">
           Importováno: {countLabel(state.count)}.
@@ -455,6 +482,7 @@ function ImportRow({ workouts, onImport, units }) {
 // exercise, or save it under a known name.
 function NameMapping({ names, map, known, onChange, disabled }) {
   const matched = names.filter((n) => map[n.name]).length
+  const recalled = names.filter((n) => n.remembered).length
   const options = [...known].sort((a, b) => a.localeCompare(b, "cs"))
   return (
     <fieldset className="import-names">
@@ -462,7 +490,11 @@ function NameMapping({ names, map, known, onChange, disabled }) {
         Názvy cviků: {matched} spárováno, {names.length - matched} {names.length - matched === 1 ? "nový" : "nových"}
       </legend>
       <p className="import-names-hint">
-        Spárovaný cvik naváže na tvou historii, návrhy a rekordy. Předvyplněné páry aplikace odhadla podle názvu.
+        Spárovaný cvik naváže na tvou historii, návrhy a rekordy.{" "}
+        {recalled > 0
+          ? `${recalled === names.length ? "Všechny volby" : `${recalled} z ${names.length} voleb`} jsou z minulého importu, ostatní aplikace odhadla podle názvu.`
+          : "Předvyplněné páry aplikace odhadla podle názvu."}{" "}
+        Volby si zapamatuje pro příští import.
       </p>
       <ul>
         {names.map(({ name }) => (
