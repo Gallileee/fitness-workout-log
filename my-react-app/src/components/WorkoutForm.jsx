@@ -48,6 +48,8 @@ function exerciseError({ name, sets, reps, weight, unit }) {
 // exerciseRepRanges: per-exercise ranges ({ "lateral raise": "12-15" }) that replace repRange for that exercise;
 // onRepRangeChange(name, range) saves one ("" = follow repRange again). Without it there is no picker.
 // plannedExercises: names to offer as one-tap choices ("Dnešní cviky"), e.g. from today's plan.
+// templates: saved workout templates (lib/templates.js) to start from: picking one sets the type and
+// offers its exercises instead of plannedExercises, with its numbers as a target. Empty when editing.
 // restTimer: from useRestTimer() in the parent, so it keeps running when the dialog closes.
 // restSeconds: started automatically after adding an exercise; null = don't.
 // bar, plates: for the plate calculator under the weight of plate-loaded exercises (plates in the display unit).
@@ -68,6 +70,7 @@ function WorkoutForm({
   exerciseRepRanges = {},
   onRepRangeChange,
   plannedExercises = [],
+  templates = [],
   restTimer = null,
   restSeconds = null,
   bar = "standard",
@@ -92,6 +95,8 @@ function WorkoutForm({
 
   const [note, setNote] = useState(initialNote || "")
   const [error, setError] = useState("")
+  const [templateId, setTemplateId] = useState("")
+  const template = templates.find((t) => String(t.id) === templateId) ?? null
 
   const resetExerciseForm = () => {
     setExerciseName("")
@@ -133,10 +138,12 @@ function WorkoutForm({
   // Fills in the first entry from last time (usually the working sets).
   const applyLast = (performance) => fillIn(performance.entries[0])
 
+  // Last time's numbers when there are some, else the template's target.
   const handleExerciseSelect = (name) => {
     setExerciseName(name)
     const performance = findLast(name)
     if (performance) applyLast(performance)
+    else if (templateEntryFor(name)) fillIn(templateEntryFor(name))
   }
 
   const handleAddExercise = (e) => {
@@ -180,6 +187,18 @@ function WorkoutForm({
   }
 
   const filteredExercises = exercisesDb[type] || []
+
+  // The template's entry for an exercise (its target), if the chosen template has it.
+  const templateEntryFor = (name) =>
+    template?.exercises.find((ex) => ex.name.toLowerCase() === String(name).toLowerCase()) ?? null
+  const templateEntry = currentName ? templateEntryFor(currentName) : null
+  const chipNames = template ? template.exercises.map((ex) => ex.name) : plannedExercises
+
+  const pickTemplate = (value) => {
+    setTemplateId(value)
+    const picked = templates.find((t) => String(t.id) === value)
+    if (picked) setType(picked.type)
+  }
   const isLogged = (name) => exercises.some((ex) => ex.name.toLowerCase() === name.toLowerCase())
 
   // Picks a planned exercise: from the list when it's there, otherwise as a
@@ -195,6 +214,7 @@ function WorkoutForm({
     setCustomExerciseName(name)
     const performance = findLast(name)
     if (performance) applyLast(performance)
+    else if (templateEntryFor(name)) fillIn(templateEntryFor(name))
   }
   const title = isEditing ? "Upravit trénink" : "Nový trénink"
 
@@ -210,6 +230,28 @@ function WorkoutForm({
       </header>
 
       <form id={`${id}-form`} className="dialog-body form" onSubmit={handleSubmit}>
+        {templates.length > 0 && (
+          <div className="template-pick">
+            <div className="field">
+              <label className="label" htmlFor={`${id}-template`}>
+                Šablona
+              </label>
+              <select
+                id={`${id}-template`}
+                className="input input-select"
+                value={templateId}
+                onChange={(e) => pickTemplate(e.target.value)}
+              >
+                <option value="">Bez šablony</option>
+                {templates.map((t) => (
+                  <option key={t.id} value={String(t.id)}>
+                    {t.name} ({t.exercises.length} {t.exercises.length === 1 ? "cvik" : t.exercises.length < 5 ? "cviky" : "cviků"})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
         <div className="form-row">
           <DatePicker label="Datum" value={date} onChange={setDate} required />
           <div className="field">
@@ -233,13 +275,13 @@ function WorkoutForm({
 
         {/* No visible heading: the "Přidat cvik" button below already says what this part is for. */}
         <fieldset className="subcard" aria-label="Přidat cvik">
-          {plannedExercises.length > 0 && (
+          {chipNames.length > 0 && (
             <div className="planned" role="group" aria-labelledby={`${id}-planned`}>
               <span id={`${id}-planned`} className="label">
-                Dnešní cviky
+                {template ? `Cviky ze šablony ${template.name}` : "Dnešní cviky"}
               </span>
               <div className="planned-list">
-                {plannedExercises.map((name) => {
+                {chipNames.map((name) => {
                   const done = isLogged(name)
                   const selected = currentName.toLowerCase() === name.toLowerCase()
                   return (
@@ -299,17 +341,34 @@ function WorkoutForm({
             )}
           </div>
 
-          {last && (
+          {(last || templateEntry) && (
             <div className="last-time" aria-live="polite">
-              <p className="last-time-row">
-                <span>
-                  <span className="last-time-label">Minule ({formatWorkoutDate(last.date)}):</span>{" "}
-                  {last.entries.map(formatEntry).join(", ")}
-                </span>
-                <button type="button" className="btn btn-ghost btn-small" onClick={() => applyLast(last)}>
-                  Použít
-                </button>
-              </p>
+              {templateEntry && (
+                <p className="last-time-row">
+                  <span>
+                    <span className="last-time-label">Šablona {template.name}:</span> {formatEntry(templateEntry)}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-small"
+                    onClick={() => fillIn(templateEntry)}
+                    aria-label="Použít čísla ze šablony"
+                  >
+                    Použít
+                  </button>
+                </p>
+              )}
+              {last && (
+                <p className="last-time-row">
+                  <span>
+                    <span className="last-time-label">Minule ({formatWorkoutDate(last.date)}):</span>{" "}
+                    {last.entries.map(formatEntry).join(", ")}
+                  </span>
+                  <button type="button" className="btn btn-ghost btn-small" onClick={() => applyLast(last)}>
+                    Použít
+                  </button>
+                </p>
+              )}
               {suggestion && (
                 <p className="last-time-row">
                   <span>

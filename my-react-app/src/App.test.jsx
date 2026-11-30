@@ -316,6 +316,51 @@ describe("App", () => {
     expect(await screen.findByText("Imported from CSV")).toBeTruthy()
   })
 
+  test("a workout saved as a template starts a new workout with its type and exercises", async () => {
+    const user = await renderApp()
+    // A legs day (other tests in this file add workouts to the shared demo data).
+    const bookmark = screen
+      .getAllByRole("button", { name: /jako šablonu$/ })
+      .find((button) => within(button.closest("li")).queryByText("Legs"))
+    await user.click(bookmark)
+    const name = screen.getByLabelText("Název šablony")
+    await user.clear(name)
+    await user.type(name, "My Legs{Enter}")
+    expect(await screen.findByText("Uloženo jako šablona „My Legs“. Najdeš ji v novém tréninku.")).toBeTruthy()
+
+    // Saving again under the same name in other letters replaces it, keeping its spelling.
+    await user.click(bookmark)
+    await user.clear(screen.getByLabelText("Název šablony"))
+    await user.type(screen.getByLabelText("Název šablony"), "MY LEGS{Enter}")
+    expect(await screen.findByText("Uloženo jako šablona „My Legs“. Najdeš ji v novém tréninku.")).toBeTruthy()
+
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    const form = within(screen.getByRole("dialog"))
+    const picker = form.getByLabelText("Šablona")
+    expect([...picker.options].filter((o) => /^my legs/i.test(o.textContent))).toHaveLength(1)
+    const option = [...picker.options].find((o) => o.textContent.startsWith("My Legs"))
+    await user.selectOptions(picker, option.value)
+    expect(form.getByLabelText("Typ tréninku").value).toBe("legs")
+    expect(form.getByRole("group", { name: "Cviky ze šablony My Legs" })).toBeTruthy()
+
+    // It is in Settings too, and can be deleted there.
+    await user.click(form.getByRole("button", { name: "Zavřít" }))
+    await user.click(screen.getByRole("button", { name: "Nastavení" }))
+    await user.click(screen.getByRole("button", { name: "Smazat šablonu My Legs" }))
+    await user.click(within(screen.getByRole("group", { name: "Smazat šablonu My Legs?" })).getByRole("button", { name: "Smazat" }))
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Smazat šablonu My Legs" })).toBeNull())
+  })
+
+  test("when the templates table is missing, the app works and Settings says so", async () => {
+    failTable("workout_templates", 'relation "workout_templates" does not exist')
+    const user = await renderApp()
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    expect(within(screen.getByRole("dialog")).queryByLabelText("Šablona")).toBeNull()
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zavřít" }))
+    await user.click(screen.getByRole("button", { name: "Nastavení" }))
+    expect(screen.getByText(/Šablony teď nejdou načíst ani uložit/)).toBeTruthy()
+  })
+
   test("when saving fails, the form stays open with the error and the entered data", async () => {
     const user = await renderApp()
     const form = await fillNewWorkout(user, "Must not get lost")

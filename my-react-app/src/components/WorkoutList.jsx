@@ -5,15 +5,77 @@ import { workoutVolume } from "../lib/stats"
 import { formatWeight } from "../lib/preferences"
 import { formatWorkoutDate } from "../lib/format"
 import { workoutTypeLabel } from "../lib/workoutTypes"
+import { findTemplate, templateNameError, MAX_TEMPLATE_NAME } from "../lib/templates"
 
 // onDelete(id) may return a promise: the card shows "Mažu…" until it settles, and if it
 // rejects, the error message stays in the card (the workout is still there).
 // `pageSize`: how many workouts to show at first; *Zobrazit další* adds as many again,
 // so the page stays short without a scroll area inside the card.
+// onSaveTemplate(workout, name): when given, a bookmark button saves the workout as a
+// template; it may return a promise (an error stays in the card). templates: the saved
+// ones, to say when a name replaces one.
+// The inline form for a template's name.
+function TemplateForm({ form, replaces, onName, onSubmit, onCancel }) {
+  const inputId = `template-name-${String(form.id)}`
+  return (
+    <form
+      className="template-save"
+      aria-label="Uložit jako šablonu"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSubmit()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation()
+          onCancel()
+        }
+      }}
+    >
+      <label className="label" htmlFor={inputId}>
+        Název šablony
+      </label>
+      <div className="template-save-row">
+        <input
+          id={inputId}
+          className="input"
+          value={form.name}
+          maxLength={MAX_TEMPLATE_NAME}
+          onChange={(e) => onName(e.target.value)}
+          disabled={form.busy}
+          autoFocus
+        />
+        <button type="submit" className="btn btn-primary btn-small" disabled={form.busy}>
+          {form.busy ? "Ukládám…" : "Uložit"}
+        </button>
+        <button type="button" className="btn btn-ghost btn-small" onClick={onCancel} disabled={form.busy}>
+          Zrušit
+        </button>
+      </div>
+      {replaces && !form.error && <p className="muted small">Přepíše šablonu „{replaces}“.</p>}
+      {form.error && (
+        <p className="alert alert-error" role="alert">
+          {form.error}
+        </p>
+      )}
+    </form>
+  )
+}
+
 // returnFocusTo marker: the list became empty, focus its empty text.
 const EMPTY = Symbol("empty")
 
-function WorkoutList({ workouts, units, onEdit, onDelete, emptyText = "Zatím žádné tréninky.", pageSize = Infinity }) {
+function WorkoutList({
+  workouts,
+  units,
+  onEdit,
+  onDelete,
+  onSaveTemplate,
+  templates = [],
+  emptyText = "Zatím žádné tréninky.",
+  pageSize = Infinity,
+}) {
   const all = Array.isArray(workouts) ? workouts : []
   const [shown, setShown] = useState(pageSize)
   const list = all.slice(0, shown)
@@ -37,6 +99,44 @@ function WorkoutList({ workouts, units, onEdit, onDelete, emptyText = "Zatím ž
   }, [])
 
   const emptyRef = useRef(null)
+
+  // Saving as a template, also inside the card: { id, name, busy, error } while open,
+  // and a short note in the card once it's saved.
+  const [templateForm, setTemplateForm] = useState(null)
+  const [templateSaved, setTemplateSaved] = useState(null) // { id, name }
+  const bookmarkRefs = useRef(new Map())
+
+  const openTemplateForm = (w) => {
+    setTemplateSaved(null)
+    setTemplateForm({ id: w.id, name: workoutTypeLabel(w.type), busy: false, error: "" })
+  }
+
+  const closeTemplateForm = () => {
+    const id = templateForm?.id
+    setTemplateForm(null)
+    if (id != null) requestAnimationFrame(() => bookmarkRefs.current.get(id)?.focus())
+  }
+
+  const submitTemplate = async (w) => {
+    const message = templateNameError(templateForm.name)
+    if (message) {
+      setTemplateForm((f) => ({ ...f, error: message }))
+      return
+    }
+    setTemplateForm((f) => ({ ...f, busy: true, error: "" }))
+    try {
+      const saved = await onSaveTemplate(w, templateForm.name.trim())
+      if (!mounted.current) return
+      setTemplateForm(null)
+      setTemplateSaved({ id: w.id, name: saved?.name ?? templateForm.name.trim() })
+      // The form is gone; the focus goes back to the bookmark button, next to the note.
+      requestAnimationFrame(() => bookmarkRefs.current.get(w.id)?.focus())
+    } catch (err) {
+      if (mounted.current) {
+        setTemplateForm((f) => f && { ...f, busy: false, error: `Šablonu se nepodařilo uložit: ${err?.message || "neznámá chyba"}` })
+      }
+    }
+  }
 
   // Focus "Zrušit" when asking (the safe choice), and the trash button again after cancelling
   // or after a failed delete (once it is enabled again). After a delete, the next workout's
@@ -102,6 +202,23 @@ function WorkoutList({ workouts, units, onEdit, onDelete, emptyText = "Zatím ž
                 <span className={`pill pill-${w.type || "other"}`}>{workoutTypeLabel(w.type)}</span>
               </div>
               <div className="workout-actions">
+                {onSaveTemplate && (w.exercises || []).length > 0 && (
+                  <button
+                    ref={(el) => {
+                      if (el) bookmarkRefs.current.set(w.id, el)
+                      else bookmarkRefs.current.delete(w.id)
+                    }}
+                    className="icon-btn"
+                    type="button"
+                    onClick={() => openTemplateForm(w)}
+                    aria-label={`Uložit trénink ${formatWorkoutDate(w.date, { withYear: true })} jako šablonu`}
+                    aria-expanded={templateForm?.id === w.id}
+                    title="Uložit jako šablonu"
+                    disabled={busy}
+                  >
+                    <Icon name="bookmark" size={18} />
+                  </button>
+                )}
                 <button
                   className="icon-btn"
                   type="button"
@@ -152,6 +269,22 @@ function WorkoutList({ workouts, units, onEdit, onDelete, emptyText = "Zatím ž
                   </button>
                 </div>
               </div>
+            )}
+
+            {templateForm?.id === w.id && (
+              <TemplateForm
+                form={templateForm}
+                replaces={findTemplate(templates, templateForm.name)?.name}
+                onName={(name) => setTemplateForm((f) => ({ ...f, name, error: "" }))}
+                onSubmit={() => submitTemplate(w)}
+                onCancel={closeTemplateForm}
+              />
+            )}
+
+            {templateSaved?.id === w.id && (
+              <p className="muted small template-saved" role="status">
+                Uloženo jako šablona „{templateSaved.name}“. Najdeš ji v novém tréninku.
+              </p>
             )}
 
             {busy && (

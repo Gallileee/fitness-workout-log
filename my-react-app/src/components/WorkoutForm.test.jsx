@@ -431,3 +431,72 @@ describe("WorkoutForm: rest timer", () => {
     expect(restTimer.start).not.toHaveBeenCalled()
   })
 })
+
+describe("WorkoutForm: templates", () => {
+  const TEMPLATES = [
+  {
+    id: "t1",
+    name: "Legs B",
+    type: "legs",
+    exercises: [
+      { name: "Squat (Barbell Back)", sets: 4, reps: 5, weight: 100 },
+      { name: "Hip Thrust (Barbell)", sets: 3, reps: 10, weight: 120 },
+    ],
+  },
+  { id: "t2", name: "Push A", type: "push", exercises: [{ name: "Bench Press (Barbell)", sets: 4, reps: 6, weight: 85 }] },
+]
+
+  test("no template field without templates", () => {
+    setup({ initialType: "push" })
+    expect(screen.queryByLabelText("Šablona")).toBeNull()
+  })
+
+  test("picking a template sets the type and offers its exercises instead of today's", async () => {
+    const { user } = setup({ initialType: "push", templates: TEMPLATES, plannedExercises: ["Bench Press (Barbell)"] })
+    expect(screen.getByRole("group", { name: "Dnešní cviky" })).toBeTruthy()
+    expect([...screen.getByLabelText("Šablona").options].map((o) => o.textContent)).toEqual([
+      "Bez šablony",
+      "Legs B (2 cviky)",
+      "Push A (1 cvik)",
+    ])
+
+    await user.selectOptions(screen.getByLabelText("Šablona"), "t1")
+    expect(screen.getByLabelText("Typ tréninku").value).toBe("legs")
+    const chips = screen.getByRole("group", { name: "Cviky ze šablony Legs B" })
+    expect([...chips.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Squat (Barbell Back)", "Hip Thrust (Barbell)"])
+
+    await user.selectOptions(screen.getByLabelText("Šablona"), "")
+    expect(screen.getByRole("group", { name: "Dnešní cviky" })).toBeTruthy()
+  })
+
+  test("without history an exercise gets the template's numbers; the target stays in view", async () => {
+    const { user } = setup({ initialType: "push", templates: TEMPLATES })
+    await user.selectOptions(screen.getByLabelText("Šablona"), "t1")
+    await user.click(screen.getByRole("button", { name: "Hip Thrust (Barbell)" }))
+    expect(screen.getByLabelText("Vlastní název cviku").checked).toBe(true)
+    expect(screen.getByLabelText("Série").value).toBe("3")
+    expect(screen.getByLabelText("Opakování").value).toBe("10")
+    expect(screen.getByLabelText("Váha (kg)").value).toBe("120")
+    expect(screen.getByText("Šablona Legs B:").parentElement.textContent).toBe("Šablona Legs B: 3×10 · 120 kg")
+  })
+
+  test("choosing a template's exercise from the list also gets its numbers when there's no history", async () => {
+    const { user } = setup({ initialType: "push", templates: TEMPLATES })
+    await user.selectOptions(screen.getByLabelText("Šablona"), "t2")
+    await user.selectOptions(screen.getByLabelText("Cvik"), "Bench Press (Barbell)")
+    expect(screen.getByLabelText("Série").value).toBe("4")
+    expect(screen.getByLabelText("Opakování").value).toBe("6")
+    expect(screen.getByLabelText("Váha (kg)").value).toBe("85")
+  })
+
+  test("with history last time's numbers come first, and the template's are one tap away", async () => {
+    const history = [{ id: 1, date: "2026-11-20", type: "legs", exercises: [{ name: "Squat (Barbell Back)", sets: 5, reps: 5, weight: 95 }] }]
+    const { user } = setup({ initialType: "legs", initialDate: "2026-11-27", templates: TEMPLATES, history })
+    await user.selectOptions(screen.getByLabelText("Šablona"), "t1")
+    await user.click(screen.getByRole("button", { name: "Squat (Barbell Back)" }))
+    expect(screen.getByLabelText("Váha (kg)").value).toBe("95")
+    await user.click(screen.getByRole("button", { name: "Použít čísla ze šablony" }))
+    expect(screen.getByLabelText("Série").value).toBe("4")
+    expect(screen.getByLabelText("Váha (kg)").value).toBe("100")
+  })
+})

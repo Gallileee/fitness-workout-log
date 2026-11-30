@@ -1,5 +1,46 @@
 # Progress log
 
+## 2026-11-30 (33rd run, interactive): workout templates
+
+The owner chose templates from the proposals, stored in the account (Supabase) rather than the browser. Logging
+the same split every week meant building it from the planned type's last workout; a template keeps a chosen
+version (*Push A* vs *Push B*) with its target numbers.
+
+Acceptance criteria:
+- A workout in the history can be saved as a template under a name (default: its type) from its card; an empty or
+  over-40-character name is refused in the card, a taken name (any case) says it will be replaced and keeps its
+  spelling, a failed save keeps the form with the error. Workouts without exercises have no bookmark.
+- In a new workout (not when editing), *Šablona* lists the templates; picking one sets the type and replaces
+  *Dnešní cviky* with *Cviky ze šablony …*. An exercise gets last time's numbers, or the template's without
+  history; the template's target is shown with *Použít* in the same box as *Minule*.
+- Settings → Trénink lists the templates (type and exercises) and deletes one after a confirmation in its row.
+- Stored in `workout_templates` with RLS (migration `20261130000000_workout_templates.sql`, not applied to the live
+  project: owner). Without the table the app works on without templates and Settings says why.
+- Keyboard: the name field gets the focus, Enter saves, Escape cancels; the focus goes back to the bookmark after
+  saving or cancelling, and to the next template's trash button after a delete in Settings.
+
+Done:
+- `src/lib/templates.js`: `normalizeTemplate`, `templateFromWorkout`, `templateNameError`, `templateSaveName`,
+  `withTemplate`, `loadTemplates` / `saveTemplate` (upsert on `user_id,name`) / `deleteTemplate`.
+- `App`: templates state and loading, save and delete handlers. `WorkoutList`: bookmark + inline `TemplateForm`.
+  `WorkoutForm`: `templates` prop, *Šablona* select, template chips and target row. `Settings`: `TemplatesRow`.
+  Demo: two templates (*Push A*, *Legs A*); the demo upsert gives new rows an id.
+- README: the feature and the table.
+
+Tests: 27 new (445 in total): the library with a fake client (normalising, names, upsert/delete calls, errors),
+the form (field, type, chips, numbers with and without history, the target), the list (default name, Enter,
+focus, empty and taken names, failed save, Escape, no bookmark), Settings (list, confirm, cancel and delete focus,
+failed delete, empty and error hints) and the app (save, save again in capitals, start from it, delete it; the
+missing table). Mutation check: 13/13 killed (after adding tests for a case-only rename in the app and for a
+template exercise picked from the list).
+
+Verified (Node 22): `vitest run` 445/445, ESLint clean, `vite build` passes. Browser (`npm run demo` from the
+worktree): saved the newest legs workout as *Legs B* with Enter (*Uloženo jako šablona „Legs B“*); *Nový trénink*
+→ *Legs B (2 cviky)* set Legs and offered its two exercises; Squat showed *Šablona Legs B: 4×5 · 107,5 kg* above
+*Minule* and *Návrh* in one box. At 375×812 the form with *Push A* and Settings' list with the delete confirmation
+fit without horizontal scroll; the first screenshot showed the form fused with the overview mid-transition, which
+was the opening animation, not a layout bug.
+
 ## 2026-11-30 (32nd run, interactive): the browser check, and its four fixes
 
 The owner picked next step 1, which had waited since the 18th run because the demo server couldn't be started in
@@ -914,7 +955,7 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 
 1. A real rest notification on an Android phone (22nd run; the browser pane blocks notifications, so only a stand-in was checked). Later, for the plate calculator, if wanted: a sled weight per machine (some lifters log plates + sled), and a way to turn the calculator on for exercises the name doesn't mark as plate-loaded.
 2. Decide on the `workouts` schema gaps: FK `user_id → auth.users on delete cascade`, `created_at default now()`.
-3. Apply `20261124000000_weekly_plan_history.sql` to the live Supabase project (owner; until then the app measures
+3. Apply `20261124000000_weekly_plan_history.sql` and `20261130000000_workout_templates.sql` to the live Supabase project (owner; until then the app measures
    every week by the current plan). Later, if wanted: show which plan a past week was measured by in the bar's tooltip.
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches. Then, if wanted: undo the last import (remember its ids).
