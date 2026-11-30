@@ -1,7 +1,9 @@
 import { describe, test, expect, vi, beforeEach } from "vitest"
-import { render, screen, within, act } from "@testing-library/react"
+import { useState } from "react"
+import { render, screen, within, act, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import WorkoutList from "./WorkoutList"
+import { formatWorkoutDate } from "../lib/format"
 
 const WORKOUTS = [
   { id: 1, date: "2026-11-02", type: "push", exercises: [{ id: "a", name: "Bench Press (Barbell)", sets: 3, reps: 8, weight: 80 }] },
@@ -17,8 +19,42 @@ function setup(props = {}) {
 }
 
 function card(date) {
-  return screen.getByRole("button", { name: `Smazat trénink ${date}` }).closest("li")
+  return screen.getByRole("button", { name: `Smazat trénink ${formatWorkoutDate(date, { withYear: true })}` }).closest("li")
 }
+
+// The list as the app uses it: a delete removes the workout once onDelete resolves.
+function LiveList({ initial }) {
+  const [workouts, setWorkouts] = useState(initial)
+  const onDelete = async (id) => setWorkouts((prev) => prev.filter((w) => w.id !== id))
+  return <WorkoutList workouts={workouts} units="metric" onEdit={() => {}} onDelete={onDelete} />
+}
+
+describe("WorkoutList labels and focus after deleting", () => {
+  test("the edit and delete buttons name the workout by its Czech date", () => {
+    setup()
+    expect(screen.getByRole("button", { name: "Upravit trénink po 2. 11. 2026" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Smazat trénink st 4. 11. 2026" })).toBeTruthy()
+  })
+
+  test("after a delete the focus moves to the next workout, then the previous, then the empty list", async () => {
+    const user = userEvent.setup()
+    const three = [...WORKOUTS, { id: 3, date: "2026-11-06", type: "pull", exercises: [] }]
+    render(<LiveList initial={three} />)
+    const remove = async (label) => {
+      await user.click(screen.getByRole("button", { name: `Smazat trénink ${label}` }))
+      await user.click(screen.getByRole("button", { name: "Smazat" }))
+    }
+
+    await remove("po 2. 11. 2026")
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Smazat trénink st 4. 11. 2026" })))
+
+    await remove("pá 6. 11. 2026")
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Smazat trénink st 4. 11. 2026" })))
+
+    await remove("st 4. 11. 2026")
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText("Zatím žádné tréninky.")))
+  })
+})
 
 describe("WorkoutList deleting", () => {
   beforeEach(() => {
@@ -32,7 +68,7 @@ describe("WorkoutList deleting", () => {
 
   test("the trash button asks in the card, focuses Zrušit, and deletes only on Smazat", async () => {
     const { user, onDelete } = setup()
-    await user.click(screen.getByRole("button", { name: "Smazat trénink 2026-11-02" }))
+    await user.click(screen.getByRole("button", { name: "Smazat trénink po 2. 11. 2026" }))
 
     const confirmRow = within(card("2026-11-02")).getByRole("group", { name: "Potvrzení smazání" })
     expect(confirmRow.textContent).toContain("Smazat celý trénink?")
@@ -49,7 +85,7 @@ describe("WorkoutList deleting", () => {
 
   test("Zrušit and Escape cancel and give focus back to the trash button", async () => {
     const { user, onDelete } = setup()
-    const trash = screen.getByRole("button", { name: "Smazat trénink 2026-11-04" })
+    const trash = screen.getByRole("button", { name: "Smazat trénink st 4. 11. 2026" })
 
     await user.click(trash)
     await user.click(screen.getByRole("button", { name: "Zrušit" }))
@@ -65,8 +101,8 @@ describe("WorkoutList deleting", () => {
 
   test("asking on another card moves the question there", async () => {
     const { user } = setup()
-    await user.click(screen.getByRole("button", { name: "Smazat trénink 2026-11-02" }))
-    await user.click(screen.getByRole("button", { name: "Smazat trénink 2026-11-04" }))
+    await user.click(screen.getByRole("button", { name: "Smazat trénink po 2. 11. 2026" }))
+    await user.click(screen.getByRole("button", { name: "Smazat trénink st 4. 11. 2026" }))
     expect(screen.getAllByRole("group", { name: "Potvrzení smazání" })).toHaveLength(1)
     expect(within(card("2026-11-04")).getByRole("group")).toBeTruthy()
   })
@@ -75,7 +111,7 @@ describe("WorkoutList deleting", () => {
     let finish
     const onDelete = vi.fn(() => new Promise((resolve) => (finish = resolve)))
     const { user } = setup({ onDelete })
-    await user.click(screen.getByRole("button", { name: "Smazat trénink 2026-11-02" }))
+    await user.click(screen.getByRole("button", { name: "Smazat trénink po 2. 11. 2026" }))
     await user.click(screen.getByRole("button", { name: "Smazat" }))
 
     const first = within(card("2026-11-02"))
@@ -90,7 +126,7 @@ describe("WorkoutList deleting", () => {
   test("a failed delete keeps the workout and shows the error in its card", async () => {
     const onDelete = vi.fn().mockRejectedValue(new Error("Failed to fetch"))
     const { user } = setup({ onDelete })
-    const trash = screen.getByRole("button", { name: "Smazat trénink 2026-11-02" })
+    const trash = screen.getByRole("button", { name: "Smazat trénink po 2. 11. 2026" })
     await user.click(trash)
     await user.click(screen.getByRole("button", { name: "Smazat" }))
 
@@ -108,7 +144,7 @@ describe("WorkoutList deleting", () => {
   test("a rejection without a message still says what failed", async () => {
     const onDelete = vi.fn().mockRejectedValue(undefined)
     const { user } = setup({ onDelete })
-    await user.click(screen.getByRole("button", { name: "Smazat trénink 2026-11-04" }))
+    await user.click(screen.getByRole("button", { name: "Smazat trénink st 4. 11. 2026" }))
     await user.click(screen.getByRole("button", { name: "Smazat" }))
     expect((await screen.findByRole("alert")).textContent).toBe("Nepovedlo se smazat trénink: neznámá chyba")
   })

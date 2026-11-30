@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest"
-import { BARS, DEFAULT_PLATES, PLATES, barWeight, defaultLoading, exerciseKey, isBarbellExercise, loadBar, loadingFor } from "./plates.js"
+import { BARS, DEFAULT_PLATES, PLATES, barWeight, defaultLoading, exerciseKey, groupPlates, isBarbellExercise, loadBar, loadingFor } from "./plates.js"
 
 const KG = { bar: 20, plates: DEFAULT_PLATES.metric }
 const LB = { bar: 45, plates: DEFAULT_PLATES.imperial }
@@ -135,5 +135,17 @@ describe("defaultLoading / loadingFor", () => {
   test("exerciseKey trims and lowercases", () => {
     expect(exerciseKey("  Leg Press ")).toBe("leg press")
     expect(exerciseKey(undefined)).toBe("")
+  })
+})
+
+describe("groupPlates", () => {
+  test("counts runs of the same plate, heaviest first as given", () => {
+    expect(groupPlates([25, 25, 25, 15, 1.25, 1.25])).toEqual([
+      { plate: 25, count: 3 },
+      { plate: 15, count: 1 },
+      { plate: 1.25, count: 2 },
+    ])
+    expect(groupPlates([])).toEqual([])
+    expect(groupPlates(undefined)).toEqual([])
   })
 })

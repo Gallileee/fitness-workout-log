@@ -377,7 +377,7 @@ describe("WorkoutForm: rest timer", () => {
     const weight = screen.getByLabelText("Váha (kg)")
     await user.clear(weight)
     await user.type(weight, "180")
-    expect(screen.getByText(/^Na každou stranu: 25 \+ 25 \+ 25 \+ 15 kg \(váha stroje se nepočítá\)\.$/)).toBeTruthy()
+    expect(screen.getByText(/^Na každou stranu: 3 × 25 \+ 15 kg \(váha stroje se nepočítá\)\.$/)).toBeTruthy()
   })
 
   test("a custom T-bar row puts every plate on one end", async () => {
@@ -387,7 +387,7 @@ describe("WorkoutForm: rest timer", () => {
     const weight = screen.getByLabelText("Váha (kg)")
     await user.clear(weight)
     await user.type(weight, "45")
-    expect(screen.getByText(/^Na jeden konec: 25 \+ 20 kg/)).toBeTruthy()
+    expect(screen.getByText(/^Na jeden konec: 25 \+ 20 kg \(osa se nepočítá\)\.$/)).toBeTruthy()
   })
 
   test("the loading can be changed per exercise, and hidden without losing the picker", async () => {
