@@ -1,5 +1,37 @@
 # Progress log
 
+## 2026-11-30 (30th run, interactive): remembering name choices on import
+
+The owner picked this after the name matching was merged. Without it, every new export from Strong or Hevy asked
+the same questions again (*Hip Thrust (Barbell)*, a pushdown with a straight bar, …).
+
+Acceptance criteria:
+- After a successful import, every name choice in its preview is remembered, *Nový cvik* included, under the
+  imported name (any case). A failed import remembers nothing.
+- The next preview fills a name from memory before the app's guess; a remembered target that is no longer a known
+  name is ignored (guessed again). The hint says how many choices came from memory (*3 z 4 voleb jsou z minulého
+  importu*).
+- Settings shows how many names are remembered with *Zapomenout*, which clears them.
+- Stored with the other settings (`importNames` in localStorage), sanitised like the per-exercise maps: string
+  targets only, at most 200 names, the newest kept.
+
+Done:
+- `preferences.js`: `importNames` default, `sanitizeImportNames`, `withImportNames` (new choices first),
+  `rememberedImportName`; sanitised on load.
+- Settings: `ImportRow` takes `remembered`, `onRemember`, `onForget`; `NameMapping` hint; the remembered line.
+- README: the feature and its limit (per browser, 200 names).
+
+Tests: 8 new (415 in total): sanitising, adding and replacing, the cap dropping the oldest, the storage round trip;
+in Settings remembering after an import, nothing after a failed one, memory beating the guess (also for
+*Nový cvik*), a target that's gone, and forgetting. Mutation check on the new code: 7/7 killed.
+
+Verified (Node 22): `vitest run` 415/415, ESLint clean, `vite build` passes. Browser (`npm run demo` from the
+worktree): imported a Strong file choosing *Hip Thrust (Barbell)* → *Romanian Deadlift* and keeping the straight-bar
+pushdown new; localStorage then held the three choices and Settings said *3 zapamatované názvy cviků z importů*.
+After a reload a newer file with one more exercise previewed *3 z 4 voleb jsou z minulého importu* with those
+choices and *Squat (Barbell)* guessed as before; *Zapomenout* emptied the stored map. No console errors apart from
+the worktree's font 403s.
+
 ## 2026-11-30 (29th run, interactive): matching exercise names on import
 
 The owner picked this after the Strong and Hevy import was merged. Imported names such as *Barbell Bench Press* or
@@ -840,5 +872,4 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
    every week by the current plan). Later, if wanted: show which plan a past week was measured by in the bar's tooltip.
 4. Delete the unused leftovers (`app.js`, `abl category/`, `controllers/`, `dao/`, `db.sqlite`, `users.json`) and `ajv`. Check with the owner first.
 5. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
-   of the formats) and look at which names it matches. Then, if wanted: remember the name choices for the next
-   import, and undo the last import (remember its ids).
+   of the formats) and look at which names it matches. Then, if wanted: undo the last import (remember its ids).

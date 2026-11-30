@@ -235,10 +235,11 @@ describe("CSV import", () => {
 
   function setupImport(onImport = vi.fn(async (list) => list.length), preferences = DEFAULT_PREFERENCES) {
     const user = userEvent.setup()
+    const onChange = vi.fn()
     const { container } = render(
       <Settings
         preferences={preferences}
-        onChange={vi.fn()}
+        onChange={onChange}
         user={{ email: "lifter@example.com" }}
         onLogout={vi.fn()}
         workouts={existing}
@@ -246,7 +247,7 @@ describe("CSV import", () => {
       />,
     )
     const upload = (file) => user.upload(container.querySelector('input[type="file"]'), file)
-    return { user, onImport, upload }
+    return { user, onImport, upload, onChange }
   }
 
   test("is hidden when the app gives no way to save", () => {
@@ -392,6 +393,66 @@ describe("CSV import", () => {
     expect(screen.getByRole("combobox", { name: "Uložit „Barbell Bench Press“ jako" }).value).toBe("")
     await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
     expect(onImport.mock.calls[0][0][0].exercises).toEqual([{ name: "Barbell Bench Press", sets: 1, reps: 6, weight: 83.91 }])
+  })
+
+  test("the name choices are remembered after a successful import", async () => {
+    const { user, upload, onChange } = setupImport()
+    await upload(csvFile([HEADER, "2026-11-03,push,Barbell Bench Press,4,6,90,", "2026-11-03,push,Hip Thrust (Barbell),3,10,100,"]))
+    await user.selectOptions(screen.getByRole("combobox", { name: "Uložit „Hip Thrust (Barbell)“ jako" }), "Romanian Deadlift")
+    expect(onChange).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
+    expect(onChange).toHaveBeenCalledWith({
+      ...DEFAULT_PREFERENCES,
+      importNames: { "barbell bench press": "Bench Press (Barbell)", "hip thrust (barbell)": "Romanian Deadlift" },
+    })
+  })
+
+  test("a failed import remembers nothing", async () => {
+    const { user, upload, onChange } = setupImport(vi.fn(async () => {
+      throw new Error("Failed to fetch")
+    }))
+    await upload(csvFile([HEADER, "2026-11-03,push,Barbell Bench Press,4,6,90,"]))
+    await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
+    await screen.findByRole("alert")
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  test("remembered choices fill in the next preview, also over the app's own guess", async () => {
+    const preferences = {
+      ...DEFAULT_PREFERENCES,
+      importNames: { "barbell bench press": "", "hip thrust (barbell)": "Romanian Deadlift", "old name": "Gone Exercise" },
+    }
+    const { upload } = setupImport(undefined, preferences)
+    await upload(
+      csvFile([
+        HEADER,
+        "2026-11-03,push,Barbell Bench Press,4,6,90,",
+        "2026-11-03,push,Hip Thrust (Barbell),3,10,100,",
+        "2026-11-03,push,Chest Dip,3,10,0,",
+      ]),
+    )
+    expect(screen.getByRole("combobox", { name: "Uložit „Barbell Bench Press“ jako" }).value).toBe("")
+    expect(screen.getByRole("combobox", { name: "Uložit „Hip Thrust (Barbell)“ jako" }).value).toBe("Romanian Deadlift")
+    expect(screen.getByRole("combobox", { name: "Uložit „Chest Dip“ jako" }).value).toBe("Dips (Chest)")
+    expect(screen.getByText(/2 z 3 voleb jsou z minulého importu, ostatní aplikace odhadla podle názvu\./)).toBeTruthy()
+  })
+
+  test("a remembered target that is no longer known falls back to the guess", async () => {
+    const { upload } = setupImport(undefined, { ...DEFAULT_PREFERENCES, importNames: { "chest dip": "Deleted Exercise" } })
+    await upload(csvFile([HEADER, "2026-11-03,push,Chest Dip,3,10,0,"]))
+    expect(screen.getByRole("combobox", { name: "Uložit „Chest Dip“ jako" }).value).toBe("Dips (Chest)")
+    expect(screen.getByText(/Předvyplněné páry aplikace odhadla podle názvu\./)).toBeTruthy()
+  })
+
+  test("says how many names are remembered and can forget them", async () => {
+    const { user, onChange } = setupImport(undefined, {
+      ...DEFAULT_PREFERENCES,
+      importNames: { "chest dip": "Dips (Chest)", "pull up": "Pull-up" },
+    })
+    expect(screen.getByText(/2 zapamatované názvy cviků z importů\./)).toBeTruthy()
+    await user.click(screen.getByRole("button", { name: "Zapomenout" }))
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_PREFERENCES, importNames: {} })
   })
 
   test("a Hevy file needs no unit question", async () => {

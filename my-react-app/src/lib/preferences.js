@@ -50,6 +50,9 @@ export const DEFAULT_PREFERENCES = {
   plateLoading: {},
   // Per-exercise rep range for the suggestion, { "lateral raise": "12-15" }; others use repRange.
   exerciseRepRanges: {},
+  // Exercise names chosen in an import preview, by the imported name:
+  // { "barbell bench press": "Bench Press (Barbell)" }; "" keeps the imported name as a new exercise.
+  importNames: {},
 }
 
 // Limits for the per-exercise maps, so a hand-edited entry can't grow localStorage without end.
@@ -96,6 +99,28 @@ export function repRangeFor(name, map, generalRange) {
   return map?.[exerciseKey(name)] ?? generalRange
 }
 
+// Keeps only string targets of a sensible length, without surrounding spaces ("" is allowed).
+export function sanitizeImportNames(value) {
+  return sanitizeExerciseMap(
+    value,
+    (_key, target) => typeof target === "string" && target.length <= MAX_EXERCISE_KEY && target.trim() === target,
+  )
+}
+
+// Returns the map with the choices of one import ({ importedName: target }) added. The new choices
+// come first, so when the map is full it's the oldest ones that are dropped.
+export function withImportNames(map, choices) {
+  const fresh = {}
+  for (const [name, target] of Object.entries(choices || {})) fresh[exerciseKey(name)] = target
+  const old = Object.fromEntries(Object.entries(map || {}).filter(([key]) => !(key in fresh)))
+  return sanitizeImportNames({ ...fresh, ...old })
+}
+
+// The remembered choice for an imported name: a known name, "" (keep as new) or undefined.
+export function rememberedImportName(map, name) {
+  return map?.[exerciseKey(name)]
+}
+
 // Keeps only known keys with allowed values, so a stale or hand-edited
 // localStorage entry can never put the UI into an unsupported state.
 export function sanitizePreferences(value) {
@@ -111,6 +136,7 @@ export function sanitizePreferences(value) {
   }
   result.plateLoading = sanitizePlateLoading(value.plateLoading)
   result.exerciseRepRanges = sanitizeExerciseRepRanges(value.exerciseRepRanges)
+  result.importNames = sanitizeImportNames(value.importNames)
   return result
 }
 

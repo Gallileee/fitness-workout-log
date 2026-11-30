@@ -17,6 +17,9 @@ import {
   fromDisplayWeight,
   formatWeight,
   weightUnit,
+  sanitizeImportNames,
+  withImportNames,
+  rememberedImportName,
 } from "./preferences.js"
 
 function memoryStorage(initial = {}) {
@@ -123,7 +126,7 @@ describe("sanitizePreferences", () => {
 describe("loadPreferences / savePreferences", () => {
   test("round-trips through storage", () => {
     const storage = memoryStorage()
-    const prefs = { accent: "blue", density: "compact", layout: "mobile", units: "imperial", repRange: "12-15", restTimer: "off", restNotify: "on", font: "arcade", keepAwake: "on", bar: "light", platesMetric: [20, 10, 5], platesImperial: [], plateLoading: { "leg press": "none", "squat (barbell back)": "machine" }, exerciseRepRanges: { "lateral raise": "12-15" } }
+    const prefs = { accent: "blue", density: "compact", layout: "mobile", units: "imperial", repRange: "12-15", restTimer: "off", restNotify: "on", font: "arcade", keepAwake: "on", bar: "light", platesMetric: [20, 10, 5], platesImperial: [], plateLoading: { "leg press": "none", "squat (barbell back)": "machine" }, exerciseRepRanges: { "lateral raise": "12-15" }, importNames: { "barbell bench press": "Bench Press (Barbell)", "hip thrust (barbell)": "" } }
     assert.equal(savePreferences(storage, prefs), true)
     assert.deepEqual(loadPreferences(storage), prefs)
   })
@@ -194,5 +197,40 @@ describe("weight units", () => {
     assert.equal(formatWeight(100, "metric", { locale: "en-US" }), "100 kg")
     assert.equal(formatWeight(100, "imperial", { locale: "en-US" }), "220.5 lb")
     assert.equal(formatWeight(12345, "metric", { decimals: 0, locale: "en-US" }), "12,345 kg")
+  })
+})
+
+describe("remembered import names", () => {
+  test("keeps string targets under normalised keys, \"\" included, and drops the rest", () => {
+    assert.deepEqual(
+      sanitizeImportNames({
+        " Barbell Bench Press ": "Bench Press (Barbell)",
+        "Hip Thrust (Barbell)": "",
+        "Bad Target": 5,
+        "Spaced Target": " Plank ",
+        "Too Long": "x".repeat(101),
+      }),
+      { "barbell bench press": "Bench Press (Barbell)", "hip thrust (barbell)": "" },
+    )
+    assert.deepEqual(sanitizeImportNames(["x"]), {})
+    assert.deepEqual(sanitizePreferences({}).importNames, {})
+  })
+
+  test("adds an import's choices, replacing older ones for the same name", () => {
+    const map = withImportNames({ "pull up": "Pull-up", "chest dip": "" }, { "Chest Dip": "Dips (Chest)", "Squat (Barbell)": "" })
+    assert.deepEqual(map, { "chest dip": "Dips (Chest)", "squat (barbell)": "", "pull up": "Pull-up" })
+    assert.equal(rememberedImportName(map, "CHEST DIP"), "Dips (Chest)")
+    assert.equal(rememberedImportName(map, "Squat (Barbell)"), "")
+    assert.equal(rememberedImportName(map, "Plank"), undefined)
+    assert.equal(rememberedImportName(undefined, "Plank"), undefined)
+  })
+
+  test("when the map is full, the oldest choices go", () => {
+    const old = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`old ${i}`, ""]))
+    const map = withImportNames(old, { "New Name": "Plank" })
+    assert.equal(Object.keys(map).length, 200)
+    assert.equal(map["new name"], "Plank")
+    assert.equal(map["old 199"], undefined)
+    assert.equal(map["old 0"], "")
   })
 })
