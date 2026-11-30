@@ -174,7 +174,6 @@ cd .. && npm audit
 - The rest notification relies on the page still running: a phone that freezes the browser in the background (locked screen, battery saver) shows it when it wakes the page, which can be late. On iPhone, notifications only work in the app added to the Home Screen (iOS 16.4+). Embedded browsers may block them; the Settings hint then says so.
 - The UI text is Czech only. The workout types stay English (*Push*, *Pull*, *Legs*, …) next to Czech *Volno*: they are gym jargon, and the owner decided to keep them (2026-11-24).
 - The 1RM chart labels only its highest and lowest value; exact values per workout are in the point tooltips.
-- `app.js`, `abl category/`, `controllers/` and `dao/` are leftover experiments and are not used by the app.
 
 ## Next steps
 
