@@ -1,7 +1,8 @@
 // src/lib/csvImport.js
-// Reads a CSV file back into workouts: the app's own export (see csvExport.js),
-// also after it was opened and saved in Excel or Google Sheets. Pure functions,
-// tested with Vitest; the file picker and the preview are in Settings.
+// Reads a CSV file into workouts: the app's own export (see csvExport.js),
+// also after it was opened and saved in Excel or Google Sheets, or an export
+// from Strong or Hevy (see foreignImport.js). Pure functions, tested with
+// Vitest; the file picker and the preview are in Settings.
 //
 // The import is all or nothing: if any row is wrong, nothing is imported and
 // the errors name the line, so the owner can fix the file and try again.
@@ -10,8 +11,10 @@
 import { CSV_COLUMNS } from "./csvExport.js"
 import { parseLocalDate } from "./stats.js"
 import { WORKOUT_TYPES } from "./workoutTypes.js"
+import { detectForeignFormat, foreignToWorkouts } from "./foreignImport.js"
 
-export const MAX_IMPORT_BYTES = 1024 * 1024
+// Strong and Hevy write one row per set, so a few years of history is a few MB.
+export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
 export const MAX_IMPORT_WORKOUTS = 2000
 // More than this many errors are summarised, so a wrong file doesn't flood the page.
 export const MAX_REPORTED_ERRORS = 5
@@ -118,28 +121,54 @@ function exerciseFrom(fields, col, errors, line) {
   return null
 }
 
-// Parses the CSV text into { workouts, errors }. Workouts come back oldest
-// first, each as { date, type, note, exercises }, without ids. Consecutive
-// rows with the same date, type and note are one workout, as the export
-// writes them.
-export function csvToWorkouts(text) {
-  const errors = []
+// Parses the CSV text into { workouts, errors, format, skipped }. format is
+// "app", "strong" or "hevy" (null when the file isn't one of them); skipped
+// counts what a Strong or Hevy file had that the app doesn't store (see
+// foreignImport.js). weightUnit ("kg" or "lb") is the unit of a Strong file.
+// Workouts come back oldest first, each as { date, type, note, exercises },
+// without ids.
+export function csvToWorkouts(text, { weightUnit = "kg" } = {}) {
   let rows
   try {
     rows = parseCsv(text, detectDelimiter(text))
   } catch (err) {
-    return { workouts: [], errors: [{ line: null, message: err.message }] }
+    return result([], [{ line: null, message: err.message }])
   }
-  if (!rows.length) return { workouts: [], errors: [{ line: null, message: "Soubor je prázdný." }] }
+  if (!rows.length) return result([], [{ line: null, message: "Soubor je prázdný." }])
 
   const header = rows[0].fields.map((h) => h.trim().toLowerCase())
+  const foreign = detectForeignFormat(header)
+  if (foreign) {
+    const { workouts, errors, skipped } = foreignToWorkouts(rows, foreign, { weightUnit })
+    return result(workouts, errors, foreign, skipped)
+  }
   const missing = CSV_COLUMNS.filter((c) => !header.includes(c))
   if (missing.length) {
-    return {
-      workouts: [],
-      errors: [{ line: 1, message: `chybí sloupce ${missing.join(", ")}. Importovat jde soubor z „Stáhnout CSV“.` }],
-    }
+    return result([], [
+      {
+        line: 1,
+        message: `chybí sloupce ${missing.join(", ")}. Importovat jde soubor z „Stáhnout CSV“, ze Strongu nebo z Hevy.`,
+      },
+    ])
   }
+  return result(...appRowsToWorkouts(rows, header), "app")
+}
+
+// The limits and the order shared by every format; with errors, no workouts.
+function result(workouts, errors, format = null, skipped = null) {
+  if (!errors.length && workouts.length > MAX_IMPORT_WORKOUTS) {
+    errors = [{ line: null, message: `Soubor má ${workouts.length} tréninků; najednou jde importovat nejvýš ${MAX_IMPORT_WORKOUTS}.` }]
+  }
+  if (!errors.length && !workouts.length) errors = [{ line: null, message: "V souboru nejsou žádné tréninky." }]
+  if (errors.length) return { workouts: [], errors, format, skipped }
+  const sorted = [...workouts].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  return { workouts: sorted, errors, format, skipped }
+}
+
+// The app's own export: consecutive rows with the same date, type and note are
+// one workout, as the export writes them.
+function appRowsToWorkouts(rows, header) {
+  const errors = []
   const col = Object.fromEntries(CSV_COLUMNS.map((c) => [c, header.indexOf(c)]))
 
   const workouts = []
@@ -163,13 +192,7 @@ export function csvToWorkouts(text) {
     }
     if (exercise) current.exercises.push(exercise)
   }
-
-  if (!errors.length && workouts.length > MAX_IMPORT_WORKOUTS) {
-    errors.push({ line: null, message: `Soubor má ${workouts.length} tréninků; najednou jde importovat nejvýš ${MAX_IMPORT_WORKOUTS}.` })
-  }
-  if (!errors.length && !workouts.length) errors.push({ line: null, message: "V souboru nejsou žádné tréninky." })
-  if (errors.length) return { workouts: [], errors }
-  return { workouts: workouts.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), errors }
+  return [workouts, errors]
 }
 
 // What makes two workouts the same for the import: date, type and the

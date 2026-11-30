@@ -256,7 +256,7 @@ function Settings({
                 Stáhnout CSV
               </button>
             </SettingRow>
-            {onImport && <ImportRow workouts={workouts} onImport={onImport} />}
+            {onImport && <ImportRow workouts={workouts} onImport={onImport} units={preferences.units} />}
           </SettingsSection>
         </div>
       </div>
@@ -316,18 +316,39 @@ function PlatesRow({ preferences, onSelect }) {
 
 // Import from a CSV file: pick a file, see what it adds, then confirm. Nothing
 // is saved before the confirmation, and a wrong file only shows its errors.
+// Strong and Hevy files are read too; Strong doesn't say its weight unit, so
+// its preview asks, starting from the unit chosen in Settings.
 // state.status: idle | reading | preview | saving | done | error
-function ImportRow({ workouts, onImport }) {
+function ImportRow({ workouts, onImport, units }) {
   const [state, setState] = useState({ status: "idle" })
   const inputRef = useRef(null)
   const busy = state.status === "reading" || state.status === "saving"
+
+  const preview = (text, fileName, weightUnit) => {
+    const { workouts: parsed, errors, format, skipped } = csvToWorkouts(text, { weightUnit })
+    if (errors.length) {
+      setState({ status: "error", fileName, lines: formatImportErrors(errors) })
+      return
+    }
+    setState({
+      status: "preview",
+      text,
+      fileName,
+      format,
+      skipped,
+      weightUnit,
+      total: parsed.length,
+      ...planImport(parsed, workouts),
+    })
+  }
 
   const pick = async (event) => {
     const file = event.target.files?.[0]
     event.target.value = ""
     if (!file) return
     if (file.size > MAX_IMPORT_BYTES) {
-      setState({ status: "error", lines: ["Soubor je větší než 1 MB. Rozděl ho na menší části."] })
+      const mb = MAX_IMPORT_BYTES / 1024 / 1024
+      setState({ status: "error", lines: [`Soubor je větší než ${mb} MB. Rozděl ho na menší části.`] })
       return
     }
     setState({ status: "reading" })
@@ -338,12 +359,7 @@ function ImportRow({ workouts, onImport }) {
       setState({ status: "error", lines: ["Soubor se nepodařilo přečíst."] })
       return
     }
-    const { workouts: parsed, errors } = csvToWorkouts(text)
-    if (errors.length) {
-      setState({ status: "error", fileName: file.name, lines: formatImportErrors(errors) })
-      return
-    }
-    setState({ status: "preview", fileName: file.name, total: parsed.length, ...planImport(parsed, workouts) })
+    preview(text, file.name, units === "imperial" ? "lb" : "kg")
   }
 
   const confirm = async () => {
@@ -357,6 +373,9 @@ function ImportRow({ workouts, onImport }) {
     }
   }
 
+  const previewing = state.status === "preview" || state.status === "saving"
+  const skippedText = previewing ? skippedSummary(state.skipped) : ""
+
   return (
     <SettingRow title="Import tréninků" hint={importHint(state)} wide={state.status !== "idle"}>
       <input
@@ -368,7 +387,28 @@ function ImportRow({ workouts, onImport }) {
         aria-hidden="true"
         onChange={pick}
       />
-      {(state.status === "preview" || state.status === "saving") && state.fresh.length > 0 ? (
+      {previewing && state.format === "strong" && (
+        <div className="import-unit">
+          <span id="import-unit-label">Váhy v souboru ze Strongu jsou v</span>
+          <div className="segmented" role="radiogroup" aria-labelledby="import-unit-label">
+            {["kg", "lb"].map((unit) => (
+              <label key={unit} className="segmented-option">
+                <input
+                  type="radio"
+                  name="import-unit"
+                  value={unit}
+                  checked={state.weightUnit === unit}
+                  disabled={busy}
+                  onChange={() => preview(state.text, state.fileName, unit)}
+                />
+                <span>{unit}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      {skippedText && <p className="import-skipped">{skippedText}</p>}
+      {previewing && state.fresh.length > 0 ? (
         <div className="import-actions">
           <button type="button" className="btn btn-primary" onClick={confirm} disabled={busy}>
             {state.status === "saving" ? "Ukládám…" : `Importovat ${countLabel(state.fresh.length)}`}
@@ -405,19 +445,40 @@ function ImportRow({ workouts, onImport }) {
   )
 }
 
-function countLabel(count) {
-  const noun = count === 1 ? "trénink" : count >= 2 && count <= 4 ? "tréninky" : "tréninků"
-  return `${count} ${noun}`
+// Czech plural: 1 trénink, 2–4 tréninky, 0 or 5+ tréninků.
+function plural(count, one, few, many) {
+  return `${count} ${count === 1 ? one : count >= 2 && count <= 4 ? few : many}`
 }
+
+function countLabel(count) {
+  return plural(count, "trénink", "tréninky", "tréninků")
+}
+
+// What a Strong or Hevy file had that the app doesn't store, or "".
+function skippedSummary(skipped) {
+  if (!skipped) return ""
+  const parts = []
+  if (skipped.warmup) parts.push(plural(skipped.warmup, "zahřívací série", "zahřívací série", "zahřívacích sérií"))
+  if (skipped.noReps) {
+    parts.push(`${plural(skipped.noReps, "série", "série", "sérií")} bez opakování (kardio, výdrž)`)
+  }
+  if (skipped.assisted) parts.push(`${plural(skipped.assisted, "série", "série", "sérií")} s asistencí`)
+  if (skipped.restTimer) parts.push(plural(skipped.restTimer, "záznam pauzy", "záznamy pauzy", "záznamů pauzy"))
+  if (skipped.workouts) parts.push(`${countLabel(skipped.workouts)} bez silových cviků`)
+  return parts.length ? `Vynechá se: ${parts.join(", ")}.` : ""
+}
+
+const FORMAT_NAMES = { strong: "Strong", hevy: "Hevy" }
 
 function importHint(state) {
   if (state.status === "preview" || state.status === "saving") {
-    const parts = [`${state.fileName}: ${countLabel(state.total)}`]
+    const source = FORMAT_NAMES[state.format] ? ` (${FORMAT_NAMES[state.format]})` : ""
+    const parts = [`${state.fileName}${source}: ${countLabel(state.total)}`]
     if (state.duplicates) parts.push(`${state.duplicates} už máš, ty se přeskočí`)
     if (!state.fresh.length) return `${parts.join(", ")}. Nic nového k importu.`
     return `${parts.join(", ")}. Nové tréninky se přidají k historii.`
   }
-  return "CSV z „Stáhnout CSV“, i po úpravě v Excelu. Tréninky, které už máš, se přeskočí."
+  return "CSV z „Stáhnout CSV“ (i po úpravě v Excelu), ze Strongu nebo z Hevy. Tréninky, které už máš, se přeskočí."
 }
 
 function exportHint(count) {

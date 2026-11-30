@@ -233,11 +233,11 @@ describe("CSV import", () => {
   ]
   const csvFile = (lines, name = "workouts.csv") => new File([lines.join("\r\n") + "\r\n"], name, { type: "text/csv" })
 
-  function setupImport(onImport = vi.fn(async (list) => list.length)) {
+  function setupImport(onImport = vi.fn(async (list) => list.length), preferences = DEFAULT_PREFERENCES) {
     const user = userEvent.setup()
     const { container } = render(
       <Settings
-        preferences={DEFAULT_PREFERENCES}
+        preferences={preferences}
         onChange={vi.fn()}
         user={{ email: "lifter@example.com" }}
         onLogout={vi.fn()}
@@ -296,10 +296,58 @@ describe("CSV import", () => {
     expect(onImport).not.toHaveBeenCalled()
   })
 
-  test("refuses a file over 1 MB without reading it", async () => {
+  test("refuses a file over 5 MB without reading it", async () => {
     const { upload } = setupImport()
-    await upload(new File(["x".repeat(1024 * 1024 + 1)], "big.csv", { type: "text/csv" }))
-    expect(screen.getByRole("alert").textContent).toContain("větší než 1 MB")
+    await upload(new File(["x".repeat(5 * 1024 * 1024 + 1)], "big.csv", { type: "text/csv" }))
+    expect(screen.getByRole("alert").textContent).toContain("větší než 5 MB")
+  })
+
+  const STRONG = [
+    '"Date","Workout Name","Duration","Exercise Name","Set Order","Weight","Reps","Distance","Seconds","Notes","Workout Notes","RPE"',
+    '"2025-11-24 18:02:11","Push Day","1h","Bench Press (Barbell)","W","45","10","","0","","",""',
+    '"2025-11-24 18:02:11","Push Day","1h","Bench Press (Barbell)","1","185","6","","0","","",""',
+    '"2025-11-24 18:02:11","Push Day","1h","Bench Press (Barbell)","2","185","6","","0","","",""',
+    '"2025-11-24 18:02:11","Push Day","1h","Plank","1","0","0","","60","","",""',
+  ]
+
+  test("a Strong file asks for its weight unit, starting from the app's unit, and converts on import", async () => {
+    const { user, onImport, upload } = setupImport(undefined, { ...DEFAULT_PREFERENCES, units: "imperial" })
+    await upload(csvFile(STRONG, "strong.csv"))
+
+    expect(screen.getByText("strong.csv (Strong): 1 trénink. Nové tréninky se přidají k historii.")).toBeTruthy()
+    expect(screen.getByText("Vynechá se: 1 zahřívací série, 1 série bez opakování (kardio, výdrž).")).toBeTruthy()
+    const unit = screen.getByRole("radiogroup", { name: "Váhy v souboru ze Strongu jsou v" })
+    expect(within(unit).getByRole("radio", { name: "lb" }).checked).toBe(true)
+
+    await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
+    expect(onImport.mock.calls[0][0][0].exercises).toEqual([{ name: "Bench Press (Barbell)", sets: 2, reps: 6, weight: 83.91 }])
+  })
+
+  test("switching a Strong file to kg reads the same numbers as kg", async () => {
+    const { user, onImport, upload } = setupImport(undefined, { ...DEFAULT_PREFERENCES, units: "imperial" })
+    await upload(csvFile(STRONG, "strong.csv"))
+    const unit = screen.getByRole("radiogroup", { name: "Váhy v souboru ze Strongu jsou v" })
+    await user.click(within(unit).getByRole("radio", { name: "kg" }))
+    expect(within(unit).getByRole("radio", { name: "kg" }).checked).toBe(true)
+
+    await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
+    expect(onImport.mock.calls[0][0][0].exercises[0].weight).toBe(185)
+  })
+
+  test("a Hevy file needs no unit question", async () => {
+    const { upload } = setupImport()
+    await upload(
+      csvFile(
+        [
+          "title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe",
+          '"Leg Day","30 Jun 2025, 19:56","30 Jun 2025, 20:58","","Squat (Barbell)",,"","0","normal","100","5","","",""',
+        ],
+        "hevy.csv",
+      ),
+    )
+    expect(screen.getByText("hevy.csv (Hevy): 1 trénink. Nové tréninky se přidají k historii.")).toBeTruthy()
+    expect(screen.queryByRole("radiogroup", { name: /Strongu/ })).toBeNull()
+    expect(screen.queryByText(/^Vynechá se/)).toBeNull()
   })
 
   test("shows the error when saving fails", async () => {

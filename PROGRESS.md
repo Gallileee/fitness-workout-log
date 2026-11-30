@@ -1,5 +1,53 @@
 # Progress log
 
+## 2026-11-30 (28th run, interactive): import from Strong and Hevy
+
+The owner picked next step 5 from the previous run's proposal. People who move to this app usually come from
+Strong or Hevy (Hevy itself imports Strong's CSV), so the import now reads both exports.
+
+Neither app documents its CSV. The columns, set types and date styles follow the parsers and test files of the
+open-source openweight converter (Strong: `Date, Workout Name, Exercise Name, Set Order, Weight, Reps, …`, weight
+unit not in the file; Hevy: `title, start_time, exercise_title, set_index, set_type, weight_kg` or `weight_lbs`,
+`reps, …`, dates like *30 Jun 2025, 19:56*). No real export file was available, so the tests use files written in
+that shape.
+
+Acceptance criteria:
+- A Strong or Hevy CSV is recognised by its header; the app's own export still works as before.
+- Rows with the same start and workout name are one workout. Each exercise's sets are kept in file order, and
+  consecutive sets with the same reps and weight become one *sets × reps × weight* entry, so volume is exact.
+- Warm-ups (Strong `W` / *Warm Up*, Hevy `warmup`), sets without reps, Strong's *Rest Timer* rows and negative
+  (assisted) weights are left out and counted in the preview; a workout left empty is skipped and counted too.
+- The type is guessed from the name (English and Czech words for push, pull, legs, full body, core); otherwise
+  Other with the name in the note.
+- Strong's preview asks kg or lb (default: the unit in Settings) and re-reads the file on a change; Hevy uses the
+  unit of its weight column. Pounds become kg rounded to 0.01, like typing them in imperial mode.
+- A row with an unreadable date, weight or reps, or without an exercise name, stops the import with its line.
+- The size limit is 5 MB (one row per set makes these files bigger).
+
+Done:
+- `src/lib/foreignImport.js`: `detectForeignFormat`, `parseWorkoutDate`, `workoutTypeFromName`,
+  `foreignToWorkouts`. `csvToWorkouts(text, { weightUnit })` now returns `format` and `skipped`, and the limits and
+  sorting are shared by every format.
+- Settings: the hint names the source (*strong.csv (Strong): 120 tréninků*), a *Vynechá se: …* line, the kg / lb
+  choice for Strong.
+- README: the feature and its limits (only reps and weight are kept, names stay as exported, not tried with a real
+  export).
+
+Tests: 17 new (380 in total): detection, dates (incl. impossible and ambiguous ones), type guessing, a Strong file
+with warm-up, rest timer, plank, assisted and cardio rows, pounds, Strong's *Set Type* column, line errors, Hevy
+with a superset and every set type, a pounds export, both weight columns, two workouts on one day; in Settings
+the unit default from Settings, switching to kg, and a Hevy file without the unit question. Mutation check on
+`foreignImport.js`: 13/15 killed; the two survivors are equivalent (an unknown month is also refused by the date
+check, which made its own guard redundant, so the guard was removed; `\b` before *push* changes no real name).
+
+Verified (Node 22): `vitest run` 380/380, ESLint clean, `vite build` passes. Browser (`npm run demo` from the
+worktree in the browser pane): a Strong file with a warm-up, a rest timer row, a plank and a cardio-only workout
+previewed *2 tréninky* and *Vynechá se: 1 zahřívací série, 2 série bez opakování (kardio, výdrž), 1 záznam pauzy,
+1 trénink bez silových cviků*; with *lb* chosen the list showed *Push · Bench Press (Barbell) 2×6 · 83,9 kg* and
+*Other · Barbell Row 1×8 · 61,2 kg* with the note *Upper A*. At 375×812 a Hevy file previewed *hevy_workouts.csv
+(Hevy): 1 trénink* without the unit question, no horizontal scroll. The only console errors were 403s for the font
+files, because the worktree's `node_modules` is a link outside Vite's allowed folder (a set-up artefact, not the app).
+
 ## 2026-11-28 (27th run): CSV import
 
 The export had no way back: a file from *Stáhnout CSV*, a spreadsheet kept before the app, or a second account
@@ -753,5 +801,6 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 3. Apply `20261124000000_weekly_plan_history.sql` to the live Supabase project (owner; until then the app measures
    every week by the current plan). Later, if wanted: show which plan a past week was measured by in the bar's tooltip.
 4. Delete the unused leftovers (`app.js`, `abl category/`, `controllers/`, `dao/`, `db.sqlite`, `users.json`) and `ajv`. Check with the owner first.
-5. CSV import from other apps: detect a Strong or Hevy export by its header and map its per-set rows to
-   sets × reps × weight (needs a real sample file of each). Later, if wanted: undo the last import (remember its ids).
+5. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
+   of the formats). Then, if wanted: map their exercise names to the app's list (e.g. *Bench Press (Barbell)* is
+   the same, *Barbell Bench Press* isn't), and undo the last import (remember its ids).
