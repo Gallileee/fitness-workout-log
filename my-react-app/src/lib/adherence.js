@@ -2,7 +2,7 @@
 // How well the logged workouts follow the weekly plan. Pure functions, so they
 // are tested with Vitest. Weeks run Monday to Sunday, in local time.
 import { parseLocalDate } from "./stats.js"
-import { normalizeWeeklyPlan } from "./weeklyPlan.js"
+import { normalizeWeeklyPlan, planToDays } from "./weeklyPlan.js"
 import { planForWeek } from "./planHistory.js"
 
 function addDays(date, days) {
@@ -67,8 +67,11 @@ export function currentWeekStatus(plan, workouts, today = new Date()) {
 // So for each type: completed = min(planned sessions, logged workouts).
 // The current week is measured against `plan`; each past week against the plan
 // that applied then, from `history` (see planHistory.js), or `plan` without history.
+// Each week also carries that plan (`plan`, seven types, Monday first) and whether it
+// is the same as the current one (`samePlan`), so the chart can say what it measured.
 export function weeklyAdherence(plan, workouts, { weeks = 8, today = new Date(), history = [] } = {}) {
   const thisMonday = startOfWeek(today)
+  const currentDays = planToDays(plan)
 
   const result = []
   for (let i = weeks - 1; i >= 0; i--) {
@@ -76,7 +79,8 @@ export function weeklyAdherence(plan, workouts, { weeks = 8, today = new Date(),
     const from = toIsoDate(start)
     const to = toIsoDate(addDays(start, 6))
     const weekPlan = i === 0 ? plan : planForWeek(history, from, plan)
-    const plannedByType = countBy(normalizeWeeklyPlan(weekPlan).map((d) => d.type).filter((t) => t !== "off"))
+    const weekDays = planToDays(weekPlan)
+    const plannedByType = countBy(weekDays.filter((t) => t !== "off"))
     const planned = sum(plannedByType.values())
     const loggedByType = countBy(
       (workouts || []).filter((w) => parseLocalDate(w?.date) && w.date >= from && w.date <= to).map((w) => w.type)
@@ -89,6 +93,8 @@ export function weeklyAdherence(plan, workouts, { weeks = 8, today = new Date(),
       completed,
       ratio: planned ? completed / planned : null,
       current: i === 0,
+      plan: weekDays,
+      samePlan: weekDays.every((t, d) => t === currentDays[d]),
     })
   }
   return result

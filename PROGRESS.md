@@ -1,5 +1,33 @@
 # Progress log
 
+## 2026-12-01 (34th run, interactive): the plan of each week in the adherence chart
+
+The owner picked next step 3. With the plan history live, a past week can be measured by a different plan than
+the one on screen, so *3 z 3* next to today's five-day plan looked wrong without saying why.
+
+Acceptance criteria:
+- Each week's bar has a tooltip (`title`) with its result and the plan it was measured by, as training days with
+  their type (*plán Po Push · Út Pull · St Legs*), plus *(jiný než teď)* when that plan isn't today's.
+- Tapping a bar shows the same text in the line under the chart (phones have no hover).
+- The button's accessible name stays short (*Týden od 19. 10.: 3 z 3*); the plan is its description.
+- A week without planned training keeps *bez plánovaných tréninků* without a plan list.
+
+Done:
+- `weeklyPlan.js`: `planSummary(plan)` (*jen volno* for a rest week).
+- `adherence.js`: every week from `weeklyAdherence` carries `plan` (seven types) and `samePlan`.
+- `PlanAdherence`: `weekDetail` for the tooltip and the detail line.
+- README: the feature line.
+
+Tests: 5 new and 1 changed (450 in total): `planSummary`, `plan` / `samePlan` per week, the tooltip and detail line
+with and without history, *(jiný než teď)* only for weeks with another plan, and no plan for a rest week. Mutation
+check: 7/8 killed; the survivor showed that the *not the current week* condition was redundant (the current week
+always uses today's plan), so it was removed.
+
+Verified (Node 22): `vitest run` 450/450, ESLint clean, `vite build` passes. Browser (`npm run demo` from the
+worktree; the demo history switches from three to five days a week two weeks ago): the bars from 12. 10. to 9. 11.
+say *3 z 3 · plán Po Push · Út Pull · St Legs (jiný než teď)*, 16. and 23. 11. *3 z 5 · plán Po Push · Út Pull · St
+Legs · Pá Push · So Pull*; at 375×812 the line under the chart wraps to two lines, no horizontal scroll.
+
 ## 2026-12-01: both migrations are live
 
 The owner ran `20261124000000_weekly_plan_history.sql` and `20261130000000_workout_templates.sql` in the Supabase
@@ -963,6 +991,5 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 
 1. A real rest notification on an Android phone (22nd run; the browser pane blocks notifications, so only a stand-in was checked). Later, for the plate calculator, if wanted: a sled weight per machine (some lifters log plates + sled), and a way to turn the calculator on for exercises the name doesn't mark as plate-loaded.
 2. Decide on the `workouts` schema gaps: FK `user_id → auth.users on delete cascade`, `created_at default now()`.
-3. If wanted: show which plan a past week was measured by in the adherence bar's tooltip (the history is live).
-4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
+3. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches. Then, if wanted: undo the last import (remember its ids).

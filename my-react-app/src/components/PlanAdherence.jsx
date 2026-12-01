@@ -3,6 +3,7 @@ import { useState } from "react"
 import { currentWeekStatus, weeklyAdherence, completedWeekStreak, toIsoDate } from "../lib/adherence"
 import { parseLocalDate } from "../lib/stats"
 import { workoutTypeLabel } from "../lib/workoutTypes"
+import { planSummary } from "../lib/weeklyPlan"
 
 const WEEKS = 8
 
@@ -37,7 +38,8 @@ function dayTitle(d) {
 // plans of past weeks (see lib/planHistory.js); without it every week uses `plan`.
 // Every day and week is a button: tapping one shows its result in the line under
 // the chart, since touch screens have no hover tooltips. Tapping it again goes
-// back to today's day.
+// back to today's day. For a week, that line and the hover tooltip also say which
+// plan it was measured by, and when that differs from today's plan.
 function PlanAdherence({ plan, workouts, history = [], today = new Date() }) {
   const days = currentWeekStatus(plan, workouts, today)
   const weeks = weeklyAdherence(plan, workouts, { weeks: WEEKS, today, history })
@@ -50,7 +52,7 @@ function PlanAdherence({ plan, workouts, history = [], today = new Date() }) {
   const selectedWeek = weeks.find((w) => selected === `week:${w.weekStart}`)
   const todayDay = days.find((d) => d.date === toIsoDate(today))
   const detail = dayTitle(selectedDay ?? todayDay)
-  const detailText = selectedWeek ? weekTitle(selectedWeek) : detail
+  const detailText = selectedWeek ? weekDetail(selectedWeek) : detail
 
   if (thisWeek.planned === 0) {
     return <p className="muted small adherence-empty">V plánu nejsou žádné tréninky, není co vyhodnocovat.</p>
@@ -99,6 +101,7 @@ function PlanAdherence({ plan, workouts, history = [], today = new Date() }) {
               type="button"
               className={weekClass(w)}
               aria-pressed={selected === `week:${w.weekStart}`}
+              title={weekDetail(w)}
               onClick={() => toggle(`week:${w.weekStart}`)}
             >
               <span className="adherence-bar-track" aria-hidden="true">
@@ -140,6 +143,15 @@ function weekResult(w) {
 
 function weekTitle(w) {
   return `${w.current ? "Tento týden" : "Týden"} od ${shortDate(w.weekStart)}: ${weekResult(w)}`
+}
+
+// The week's result with the plan it was measured by: "Týden od 9. 11.: 3 z 3 · plán Po Push ·
+// Út Pull · St Legs (jiný než teď)". A week without planned training already says so.
+function weekDetail(w) {
+  if (!w.plan || w.planned === 0) return weekTitle(w)
+  // The current week is measured by today's plan, so only past weeks can differ.
+  const changed = w.samePlan ? "" : " (jiný než teď)"
+  return `${weekTitle(w)} · plán ${planSummary(w.plan)}${changed}`
 }
 
 export default PlanAdherence

@@ -18,6 +18,15 @@ function planFromTypes(types) {
   return DAY_NAMES.map((day, i) => ({ day, type: types[i] }))
 }
 
+// A plan in a few words, for the adherence chart: the training days with their type,
+// "Po Push · Út Pull · St Legs", or "jen volno" for a week without training.
+export function planSummary(plan) {
+  const days = normalizeWeeklyPlan(plan)
+    .map((d) => (d.type === "off" ? null : `${d.day.slice(0, 2)} ${WORKOUT_TYPES.find((t) => t.value === d.type)?.label ?? d.type}`))
+    .filter(Boolean)
+  return days.length ? days.join(" · ") : "jen volno"
+}
+
 // Only the types are stored (`weekly_plans.days`, a JSON array of 7 strings).
 // Day names are UI labels, so renaming or translating them never needs a migration.
 export function planToDays(plan) {
