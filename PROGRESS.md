@@ -1,5 +1,40 @@
 # Progress log
 
+## 2026-12-01 (35th run, interactive): undoing the last import
+
+The owner picked the undo from the proposals. A wrong kg / lb choice for a Strong file or a bad name match meant
+deleting every imported workout by hand.
+
+Acceptance criteria:
+- After a successful import the app remembers its workouts' ids, the file name and the time, per user, in the
+  browser (`localStorage`, like the settings), so the undo survives a reload.
+- Settings → Účet shows *Poslední import: strong.csv, 1. 12. 14:05 – 12 tréninků* and *Vrátit import*; the count is
+  of the import's workouts still there (deleted by hand since: not counted). Nothing is shown without one.
+- *Vrátit import* asks in the row (*Smazat 12 tréninků z tohoto importu? Nejde to vrátit.*, focus on *Zrušit*,
+  Escape cancels); *Smazat* deletes them, says *Import vrácen: smazáno 12 tréninků.* and focuses *Nahrát CSV*.
+- Deleting goes in batches of 100 ids (PostgREST puts an `in` filter into the URL). A failed batch keeps what was
+  already deleted out of the list, keeps the rest as the last import and shows the error in the question.
+
+Done:
+- `src/lib/lastImport.js`: `sanitizeLastImport`, `loadLastImport` / `saveLastImport` / `clearLastImport`,
+  `presentImportIds`, `deleteWorkoutsByIds`.
+- `App`: the record in state per user (read again when the user changes, without an effect), saved by
+  `handleImport` (which now gets the file name), `handleUndoImport`. `Settings`: `UndoImport`; the success note
+  now comes before the undo offer. The demo client supports `.in()`.
+- README: the feature and its limits (last import only, this browser only).
+
+Tests: 15 new and 1 changed (465 in total): the record (sanitising, per user, reload, broken storage), the ids still
+present, batched deletes and a failed batch; Settings (the line, confirm / cancel / Escape focus, undo with the
+focus on *Nahrát CSV*, a failed undo); the app (import 3, delete 1 by hand, undo the other 2, nothing left to undo,
+the stored record and its removal; a failed undo keeps the workouts and the offer). Mutation check: 11/11 killed
+(two after adding the stored-record assertions).
+
+Verified (Node 22): `vitest run` 465/465, ESLint clean, `vite build` passes. Browser (`npm run demo` from the
+worktree): imported a 2-workout file, the row said *Poslední import: notebook.csv, 1. 12. 16:24 – 2 tréninky* with
+the record in `localStorage`; *Vrátit import* → *Smazat* took the export count from 26 to 24, said *Import vrácen:
+smazáno 2 tréninky.* and removed the record; no console errors. At 375×812 a long file name wraps, no horizontal
+scroll.
+
 ## 2026-12-01 (34th run, interactive): the plan of each week in the adherence chart
 
 The owner picked next step 3. With the plan history live, a past week can be measured by a different plan than
@@ -992,4 +1027,4 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 1. A real rest notification on an Android phone (22nd run; the browser pane blocks notifications, so only a stand-in was checked). Later, for the plate calculator, if wanted: a sled weight per machine (some lifters log plates + sled), and a way to turn the calculator on for exercises the name doesn't mark as plate-loaded.
 2. Decide on the `workouts` schema gaps: FK `user_id → auth.users on delete cascade`, `created_at default now()`.
 3. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
-   of the formats) and look at which names it matches. Then, if wanted: undo the last import (remember its ids).
+   of the formats) and look at which names it matches.

@@ -13,7 +13,7 @@ vi.mock("./supabaseClient", () => import("./demo/demoSupabaseClient.js"))
 // A query builder whose every call fails like an unreachable server.
 function failingQuery(message) {
   const builder = {}
-  for (const method of ["select", "insert", "update", "upsert", "delete", "eq", "order", "single", "maybeSingle"]) {
+  for (const method of ["select", "insert", "update", "upsert", "delete", "eq", "in", "order", "single", "maybeSingle"]) {
     builder[method] = () => builder
   }
   builder.then = (resolve) => resolve({ data: null, error: { message } })
@@ -349,6 +349,64 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Smazat šablonu My Legs" }))
     await user.click(within(screen.getByRole("group", { name: "Smazat šablonu My Legs?" })).getByRole("button", { name: "Smazat" }))
     await waitFor(() => expect(screen.queryByRole("button", { name: "Smazat šablonu My Legs" })).toBeNull())
+  })
+
+  test("the last import can be undone in Settings, also after deleting one of its workouts", async () => {
+    localStorage.clear()
+    const user = await renderApp()
+    await user.click(screen.getByRole("button", { name: "Nastavení" }))
+    const today = toIsoDate(new Date())
+    const csv = [
+      "date,workout_type,exercise,sets,reps,weight_kg,note",
+      `${today},core,Undo Test Plank,3,1,0,Undo A`,
+      `${today},core,Undo Test Crunch,3,20,0,Undo B`,
+      `${today},core,Undo Test Twist,3,20,0,Undo C`,
+    ].join("\r\n")
+    await user.upload(document.querySelector('input[type="file"]'), new File([csv], "undo.csv", { type: "text/csv" }))
+    await user.click(screen.getByRole("button", { name: "Importovat 3 tréninky" }))
+    expect(await screen.findByText(/^Poslední import: undo\.csv, .* – 3 tréninky\.$/)).toBeTruthy()
+    // Kept in the browser, so it can still be undone after a reload.
+    const stored = () => Object.keys(localStorage).filter((key) => key.startsWith("fitness.lastImport."))
+    expect(stored()).toHaveLength(1)
+    expect(JSON.parse(localStorage.getItem(stored()[0]))).toMatchObject({ fileName: "undo.csv", ids: expect.any(Array) })
+    expect(JSON.parse(localStorage.getItem(stored()[0])).ids).toHaveLength(3)
+
+    // Delete one of them by hand: the undo is then for the other two.
+    await user.click(screen.getByRole("button", { name: "Přehled" }))
+    const card = screen.getByText("Undo B").closest("li")
+    await user.click(within(card).getByRole("button", { name: /^Smazat trénink/ }))
+    await user.click(within(card).getByRole("button", { name: "Smazat" }))
+    await waitFor(() => expect(screen.queryByText("Undo B")).toBeNull())
+
+    await user.click(screen.getByRole("button", { name: "Nastavení" }))
+    expect(screen.getByText(/^Poslední import: undo\.csv, .* – 2 tréninky\.$/)).toBeTruthy()
+    await user.click(screen.getByRole("button", { name: "Vrátit import" }))
+    await user.click(within(screen.getByRole("group", { name: "Potvrzení vrácení importu" })).getByRole("button", { name: "Smazat" }))
+    expect(await screen.findByText("Import vrácen: smazáno 2 tréninky.")).toBeTruthy()
+    expect(stored()).toHaveLength(0)
+
+    await user.click(screen.getByRole("button", { name: "Přehled" }))
+    expect(screen.queryByText("Undo A")).toBeNull()
+    expect(screen.queryByText("Undo C")).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Nastavení" }))
+    expect(screen.queryByRole("button", { name: "Vrátit import" })).toBeNull()
+  })
+
+  test("a failed undo keeps the workouts and the offer", async () => {
+    localStorage.clear()
+    const user = await renderApp()
+    await user.click(screen.getByRole("button", { name: "Nastavení" }))
+    const csv = ["date,workout_type,exercise,sets,reps,weight_kg,note", `${toIsoDate(new Date())},core,Undo Fail Plank,3,1,0,Undo F`].join("\r\n")
+    await user.upload(document.querySelector('input[type="file"]'), new File([csv], "fail.csv", { type: "text/csv" }))
+    await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
+    await screen.findByText(/^Poslední import: fail\.csv/)
+
+    failTable("workouts", "Failed to fetch")
+    await user.click(screen.getByRole("button", { name: "Vrátit import" }))
+    await user.click(within(screen.getByRole("group", { name: "Potvrzení vrácení importu" })).getByRole("button", { name: "Smazat" }))
+    expect((await screen.findByRole("alert")).textContent).toBe("Import se nepodařilo vrátit: Failed to fetch")
+    vi.mocked(supabase.from).mockRestore()
+    expect(screen.getByText(/^Poslední import: fail\.csv, .* – 1 trénink\.$/)).toBeTruthy()
   })
 
   test("when the templates table is missing, the app works and Settings says so", async () => {

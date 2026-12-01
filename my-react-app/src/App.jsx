@@ -33,6 +33,7 @@ import { useWorkoutInProgress } from "./lib/workoutSession"
 import { useRestNotifications, showRestDoneNotification, closeRestNotifications } from "./lib/restNotification"
 import { useMediaQuery } from "./lib/useMediaQuery"
 import { loadTemplates, saveTemplate, deleteTemplate, templateFromWorkout, templateSaveName, withTemplate } from "./lib/templates"
+import { loadLastImport, saveLastImport, clearLastImport, presentImportIds, deleteWorkoutsByIds, sanitizeLastImport } from "./lib/lastImport"
 
 // Below this width "auto" layout switches to the mobile layout.
 const NARROW_VIEWPORT = "(max-width: 760px)"
@@ -98,6 +99,9 @@ function App() {
   // e.g. before the migration is run: the app works on without them.
   const [templates, setTemplates] = useState([])
   const [templatesError, setTemplatesError] = useState("")
+  // The last CSV import (lib/lastImport.js) of the signed-in user, kept in the browser:
+  // { userId, record }, read again whenever the user changes.
+  const [lastImportState, setLastImportState] = useState({ userId: null, record: null })
 
   const [preferences, setPreferences] = useState(() => loadPreferences(browserStorage()))
   const isNarrow = useMediaQuery(NARROW_VIEWPORT)
@@ -382,7 +386,37 @@ function App() {
   // Saves the workouts from a CSV import in one request, so either all of them
   // are saved or none. Returns how many were saved; throws on failure, and
   // Settings shows the error.
-  const handleImport = async (imported) => {
+  // Another user (or sign-out): read that user's record while rendering, React's pattern
+  // for state that follows a prop, so there's no frame with the previous user's import.
+  const userId = user?.userId ?? null
+  if (lastImportState.userId !== userId) {
+    setLastImportState({ userId, record: userId ? loadLastImport(browserStorage(), userId) : null })
+  }
+  const lastImport = lastImportState.userId === userId ? lastImportState.record : null
+  const lastImportIds = presentImportIds(lastImport, workouts)
+
+  // Deletes the last import's workouts that still exist. Returns how many were deleted;
+  // throws on failure, after removing those that were deleted before it.
+  const handleUndoImport = async () => {
+    const storage = browserStorage()
+    let deleted = []
+    try {
+      deleted = await deleteWorkoutsByIds(supabase, user.userId, lastImportIds)
+      clearLastImport(storage, user.userId)
+      setLastImportState({ userId: user.userId, record: null })
+      return deleted.length
+    } catch (err) {
+      deleted = err.deleted ?? []
+      const rest = lastImportIds.filter((id) => !deleted.includes(id))
+      setLastImportState({ userId: user.userId, record: saveLastImport(storage, user.userId, { ...lastImport, ids: rest }) })
+      throw err
+    } finally {
+      const gone = new Set(deleted.map(String))
+      setWorkouts((prev) => prev.filter((w) => !gone.has(String(w.id))))
+    }
+  }
+
+  const handleImport = async (imported, { fileName = "" } = {}) => {
     const payload = imported.map((w, i) => ({
       user_id: user.userId,
       date: w.date,
@@ -394,6 +428,9 @@ function App() {
     if (error) throw new Error(error.message)
     const saved = data || []
     setWorkouts((prev) => [...saved, ...prev].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)))
+    const record = saveLastImport(browserStorage(), user.userId, { fileName, ids: saved.map((w) => w.id) })
+    // Even if the browser couldn't store it, this session can still undo the import.
+    setLastImportState({ userId: user.userId, record: record ?? sanitizeLastImport({ fileName, ids: saved.map((w) => w.id), at: new Date().toISOString() }) })
     return saved.length
   }
 
@@ -528,6 +565,8 @@ function App() {
       onLogout={handleLogout}
       workouts={workouts}
       onImport={handleImport}
+      lastImport={lastImport && lastImportIds.length ? { fileName: lastImport.fileName, at: lastImport.at, count: lastImportIds.length } : null}
+      onUndoImport={handleUndoImport}
       templates={templates}
       templatesError={templatesError}
       onDeleteTemplate={handleDeleteTemplate}

@@ -270,7 +270,7 @@ describe("CSV import", () => {
     expect(onImport).toHaveBeenCalledWith([
       { date: "2026-10-31", type: "push", note: "", exercises: [{ name: "Bench Press (Barbell)", sets: 4, reps: 6, weight: 87.5 }] },
       { date: "2026-11-01", type: "legs", note: "", exercises: [{ name: "Squat", sets: 5, reps: 5, weight: 100 }] },
-    ])
+    ], { fileName: "workouts.csv" })
     expect((await screen.findByRole("status")).textContent).toBe("Importováno: 2 tréninky. Přeskočeno (už v účtu): 1.")
     expect(screen.getByRole("button", { name: "Vybrat jiný soubor" })).toBeTruthy()
   })
@@ -553,5 +553,78 @@ describe("Workout templates", () => {
     cleanup()
     renderWith({ templates: [], templatesError: "relation does not exist", onDeleteTemplate: vi.fn() })
     expect(screen.getByText(/Šablony teď nejdou načíst ani uložit \(relation does not exist\)\. Je v databázi tabulka workout_templates\?/)).toBeTruthy()
+  })
+})
+
+describe("Undoing the last import", () => {
+  const LAST = { fileName: "strong.csv", at: "2026-12-01T13:05:00.000Z", count: 12 }
+  const renderWith = (props) => {
+    const user = userEvent.setup()
+    render(
+      <Settings
+        preferences={DEFAULT_PREFERENCES}
+        onChange={vi.fn()}
+        user={{ email: "lifter@example.com" }}
+        onLogout={vi.fn()}
+        workouts={[]}
+        onImport={vi.fn()}
+        {...props}
+      />,
+    )
+    return user
+  }
+  const when = new Date(LAST.at).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })
+
+  test("says what the last import was, and nothing without one", () => {
+    renderWith({ lastImport: LAST, onUndoImport: vi.fn() })
+    expect(screen.getByText(`Poslední import: strong.csv, ${when} – 12 tréninků.`)).toBeTruthy()
+    cleanup()
+    renderWith({ lastImport: null, onUndoImport: vi.fn() })
+    expect(screen.queryByText(/Poslední import/)).toBeNull()
+    expect(screen.queryByRole("button", { name: "Vrátit import" })).toBeNull()
+  })
+
+  test("asks first; Zrušit and Escape keep everything and give the focus back", async () => {
+    const onUndoImport = vi.fn()
+    const user = renderWith({ lastImport: LAST, onUndoImport })
+    await user.click(screen.getByRole("button", { name: "Vrátit import" }))
+    const confirm = screen.getByRole("group", { name: "Potvrzení vrácení importu" })
+    expect(confirm.textContent).toContain("Smazat 12 tréninků z tohoto importu? Nejde to vrátit.")
+    expect(document.activeElement.textContent).toBe("Zrušit")
+
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Vrátit import" })))
+    await user.click(screen.getByRole("button", { name: "Vrátit import" }))
+    await user.click(screen.getByRole("button", { name: "Zrušit" }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Vrátit import" })))
+    expect(onUndoImport).not.toHaveBeenCalled()
+  })
+
+  test("Smazat undoes it and says how many went; the focus goes to the import button", async () => {
+    function Live() {
+      const [last, setLast] = useState(LAST)
+      const onUndoImport = async () => {
+        setLast(null)
+        return 12
+      }
+      return (
+        <Settings preferences={DEFAULT_PREFERENCES} onChange={() => {}} user={{ email: "x@y.cz" }} onLogout={() => {}} workouts={[]} onImport={() => {}} lastImport={last} onUndoImport={onUndoImport} />
+      )
+    }
+    const user = userEvent.setup()
+    render(<Live />)
+    await user.click(screen.getByRole("button", { name: "Vrátit import" }))
+    await user.click(screen.getByRole("button", { name: "Smazat" }))
+    expect((await screen.findByRole("status")).textContent).toBe("Import vrácen: smazáno 12 tréninků.")
+    expect(screen.queryByText(/Poslední import/)).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Nahrát CSV" })))
+  })
+
+  test("a failed undo keeps the question with the error", async () => {
+    const user = renderWith({ lastImport: LAST, onUndoImport: vi.fn(async () => { throw new Error("Failed to fetch") }) })
+    await user.click(screen.getByRole("button", { name: "Vrátit import" }))
+    await user.click(screen.getByRole("button", { name: "Smazat" }))
+    expect((await screen.findByRole("alert")).textContent).toBe("Import se nepodařilo vrátit: Failed to fetch")
+    expect(screen.getByRole("group", { name: "Potvrzení vrácení importu" })).toBeTruthy()
   })
 })

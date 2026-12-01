@@ -113,7 +113,11 @@ function query(table) {
   }
   const state = { action: "select", filters: [], payload: null, onConflict: null, order: null, single: false, maybe: false }
 
-  const matches = (row) => state.filters.every(([col, val]) => String(row[col]) === String(val))
+  // A filter is [column, value] (eq) or [column, values, "in"].
+  const matches = (row) =>
+    state.filters.every(([col, val, op]) =>
+      op === "in" ? val.some((v) => String(row[col]) === String(v)) : String(row[col]) === String(val),
+    )
 
   function run() {
     if (state.action === "insert") {
@@ -179,6 +183,10 @@ function query(table) {
     },
     eq(col, val) {
       state.filters.push([col, val])
+      return builder
+    },
+    in(col, values) {
+      state.filters.push([col, values, "in"])
       return builder
     },
     order(col, { ascending = true } = {}) {
