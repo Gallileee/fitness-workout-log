@@ -138,6 +138,8 @@ function Settings({
   onLogout,
   workouts = [],
   onImport,
+  lastImport = null,
+  onUndoImport,
   templates = [],
   templatesError = "",
   onDeleteTemplate,
@@ -268,6 +270,8 @@ function Settings({
               <ImportRow
                 workouts={workouts}
                 onImport={onImport}
+                lastImport={lastImport}
+                onUndoImport={onUndoImport}
                 units={preferences.units}
                 remembered={preferences.importNames}
                 onRemember={(choices) => set("importNames", withImportNames(preferences.importNames, choices))}
@@ -431,9 +435,10 @@ function PlatesRow({ preferences, onSelect }) {
 // so imported history continues the same exercises. The choices are
 // remembered after a successful import and fill in the next preview.
 // state.status: idle | reading | preview | saving | done | error
-function ImportRow({ workouts, onImport, units, remembered = {}, onRemember, onForget }) {
+function ImportRow({ workouts, onImport, lastImport, onUndoImport, units, remembered = {}, onRemember, onForget }) {
   const [state, setState] = useState({ status: "idle" })
   const inputRef = useRef(null)
+  const pickRef = useRef(null)
   const busy = state.status === "reading" || state.status === "saving"
   const known = knownExerciseNames(workouts)
 
@@ -484,7 +489,7 @@ function ImportRow({ workouts, onImport, units, remembered = {}, onRemember, onF
     const { fresh, duplicates, map } = state
     setState({ ...state, status: "saving" })
     try {
-      const count = await onImport(fresh)
+      const count = await onImport(fresh, { fileName: state.fileName })
       if (Object.keys(map).length) onRemember?.(map)
       setState({ status: "done", count, duplicates })
     } catch (err) {
@@ -541,7 +546,7 @@ function ImportRow({ workouts, onImport, units, remembered = {}, onRemember, onF
         </div>
       ) : (
         <div className="import-actions">
-          <button type="button" className="btn btn-secondary" onClick={() => inputRef.current?.click()} disabled={busy}>
+          <button ref={pickRef} type="button" className="btn btn-secondary" onClick={() => inputRef.current?.click()} disabled={busy}>
             <Icon name="upload" size={18} />
             {state.status === "reading" ? "Čtu soubor…" : state.status === "idle" ? "Nahrát CSV" : "Vybrat jiný soubor"}
           </button>
@@ -557,6 +562,24 @@ function ImportRow({ workouts, onImport, units, remembered = {}, onRemember, onF
           </ul>
         </div>
       )}
+      {state.status === "done" && (
+        <div className="alert alert-success import-result" role="status">
+          Importováno: {countLabel(state.count)}.
+          {state.duplicates > 0 && ` Přeskočeno (už v účtu): ${state.duplicates}.`}
+        </div>
+      )}
+      {!previewing && (lastImport || state.undone != null) && (
+        <UndoImport
+          lastImport={lastImport}
+          onUndo={async () => {
+            const count = await onUndoImport()
+            setState({ status: "idle", undone: count })
+            // The undo button is gone; the focus goes to the import button above the note.
+            requestAnimationFrame(() => pickRef.current?.focus())
+          }}
+          undone={state.undone}
+        />
+      )}
       {!previewing && Object.keys(remembered).length > 0 && (
         <p className="import-remembered">
           {plural(Object.keys(remembered).length, "zapamatovaný název", "zapamatované názvy", "zapamatovaných názvů")}{" "}
@@ -566,13 +589,83 @@ function ImportRow({ workouts, onImport, units, remembered = {}, onRemember, onF
           </button>
         </p>
       )}
-      {state.status === "done" && (
-        <div className="alert alert-success import-result" role="status">
-          Importováno: {countLabel(state.count)}.
-          {state.duplicates > 0 && ` Přeskočeno (už v účtu): ${state.duplicates}.`}
+    </SettingRow>
+  )
+}
+
+// "Poslední import: strong.csv, 1. 12. 14:05 – 12 tréninků" with an undo that asks first.
+// undone: how many workouts the last undo deleted, for the note after it.
+function UndoImport({ lastImport, onUndo, undone }) {
+  const [step, setStep] = useState("idle") // idle | confirm | busy
+  const [error, setError] = useState("")
+  const undoRef = useRef(null)
+
+  const run = async () => {
+    setStep("busy")
+    setError("")
+    try {
+      await onUndo()
+      setStep("idle")
+    } catch (err) {
+      setError(`Import se nepodařilo vrátit: ${err?.message || "neznámá chyba"}`)
+      setStep("confirm")
+    }
+  }
+
+  const cancel = () => {
+    setStep("idle")
+    setError("")
+    requestAnimationFrame(() => undoRef.current?.focus())
+  }
+
+  if (!lastImport) {
+    return (
+      <p className="import-undo muted small" role="status">
+        Import vrácen: smazáno {plural(undone, "trénink", "tréninky", "tréninků")}.
+      </p>
+    )
+  }
+
+  const when = new Date(lastImport.at).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })
+  const what = plural(lastImport.count, "trénink", "tréninky", "tréninků")
+  return (
+    <div className="import-undo">
+      <p className="muted small">
+        Poslední import: {lastImport.fileName || "CSV"}, {when} – {what}.
+      </p>
+      {step === "idle" ? (
+        <button ref={undoRef} type="button" className="btn btn-ghost btn-small" onClick={() => setStep("confirm")}>
+          Vrátit import
+        </button>
+      ) : (
+        <div
+          className="delete-confirm"
+          role="group"
+          aria-label="Potvrzení vrácení importu"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation()
+              cancel()
+            }
+          }}
+        >
+          <span className="delete-confirm-text">Smazat {what} z tohoto importu? Nejde to vrátit.</span>
+          <div className="delete-confirm-actions">
+            <button type="button" className="btn btn-ghost btn-small" onClick={cancel} disabled={step === "busy"} autoFocus>
+              Zrušit
+            </button>
+            <button type="button" className="btn btn-danger btn-small" onClick={run} disabled={step === "busy"}>
+              {step === "busy" ? "Mažu…" : "Smazat"}
+            </button>
+          </div>
         </div>
       )}
-    </SettingRow>
+      {error && (
+        <p className="alert alert-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   )
 }
 
