@@ -1,5 +1,13 @@
 # Progress log
 
+## 2026-12-01: both migrations are live
+
+The owner ran `20261124000000_weekly_plan_history.sql` and `20261130000000_workout_templates.sql` in the Supabase
+SQL editor. Checked in the production app (signed in by the owner in the browser pane, nothing saved): after a
+reload, `workouts`, `weekly_plans`, `weekly_plan_history` and `workout_templates` all answered 200, the console had
+no warnings, and Settings showed *Šablony tréninků: Zatím žádné …* instead of the missing-table message. So past
+weeks are now measured by their own plan, and templates are saved to the account.
+
 ## 2026-11-30 (33rd run, interactive): workout templates
 
 The owner chose templates from the proposals, stored in the account (Supabase) rather than the browser. Logging
@@ -955,7 +963,6 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 
 1. A real rest notification on an Android phone (22nd run; the browser pane blocks notifications, so only a stand-in was checked). Later, for the plate calculator, if wanted: a sled weight per machine (some lifters log plates + sled), and a way to turn the calculator on for exercises the name doesn't mark as plate-loaded.
 2. Decide on the `workouts` schema gaps: FK `user_id → auth.users on delete cascade`, `created_at default now()`.
-3. Apply `20261124000000_weekly_plan_history.sql` and `20261130000000_workout_templates.sql` to the live Supabase project (owner; until then the app measures
-   every week by the current plan). Later, if wanted: show which plan a past week was measured by in the bar's tooltip.
+3. If wanted: show which plan a past week was measured by in the adherence bar's tooltip (the history is live).
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches. Then, if wanted: undo the last import (remember its ids).
