@@ -2,7 +2,7 @@ import { test, describe } from "vitest"
 import assert from "node:assert/strict"
 import process from "node:process"
 import { startOfWeek, toIsoDate, currentWeekStatus, weeklyAdherence, completedWeekStreak } from "./adherence.js"
-import { createDefaultWeeklyPlan } from "./weeklyPlan.js"
+import { createDefaultWeeklyPlan, planToDays } from "./weeklyPlan.js"
 import { historyFromRows } from "./planHistory.js"
 
 // Default plan: Mon push, Tue pull, Wed legs, Thu off, Fri push, Sat pull, Sun off (5 sessions).
@@ -186,5 +186,21 @@ describe("weeklyAdherence with plan history", () => {
     const weeks = weeklyAdherence(PLAN, workouts, { weeks: 4, today: new Date(2026, 9, 28, 12), history })
     // 5 Oct 3/3, 12 Oct 3/3, 19 Oct rest, 26 Oct (current, 0/5).
     assert.equal(completedWeekStreak(weeks), 2)
+  })
+})
+
+describe("weeklyAdherence: the plan of each week", () => {
+  test("each week carries its plan and whether it is today's", () => {
+    const THREE = ["push", "pull", "legs", "off", "off", "off", "off"]
+    const history = historyFromRows([{ week_start: "2026-10-19", days: THREE }, { week_start: "2026-10-26", days: planToDays(PLAN) }])
+    const weeks = weeklyAdherence(PLAN, [], { weeks: 3, today: WEDNESDAY, history })
+    assert.deepEqual(
+      weeks.map((w) => [w.weekStart, w.plan.join(","), w.samePlan]),
+      [
+        ["2026-10-19", THREE.join(","), false],
+        ["2026-10-26", planToDays(PLAN).join(","), true],
+        ["2026-11-02", planToDays(PLAN).join(","), true],
+      ],
+    )
   })
 })

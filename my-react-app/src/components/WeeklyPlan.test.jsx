@@ -73,7 +73,9 @@ describe("PlanAdherence", () => {
 
     const week = screen.getByRole("button", { name: "Týden od 26. 10.: 3 z 5" })
     await user.click(week)
-    expect(detail()).toBe("Týden od 26. 10.: 3 z 5")
+    // Without a history every week is measured by today's plan, so there's no "(jiný než teď)".
+    expect(detail()).toBe("Týden od 26. 10.: 3 z 5 · plán Po Push · Út Pull · St Legs · Pá Push · So Pull")
+    expect(week.title).toBe(detail())
     expect(week.getAttribute("aria-pressed")).toBe("true")
 
     const monday = screen.getByRole("button", { name: /^Pondělí 2. 11./ })
@@ -85,7 +87,7 @@ describe("PlanAdherence", () => {
     expect(detail()).toMatch(/^Středa 4. 11./)
 
     await user.click(screen.getByRole("button", { name: "Tento týden od 2. 11.: 0 z 5" }))
-    expect(detail()).toBe("Tento týden od 2. 11.: 0 z 5")
+    expect(detail()).toBe("Tento týden od 2. 11.: 0 z 5 · plán Po Push · Út Pull · St Legs · Pá Push · So Pull")
   })
 
   test("uses Czech plural forms for the streak", () => {
@@ -120,6 +122,38 @@ describe("PlanAdherence", () => {
     expect(screen.getByText("1 týden")).toBeTruthy()
     expect(screen.getByText(/podle plánu, který tehdy platil/)).toBeTruthy()
     expect(document.querySelectorAll(".adherence-week.is-unplanned")).toHaveLength(1)
+  })
+
+  test("a past week says which plan it was measured by, and when that isn't today's", async () => {
+    const user = userEvent.setup()
+    const history = historyFromRows([
+      { week_start: "2026-10-12", days: ["push", "pull", "legs", "off", "off", "off", "off"] },
+      { week_start: "2026-10-26", days: ["push", "pull", "legs", "off", "push", "pull", "off"] },
+      { week_start: "2026-11-02", days: ["off", "off", "off", "off", "off", "off", "off"] },
+    ])
+    const workouts = ["push", "pull", "legs"].map((type) => w("2026-10-19", type))
+    render(<PlanAdherence plan={createDefaultWeeklyPlan()} workouts={workouts} history={history} today={today} />)
+    const detail = () => document.querySelector(".adherence-detail").textContent
+
+    const old = screen.getByRole("button", { name: "Týden od 19. 10.: 3 z 3" })
+    expect(old.title).toBe("Týden od 19. 10.: 3 z 3 · plán Po Push · Út Pull · St Legs (jiný než teď)")
+    await user.click(old)
+    expect(detail()).toBe(old.title)
+
+    // The same plan as today's: no note.
+    expect(screen.getByRole("button", { name: "Týden od 26. 10.: 0 z 5" }).title).toBe(
+      "Týden od 26. 10.: 0 z 5 · plán Po Push · Út Pull · St Legs · Pá Push · So Pull",
+    )
+    // This week is always measured by the plan on screen (the history's rest week doesn't apply).
+    expect(screen.getByRole("button", { name: "Tento týden od 2. 11.: 0 z 5" }).title).not.toContain("jiný")
+  })
+
+  test("a week without planned training doesn't list a plan", () => {
+    const history = historyFromRows([{ week_start: "2026-10-26", days: ["off", "off", "off", "off", "off", "off", "off"] }])
+    render(<PlanAdherence plan={createDefaultWeeklyPlan()} workouts={[]} history={history} today={today} />)
+    expect(screen.getByRole("button", { name: "Týden od 26. 10.: bez plánovaných tréninků" }).title).toBe(
+      "Týden od 26. 10.: bez plánovaných tréninků",
+    )
   })
 
   test("without a history, says that older weeks use the current plan", () => {

@@ -1,6 +1,6 @@
 import { test, describe } from "vitest"
 import assert from "node:assert/strict"
-import { DAY_NAMES, createDefaultWeeklyPlan, normalizeWeeklyPlan, planToDays } from "./weeklyPlan.js"
+import { DAY_NAMES, createDefaultWeeklyPlan, normalizeWeeklyPlan, planToDays, planSummary } from "./weeklyPlan.js"
 import { TABLE, loadWeeklyPlan, saveWeeklyPlan, createLatestSaver } from "./weeklyPlanStore.js"
 import { supabase as demoClient } from "../demo/demoSupabaseClient.js"
 
@@ -207,5 +207,16 @@ describe("demo client (npm run demo)", () => {
   test("plans are kept per user", async () => {
     await saveWeeklyPlan(demoClient, "demo-a", normalizeWeeklyPlan(CUSTOM_DAYS))
     assert.deepEqual(await loadWeeklyPlan(demoClient, "demo-b"), createDefaultWeeklyPlan())
+  })
+})
+
+describe("planSummary", () => {
+  test("lists the training days with their type", () => {
+    assert.equal(planSummary(createDefaultWeeklyPlan()), "Po Push · Út Pull · St Legs · Pá Push · So Pull")
+    assert.equal(planSummary(["off", "fullbody", "off", "core", "off", "other", "off"]), "Út Full body · Čt Core · So Other")
+  })
+
+  test("a week of rest days says so", () => {
+    assert.equal(planSummary(["off", "off", "off", "off", "off", "off", "off"]), "jen volno")
   })
 })
