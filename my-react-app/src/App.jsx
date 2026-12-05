@@ -6,6 +6,7 @@ import WorkoutList from "./components/WorkoutList"
 import WorkoutFilters from "./components/WorkoutFilters"
 import StatsSummary from "./components/StatsSummary"
 import PersonalRecords from "./components/PersonalRecords"
+import MuscleVolume from "./components/MuscleVolume"
 import ProgressChart from "./components/ProgressChart"
 import WeeklyPlan from "./components/WeeklyPlan"
 import PlanAdherence from "./components/PlanAdherence"
@@ -84,7 +85,7 @@ function App() {
   const [page, setPage] = useState("overview")
   // The weekly plan comes first: it matters more day to day than the records.
   const [sideTab, setSideTab] = useState("plan")
-  // Mobile "Tréninky" page: the history list, or progress (summary, 1RM, records).
+  // Mobile "Tréninky" page: the history list, or progress (summary, 1RM, sets per muscle, records).
   const [workoutsView, setWorkoutsView] = useState("list")
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [statsSource, setStatsSource] = useState("all")
@@ -544,6 +545,8 @@ function App() {
 
   const chart = <ProgressChart workouts={statsWorkouts} units={units} />
   const records = <PersonalRecords workouts={statsWorkouts} units={units} />
+  // Always the whole log: a week is a week, whatever the history filter shows.
+  const muscles = <MuscleVolume workouts={workouts} />
   const plan = (
     <>
       <PlanAdherence plan={weeklyPlan} workouts={workouts} history={planHistory} />
@@ -678,6 +681,10 @@ function App() {
                 {chart}
               </section>
               <section className="card">
+                <h2 className="card-title">Série na partie</h2>
+                {muscles}
+              </section>
+              <section className="card">
                 <h2 className="card-title">Osobní rekordy</h2>
                 {records}
               </section>
@@ -790,9 +797,10 @@ function App() {
               </section>
 
               <section className="card panel">
-                <div className="tabs" role="tablist" aria-label="Rekordy a plán">
+                <div className="tabs" role="tablist" aria-label="Plán, partie a rekordy">
                   {[
                     { id: "plan", label: "Týdenní plán" },
+                    { id: "muscles", label: "Partie" },
                     { id: "records", label: "Osobní rekordy" },
                   ].map((t) => (
                     <button
@@ -814,7 +822,7 @@ function App() {
                   id={`tabpanel-${sideTab}`}
                   aria-labelledby={`tab-${sideTab}`}
                 >
-                  {sideTab === "records" ? records : plan}
+                  {sideTab === "records" ? records : sideTab === "muscles" ? muscles : plan}
                 </div>
               </section>
             </div>

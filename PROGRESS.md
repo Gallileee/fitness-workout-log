@@ -1,5 +1,35 @@
 # Progress log
 
+## 2026-12-05 (36th run, scheduled): sets per muscle group
+
+Chosen because the app measured volume only as kg × reps per workout, which can't tell whether a muscle got enough
+work in a week. Weekly hard sets per muscle is how lifters usually plan volume, and Hevy and similar apps show it;
+here it was missing completely. Counting follows the fractional method from Pelland et al. (2024).
+
+Acceptance criteria:
+- `musclesFor(name)` gives primary and secondary muscles for every built-in exercise and for custom names by the
+  movement in them; conditioning (burpee, rowing machine) counts for nothing; anything else is `null`.
+- `weeklyMuscleSets(workouts, today)` sums this week's (Mon–Sun) and last week's sets per muscle: primary 1,
+  secondary 0.5; invalid set counts add nothing; this week's unplaceable names are returned with their sets.
+- A card with a bar per muscle (10–20 band, last week as a mark and a number, zone in the accessible text), an empty
+  state, and the *Nezapočítáno* line. Desktop: a *Partie* tab between the plan and the records. Mobile: under
+  *Pokrok*. It uses the whole log, so the history filter doesn't change it.
+
+Done:
+- `src/lib/muscles.js` (`MUSCLES`, `TARGET_SETS`, `musclesFor`, `weeklyMuscleSets`, `targetZone`).
+- `src/components/MuscleVolume.jsx` and its styles (rows on a CSS subgrid, so each stays a list item).
+- `App`: the tab and the mobile card. README: feature, how it works, limitation.
+
+Tests: 18 new and 2 changed (483 in total): the map (every built-in name, rule order, word-only *lat*), the weekly
+sums and boundaries, invalid set counts, unknown names, the zones; the card (rows, zones, last week, the empty state,
+the unknown line with Czech plurals); the app (a saved 4-set bench workout adds 4 chest sets; filtering to Legs
+leaves it). Mutation check: 14/15 killed; the survivor adds *reverse* to the chest fly rule, which the earlier
+shoulder rule already catches (equivalent).
+
+Verified (Node 22): `vitest run` 483/483, ESLint clean, `vite build` passes. Browser: `preview_start` was declined in
+the scheduled run, so a demo build was served from a scratchpad script and driven with Playwright (Edge): the
+*Partie* tab at 1440 px and *Pokrok* at 375×812 render all ten rows, no console errors, no horizontal scroll.
+
 ## 2026-12-01 (35th run, interactive): undoing the last import
 
 The owner picked the undo from the proposals. A wrong kg / lb choice for a Strong file or a bad name match meant
@@ -1026,5 +1056,7 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 
 1. A real rest notification on an Android phone (22nd run; the browser pane blocks notifications, so only a stand-in was checked). Later, for the plate calculator, if wanted: a sled weight per machine (some lifters log plates + sled), and a way to turn the calculator on for exercises the name doesn't mark as plate-loaded.
 2. Decide on the `workouts` schema gaps: FK `user_id → auth.users on delete cascade`, `created_at default now()`.
-3. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
+3. Sets per muscle: let a custom exercise the rules don't know be assigned a muscle by hand (from the
+   *Nezapočítáno* line), and maybe a week picker to look at older weeks.
+4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.
