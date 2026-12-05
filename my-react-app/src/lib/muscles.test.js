@@ -1,0 +1,152 @@
+import { describe, test, expect } from "vitest"
+import { MUSCLES, musclesFor, targetZone, weeklyMuscleSets } from "./muscles.js"
+import { exercises } from "../data/exercises.js"
+
+// Thursday 3 December 2026: this week is Mon 30. 11. – Sun 6. 12.
+const TODAY = new Date(2026, 11, 3, 18, 30)
+
+const workout = (date, ...exs) => ({ date, type: "push", exercises: exs })
+const ex = (name, sets, reps = 8, weight = 50) => ({ name, sets, reps, weight })
+
+describe("musclesFor", () => {
+  test("every built-in exercise has an entry", () => {
+    for (const name of Object.values(exercises).flat()) {
+      expect(musclesFor(name), name).not.toBeNull()
+    }
+  })
+
+  test("built-in names in any letters", () => {
+    expect(musclesFor("BENCH PRESS (BARBELL)")).toEqual({ primary: ["chest"], secondary: ["triceps", "shoulders"] })
+    expect(musclesFor("  lat pulldown ")).toEqual({ primary: ["back"], secondary: ["biceps"] })
+    // The list's own entry wins over the name rules, which would say shoulders only.
+    expect(musclesFor("Face Pull")).toEqual({ primary: ["shoulders"], secondary: ["back"] })
+  })
+
+  test("custom names by the movement in them, specific movements first", () => {
+    const primary = (name) => musclesFor(name)?.primary
+    expect(primary("Seated Leg Curl")).toEqual(["hamstrings"])
+    expect(primary("EZ Bar Curl")).toEqual(["biceps"])
+    expect(primary("Upright Row (Cable)")).toEqual(["shoulders"])
+    expect(primary("Chest Supported Row")).toEqual(["back"])
+    expect(primary("Stiff Leg Deadlift")).toEqual(["hamstrings", "glutes"])
+    expect(primary("Sumo Deadlift")).toEqual(["glutes", "hamstrings"])
+    expect(primary("Hip Thrust (Barbell)")).toEqual(["glutes"])
+    expect(primary("Hack Squat")).toEqual(["quads", "glutes"])
+    expect(primary("Close Grip Bench Press")).toEqual(["chest"])
+    expect(primary("Tricep Dips")).toEqual(["triceps"])
+    expect(primary("Skull Crusher")).toEqual(["triceps"])
+    expect(primary("Incline Dumbbell Fly")).toEqual(["chest"])
+    expect(primary("Reverse Fly")).toEqual(["shoulders"])
+    expect(primary("Arnold Press")).toEqual(["shoulders"])
+    expect(primary("Single Arm Lat Pulldown")).toEqual(["back"])
+    expect(primary("Chin-up")).toEqual(["back"])
+    expect(primary("Donkey Calf Raise")).toEqual(["calves"])
+    expect(primary("Decline Crunch")).toEqual(["abs"])
+  })
+
+  test("lateral raises are shoulders, not lats", () => {
+    expect(musclesFor("Cable Lateral Raise").primary).toEqual(["shoulders"])
+  })
+
+  test("conditioning counts for nothing; unknown names and blanks are null", () => {
+    expect(musclesFor("Burpee")).toEqual({ primary: [], secondary: [] })
+    expect(musclesFor("Rowing Machine")).toEqual({ primary: [], secondary: [] })
+    expect(musclesFor("Cable Woodchop")).toBeNull()
+    expect(musclesFor("Plate Pinch")).toBeNull() // "lat" only as a word
+    expect(musclesFor("")).toBeNull()
+    expect(musclesFor(null)).toBeNull()
+  })
+})
+
+describe("weeklyMuscleSets", () => {
+  test("primary muscles get every set, secondary ones half", () => {
+    const { thisWeek } = weeklyMuscleSets([workout("2026-12-01", ex("Bent Over Row (Barbell)", 4))], TODAY)
+    expect(thisWeek.totals.back).toBe(4)
+    expect(thisWeek.totals.biceps).toBe(2)
+    expect(thisWeek.totals.chest).toBe(0)
+  })
+
+  test("sums across workouts and exercises in the week, Monday to Sunday", () => {
+    const { thisWeek, lastWeek } = weeklyMuscleSets(
+      [
+        workout("2026-11-30", ex("Bench Press (Barbell)", 4), ex("Pec Deck Fly", 3)), // Monday
+        workout("2026-12-06", ex("Push-up", 3)), // Sunday
+        workout("2026-11-29", ex("Bench Press (Barbell)", 5)), // Sunday before: last week
+        workout("2026-11-23", ex("Bench Press (Barbell)", 2)), // Monday before: last week
+        workout("2026-11-22", ex("Bench Press (Barbell)", 9)), // two weeks ago: neither
+        workout("2026-12-07", ex("Bench Press (Barbell)", 9)), // next week: neither
+      ],
+      TODAY
+    )
+    expect(thisWeek.from).toBe("2026-11-30")
+    expect(thisWeek.to).toBe("2026-12-06")
+    expect(lastWeek.from).toBe("2026-11-23")
+    expect(lastWeek.to).toBe("2026-11-29")
+    expect(thisWeek.totals.chest).toBe(10)
+    expect(thisWeek.totals.triceps).toBe(3.5)
+    expect(lastWeek.totals.chest).toBe(7)
+  })
+
+  test("every muscle is in the totals, zero when untrained", () => {
+    const { thisWeek } = weeklyMuscleSets([], TODAY)
+    expect(Object.keys(thisWeek.totals)).toEqual(MUSCLES.map((m) => m.id))
+    expect(Object.values(thisWeek.totals).every((n) => n === 0)).toBe(true)
+  })
+
+  test("bodyweight sets count; zero, negative, missing and fractional set counts don't add extra", () => {
+    const { thisWeek } = weeklyMuscleSets(
+      [
+        workout(
+          "2026-12-02",
+          ex("Pull-up", 3, 8, 0),
+          ex("Lat Pulldown", 0),
+          ex("Lat Pulldown", -2),
+          ex("Lat Pulldown", "abc"),
+          ex("Lat Pulldown", 2.7)
+        ),
+      ],
+      TODAY
+    )
+    expect(thisWeek.totals.back).toBe(5)
+  })
+
+  test("names it can't place are listed with this week's sets, merged in any letters, biggest first", () => {
+    const { thisWeek, unknown } = weeklyMuscleSets(
+      [
+        workout("2026-12-01", ex("Cable Woodchop", 3), ex("Sled Push", 2)),
+        workout("2026-12-03", ex("cable woodchop", 2), ex("  ", 4)),
+        workout("2026-11-24", ex("Turkish Get-up", 3)), // last week: not listed
+      ],
+      TODAY
+    )
+    expect(unknown).toEqual([
+      { name: "Cable Woodchop", sets: 5 },
+      { name: "Sled Push", sets: 2 },
+    ])
+    expect(Object.values(thisWeek.totals).every((n) => n === 0)).toBe(true)
+  })
+
+  test("skips workouts without a valid date and tolerates missing exercises", () => {
+    const { thisWeek } = weeklyMuscleSets(
+      [{ date: "nope", exercises: [ex("Leg Press", 4)] }, { date: "2026-12-01" }, null],
+      TODAY
+    )
+    expect(thisWeek.totals.quads).toBe(0)
+  })
+
+  test("on a Monday the week starts that day", () => {
+    const { thisWeek } = weeklyMuscleSets([workout("2026-11-29", ex("Leg Press", 4))], new Date(2026, 10, 30))
+    expect(thisWeek.from).toBe("2026-11-30")
+    expect(thisWeek.totals.quads).toBe(0)
+  })
+})
+
+describe("targetZone", () => {
+  test("below 10, 10 to 20 inclusive, above 20", () => {
+    expect(targetZone(0)).toBe("below")
+    expect(targetZone(9.5)).toBe("below")
+    expect(targetZone(10)).toBe("within")
+    expect(targetZone(20)).toBe("within")
+    expect(targetZone(20.5)).toBe("above")
+  })
+})

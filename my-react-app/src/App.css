@@ -2753,3 +2753,123 @@ textarea.input {
   letter-spacing: 0;
   font-weight: 400;
 }
+
+/* Sets per muscle group this week: a bar per muscle against the 10–20 band */
+.muscles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.muscles-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.muscles-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.muscles-legend-band {
+  width: 18px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+}
+
+.muscles-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* name | bar | this week | last week */
+  grid-template-columns: minmax(6.5em, auto) minmax(60px, 1fr) 2.5em auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.muscles-row {
+  /* subgrid, not display: contents, so each row stays a list item for screen readers */
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.muscles-name {
+  font-size: var(--fs-sm);
+}
+
+.muscles-track {
+  position: relative;
+  height: 12px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.muscles-band {
+  position: absolute;
+  inset-block: 0;
+  background: var(--accent-soft);
+  border-inline: 1px solid var(--accent-border);
+}
+
+.muscles-fill {
+  position: absolute;
+  inset-block: 3px;
+  left: 0;
+  border-radius: 0 3px 3px 0;
+  background: var(--text-faint);
+  transition: width 240ms ease;
+}
+
+.muscles-row.is-within .muscles-fill,
+.muscles-row.is-above .muscles-fill {
+  background: var(--accent-solid);
+}
+
+.muscles-before {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  opacity: 0.55;
+}
+
+.muscles-value {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.muscles-row.is-below .muscles-value {
+  color: var(--text-muted);
+}
+
+.muscles-before-value {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.muscles-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .muscles-fill {
+    transition: none;
+  }
+}

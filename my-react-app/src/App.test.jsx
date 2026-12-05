@@ -207,12 +207,39 @@ describe("App", () => {
     expect(JSON.parse(localStorage.getItem("preferences"))).toMatchObject({ font: "fantasy", accent: "orange" })
   })
 
-  test("the weekly plan is the first tab and open by default, before the records", async () => {
+  test("the weekly plan is the first tab and open by default, before the muscles and the records", async () => {
     await renderApp()
     const tabs = screen.getAllByRole("tab")
-    expect(tabs.map((t) => t.textContent)).toEqual(["Týdenní plán", "Osobní rekordy"])
+    expect(tabs.map((t) => t.textContent)).toEqual(["Týdenní plán", "Partie", "Osobní rekordy"])
     expect(tabs[0].getAttribute("aria-selected")).toBe("true")
     expect(screen.getByLabelText("Plán na Pondělí")).toBeTruthy()
+  })
+
+  test("the Partie tab counts this week's sets from the whole log, not the filtered history", async () => {
+    const user = await renderApp()
+    const chestSets = () => {
+      const list = screen.getByRole("list", { name: /Série na partii, tento týden/ })
+      const chest = within(list).getAllByRole("listitem").find((li) => li.textContent.startsWith("Hrudník"))
+      return Number(chest.querySelector(".muscles-value").firstChild.textContent.replace(",", "."))
+    }
+    await user.click(screen.getByRole("tab", { name: "Partie" }))
+    const before = chestSets()
+
+    // Today's workout with 4 sets of bench press: 4 more for the chest.
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    const form = within(screen.getByRole("dialog"))
+    await user.selectOptions(form.getByLabelText("Typ tréninku"), "push")
+    await user.selectOptions(form.getByLabelText("Cvik"), "Bench Press (Barbell)")
+    await user.clear(form.getByLabelText("Série"))
+    await user.type(form.getByLabelText("Série"), "4")
+    await user.click(form.getByRole("button", { name: "Přidat cvik" }))
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(chestSets()).toBe(before + 4)
+
+    // Filtering the history to Legs leaves the weekly count alone.
+    await user.selectOptions(screen.getByLabelText("Typ"), "legs")
+    expect(chestSets()).toBe(before + 4)
   })
 
   describe("keeping the screen on during a workout", () => {
@@ -618,7 +645,7 @@ describe("App on a phone (gym mode)", () => {
     }
   })
 
-  test("summary, 1RM and records are under Tréninky → Pokrok", async () => {
+  test("summary, 1RM, sets per muscle and records are under Tréninky → Pokrok", async () => {
     const user = await renderAppMobile()
     await user.click(screen.getByRole("button", { name: "Tréninky" }))
     expect(screen.queryByRole("heading", { name: "Osobní rekordy" })).toBeNull()
@@ -626,6 +653,7 @@ describe("App on a phone (gym mode)", () => {
     await user.click(screen.getByRole("radio", { name: "Pokrok" }))
     expect(screen.getByRole("heading", { name: "Vývoj odhadu 1RM" })).toBeTruthy()
     expect(screen.getByRole("heading", { name: "Osobní rekordy" })).toBeTruthy()
+    expect(screen.getByRole("heading", { name: "Série na partie" })).toBeTruthy()
     expect(screen.getByText("Objem za 7 dní")).toBeTruthy()
   })
 })
