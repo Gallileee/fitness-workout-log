@@ -22,6 +22,9 @@ export const MUSCLES = [
   { id: "abs", label: "Břicho" },
 ]
 
+// What a name can be assigned by hand: a muscle, or "none" (conditioning, counted for nothing).
+export const MUSCLE_CHOICES = [...MUSCLES.map(({ id }) => id), "none"]
+
 // A commonly used target band for hypertrophy, in sets per muscle per week.
 export const TARGET_SETS = { min: 10, max: 20 }
 
@@ -96,11 +99,22 @@ const RULES = [
   [/\bburpee|\bmountain climber|\bjumping jack|\brun\b|\bbike\b|\browing machine/, NONE],
 ]
 
+const nameKey = (name) => String(name ?? "").trim().toLowerCase()
+
+// The owner's choice for a name ({ "sled push": "quads" }, from the preferences), or undefined.
+function assignedTo(assigned, key) {
+  const muscle = assigned?.[key]
+  return MUSCLE_CHOICES.includes(muscle) ? muscle : undefined
+}
+
 // { primary: [ids], secondary: [ids] } for an exercise name, or null when the
-// name says nothing the rules understand.
-export function musclesFor(name) {
-  const key = String(name ?? "").trim().toLowerCase()
+// name says nothing the rules understand. A muscle assigned by hand wins over
+// everything else and counts as the one primary muscle.
+export function musclesFor(name, assigned = {}) {
+  const key = nameKey(name)
   if (!key) return null
+  const muscle = assignedTo(assigned, key)
+  if (muscle) return muscle === "none" ? NONE : m([muscle])
   if (BUILT_IN[key]) return BUILT_IN[key]
   for (const [pattern, muscles] of RULES) {
     if (pattern.test(key)) return muscles
@@ -125,30 +139,37 @@ function addDays(date, days) {
 // Every logged set counts, bodyweight ones too; the app has no warm-up sets.
 // Names the rules don't understand are returned in `unknown` with their sets
 // this week, so the card can say what wasn't counted.
-export function weeklyMuscleSets(workouts, today = new Date()) {
+// This week (Monday to Sunday) and the week before, as ISO date ranges.
+function twoWeeks(today) {
   const thisMonday = startOfWeek(today)
-  const weeks = {
+  return {
     thisWeek: { from: toIsoDate(thisMonday), to: toIsoDate(addDays(thisMonday, 6)), totals: emptyTotals() },
     lastWeek: { from: toIsoDate(addDays(thisMonday, -7)), to: toIsoDate(addDays(thisMonday, -1)), totals: emptyTotals() },
   }
+}
+
+function weekOf(weeks, date) {
+  if (!parseLocalDate(date)) return null
+  if (date >= weeks.thisWeek.from && date <= weeks.thisWeek.to) return weeks.thisWeek
+  if (date >= weeks.lastWeek.from && date <= weeks.lastWeek.to) return weeks.lastWeek
+  return null
+}
+
+export function weeklyMuscleSets(workouts, today = new Date(), assigned = {}) {
+  const weeks = twoWeeks(today)
   const unknown = new Map() // lower-case name -> { name, sets }
 
   for (const w of workouts || []) {
-    if (!parseLocalDate(w?.date)) continue
-    const week = w.date >= weeks.thisWeek.from && w.date <= weeks.thisWeek.to
-      ? weeks.thisWeek
-      : w.date >= weeks.lastWeek.from && w.date <= weeks.lastWeek.to
-        ? weeks.lastWeek
-        : null
+    const week = weekOf(weeks, w?.date)
     if (!week) continue
 
     for (const ex of w.exercises || []) {
       const sets = setCount(ex?.sets)
       if (!sets) continue
-      const muscles = musclesFor(ex.name)
+      const muscles = musclesFor(ex.name, assigned)
       if (!muscles) {
         if (week !== weeks.thisWeek) continue
-        const key = String(ex.name ?? "").trim().toLowerCase()
+        const key = nameKey(ex.name)
         if (!key) continue
         const entry = unknown.get(key) ?? { name: String(ex.name).trim(), sets: 0 }
         entry.sets += sets
@@ -161,6 +182,23 @@ export function weeklyMuscleSets(workouts, today = new Date()) {
   }
 
   return { ...weeks, unknown: [...unknown.values()].sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name)) }
+}
+
+// The hand assignments that this or last week's log uses, once per name, in log
+// order: [{ name (as first logged), muscle }]. Older ones stay stored but aren't
+// listed, so the card only offers to undo what it is counting.
+export function assignedIn(workouts, today = new Date(), assigned = {}) {
+  const weeks = twoWeeks(today)
+  const found = new Map()
+  for (const w of workouts || []) {
+    if (!weekOf(weeks, w?.date)) continue
+    for (const ex of w.exercises || []) {
+      const key = nameKey(ex?.name)
+      const muscle = assignedTo(assigned, key)
+      if (muscle && !found.has(key)) found.set(key, { name: String(ex.name).trim(), muscle })
+    }
+  }
+  return [...found.values()]
 }
 
 // "below" | "within" | "above" the target band. Zero sets is "below".
