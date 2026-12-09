@@ -20,6 +20,8 @@ import {
   sanitizeImportNames,
   withImportNames,
   rememberedImportName,
+  sanitizeExerciseMuscles,
+  withExerciseMuscle,
 } from "./preferences.js"
 
 function memoryStorage(initial = {}) {
@@ -126,7 +128,7 @@ describe("sanitizePreferences", () => {
 describe("loadPreferences / savePreferences", () => {
   test("round-trips through storage", () => {
     const storage = memoryStorage()
-    const prefs = { accent: "blue", density: "compact", layout: "mobile", units: "imperial", repRange: "12-15", restTimer: "off", restNotify: "on", font: "arcade", keepAwake: "on", bar: "light", platesMetric: [20, 10, 5], platesImperial: [], plateLoading: { "leg press": "none", "squat (barbell back)": "machine" }, exerciseRepRanges: { "lateral raise": "12-15" }, importNames: { "barbell bench press": "Bench Press (Barbell)", "hip thrust (barbell)": "" } }
+    const prefs = { accent: "blue", density: "compact", layout: "mobile", units: "imperial", repRange: "12-15", restTimer: "off", restNotify: "on", font: "arcade", keepAwake: "on", bar: "light", platesMetric: [20, 10, 5], platesImperial: [], plateLoading: { "leg press": "none", "squat (barbell back)": "machine" }, exerciseRepRanges: { "lateral raise": "12-15" }, importNames: { "barbell bench press": "Bench Press (Barbell)", "hip thrust (barbell)": "" }, exerciseMuscles: { "sled push": "quads" } }
     assert.equal(savePreferences(storage, prefs), true)
     assert.deepEqual(loadPreferences(storage), prefs)
   })
@@ -232,5 +234,23 @@ describe("remembered import names", () => {
     assert.equal(map["new name"], "Plank")
     assert.equal(map["old 199"], undefined)
     assert.equal(map["old 0"], "")
+  })
+})
+
+describe("muscles assigned by hand", () => {
+  test("keeps muscle ids and 'none' under normalised keys, drops anything else", () => {
+    assert.deepEqual(
+      sanitizeExerciseMuscles({ " Sled Push ": "quads", "Turkish Get-up": "none", Woodchop: "legs", Rope: 3, "": "abs" }),
+      { "sled push": "quads", "turkish get-up": "none" },
+    )
+    assert.deepEqual(sanitizeExerciseMuscles(["quads"]), {})
+    assert.deepEqual(sanitizePreferences({}).exerciseMuscles, {})
+    assert.deepEqual(sanitizePreferences({ exerciseMuscles: { "sled push": "quads" } }).exerciseMuscles, { "sled push": "quads" })
+  })
+
+  test("sets and removes one name", () => {
+    const map = withExerciseMuscle({ "sled push": "quads" }, "Turkish Get-up", "abs")
+    assert.deepEqual(map, { "sled push": "quads", "turkish get-up": "abs" })
+    assert.deepEqual(withExerciseMuscle(map, "SLED PUSH", ""), { "turkish get-up": "abs" })
   })
 })

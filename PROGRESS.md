@@ -1,5 +1,34 @@
 # Progress log
 
+## 2026-12-09 (37th run, scheduled): assigning a muscle by hand
+
+Chosen from next step 3: since the 36th run, a custom exercise the rules don't know (*Sled Push*, *Turkish Get-up*)
+was named under *Nezapočítáno* but could never count, so the card was wrong every week for anyone with such names.
+Plan: `docs/plans/2026-12-09-assign-muscles.md`.
+
+Acceptance criteria:
+- Each name under *Nezapočítáno* has a select (*Partie pro Sled Push*): the ten muscles or *Nepočítat (kondice)*.
+  Choosing saves at once; the sets count for that one muscle as primary; *Nepočítat* just stops listing it.
+- The choice is kept in the preferences (`exerciseMuscles`, sanitised like the other per-exercise maps) and listed
+  under *Přiřazeno ručně* with *Zrušit* while this or last week's log uses the name.
+- Focus: to the next unknown name's select (or the one above), else to the new *Zrušit*; *Zrušit* returns it to the
+  select. Assigning the only logged name to *Nepočítat* keeps the card (found by a test: it fell back to the empty
+  state and lost the undo).
+
+Done:
+- `muscles.js`: `MUSCLE_CHOICES`, `musclesFor(name, assigned)`, `weeklyMuscleSets(…, assigned)`, `assignedIn`.
+- `preferences.js`: `exerciseMuscles`, `sanitizeExerciseMuscles`, `withExerciseMuscle`. `MuscleVolume`: the lists,
+  `App`: the wiring. README: the feature, how a choice counts, limits.
+- Also fixed: a long custom name made the 1RM chart's exercise select (`.progress-head`) wider than a 375 px screen
+  (74 px of horizontal scroll); it now shrinks (`min-width: 0; max-width: 100%`).
+
+Tests: 14 new and 2 changed (497 in total). Mutation check: 9/9 killed (one survivor, focus to the name above,
+was killed by a new test).
+
+Verified (Node 22): `vitest run` 497/497, ESLint clean, `vite build` passes. Browser: demo build served from a
+scratchpad script, Playwright on Edge at 1440 px and 375×812: two custom workouts logged, *Sled Push* → Kvadricepsy
+added 4 sets, focus moved to the next select, `exerciseMuscles` stored, no console errors, no horizontal scroll.
+
 ## 2026-12-05 (36th run, scheduled): sets per muscle group
 
 Chosen because the app measured volume only as kg × reps per workout, which can't tell whether a muscle got enough
@@ -1056,7 +1085,7 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 
 1. A real rest notification on an Android phone (22nd run; the browser pane blocks notifications, so only a stand-in was checked). Later, for the plate calculator, if wanted: a sled weight per machine (some lifters log plates + sled), and a way to turn the calculator on for exercises the name doesn't mark as plate-loaded.
 2. Decide on the `workouts` schema gaps: FK `user_id → auth.users on delete cascade`, `created_at default now()`.
-3. Sets per muscle: let a custom exercise the rules don't know be assigned a muscle by hand (from the
-   *Nezapočítáno* line), and maybe a week picker to look at older weeks.
+3. Sets per muscle: a week picker to look at older weeks (it would also let last week's unknown names be assigned),
+   and maybe keeping hand-assigned muscles in the account instead of the browser.
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.

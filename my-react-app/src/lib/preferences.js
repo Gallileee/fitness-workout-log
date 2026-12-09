@@ -4,6 +4,7 @@
 // like the logged-in user. Pure helpers, so they can be tested with `node --test`.
 
 import { DEFAULT_PLATES, LOADINGS, PLATES, defaultLoading, exerciseKey } from "./plates.js"
+import { MUSCLE_CHOICES } from "./muscles.js"
 
 export const STORAGE_KEY = "preferences"
 
@@ -53,6 +54,9 @@ export const DEFAULT_PREFERENCES = {
   // Exercise names chosen in an import preview, by the imported name:
   // { "barbell bench press": "Bench Press (Barbell)" }; "" keeps the imported name as a new exercise.
   importNames: {},
+  // Muscles assigned by hand to names the sets-per-muscle rules don't know,
+  // { "sled push": "quads" }; "none" means not counted (src/lib/muscles.js).
+  exerciseMuscles: {},
 }
 
 // Limits for the per-exercise maps, so a hand-edited entry can't grow localStorage without end.
@@ -121,6 +125,16 @@ export function rememberedImportName(map, name) {
   return map?.[exerciseKey(name)]
 }
 
+// Keeps only muscle ids and "none".
+export function sanitizeExerciseMuscles(value) {
+  return sanitizeExerciseMap(value, (_key, muscle) => MUSCLE_CHOICES.includes(muscle))
+}
+
+// Returns the map with the muscle for one name set; "" removes it.
+export function withExerciseMuscle(map, name, muscle) {
+  return sanitizeExerciseMuscles({ ...map, [exerciseKey(name)]: muscle })
+}
+
 // Keeps only known keys with allowed values, so a stale or hand-edited
 // localStorage entry can never put the UI into an unsupported state.
 export function sanitizePreferences(value) {
@@ -137,6 +151,7 @@ export function sanitizePreferences(value) {
   result.plateLoading = sanitizePlateLoading(value.plateLoading)
   result.exerciseRepRanges = sanitizeExerciseRepRanges(value.exerciseRepRanges)
   result.importNames = sanitizeImportNames(value.importNames)
+  result.exerciseMuscles = sanitizeExerciseMuscles(value.exerciseMuscles)
   return result
 }
 

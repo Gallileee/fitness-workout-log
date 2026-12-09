@@ -242,6 +242,37 @@ describe("App", () => {
     expect(chestSets()).toBe(before + 4)
   })
 
+  test("a custom exercise assigned a muscle in the Partie tab counts there and is kept in the preferences", async () => {
+    const user = await renderApp()
+    const quadSets = () => {
+      const list = screen.getByRole("list", { name: /Série na partii, tento týden/ })
+      const quads = within(list).getAllByRole("listitem").find((li) => li.textContent.startsWith("Kvadricepsy"))
+      return Number(quads.querySelector(".muscles-value").firstChild.textContent.replace(",", "."))
+    }
+
+    // Today: 3 sets of a name the rules don't know.
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    const form = within(screen.getByRole("dialog"))
+    await user.selectOptions(form.getByLabelText("Typ tréninku"), "legs")
+    await user.click(form.getByLabelText("Vlastní název cviku"))
+    await user.type(form.getByLabelText("Cvik"), "Sled Push")
+    await user.clear(form.getByLabelText("Série"))
+    await user.type(form.getByLabelText("Série"), "3")
+    await user.click(form.getByRole("button", { name: "Přidat cvik" }))
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+
+    await user.click(screen.getByRole("tab", { name: "Partie" }))
+    const before = quadSets()
+    await user.selectOptions(screen.getByRole("combobox", { name: "Partie pro Sled Push" }), "quads")
+
+    expect(quadSets()).toBe(before + 3)
+    expect(JSON.parse(localStorage.getItem("preferences")).exerciseMuscles).toEqual({ "sled push": "quads" })
+    await user.click(screen.getByRole("button", { name: "Zrušit přiřazení Sled Push" }))
+    expect(quadSets()).toBe(before)
+    expect(JSON.parse(localStorage.getItem("preferences")).exerciseMuscles).toEqual({})
+  })
+
   describe("keeping the screen on during a workout", () => {
     // A fake navigator.wakeLock that tracks whether a lock is held.
     function stubWakeLock() {

@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest"
-import { MUSCLES, musclesFor, targetZone, weeklyMuscleSets } from "./muscles.js"
+import { MUSCLES, assignedIn, musclesFor, targetZone, weeklyMuscleSets } from "./muscles.js"
 import { exercises } from "../data/exercises.js"
 
 // Thursday 3 December 2026: this week is Mon 30. 11. – Sun 6. 12.
@@ -138,6 +138,56 @@ describe("weeklyMuscleSets", () => {
     const { thisWeek } = weeklyMuscleSets([workout("2026-11-29", ex("Leg Press", 4))], new Date(2026, 10, 30))
     expect(thisWeek.from).toBe("2026-11-30")
     expect(thisWeek.totals.quads).toBe(0)
+  })
+})
+
+describe("muscles assigned by hand", () => {
+  const assigned = { "sled push": "quads", "turkish get-up": "none", "bench press (barbell)": "triceps" }
+
+  test("an assigned name counts for that one muscle, whatever its case and spaces", () => {
+    expect(musclesFor("  Sled PUSH ", assigned)).toEqual({ primary: ["quads"], secondary: [] })
+  })
+
+  test("'none' counts for nothing and is not unknown", () => {
+    expect(musclesFor("Turkish Get-up", assigned)).toEqual({ primary: [], secondary: [] })
+    const { thisWeek, unknown } = weeklyMuscleSets([workout("2026-12-01", ex("Turkish Get-up", 5))], TODAY, assigned)
+    expect(unknown).toEqual([])
+    expect(Object.values(thisWeek.totals).every((n) => n === 0)).toBe(true)
+  })
+
+  test("the owner's choice beats the built-in map", () => {
+    expect(musclesFor("Bench Press (Barbell)", assigned)).toEqual({ primary: ["triceps"], secondary: [] })
+  })
+
+  test("an unknown value in the map is ignored", () => {
+    expect(musclesFor("Sled Push", { "sled push": "legs" })).toBeNull()
+  })
+
+  test("weekly sums use the assignment", () => {
+    const { thisWeek, lastWeek, unknown } = weeklyMuscleSets(
+      [workout("2026-12-01", ex("Sled Push", 4), ex("Cable Woodchop", 3)), workout("2026-11-24", ex("Sled Push", 2))],
+      TODAY,
+      assigned,
+    )
+    expect(thisWeek.totals.quads).toBe(4)
+    expect(lastWeek.totals.quads).toBe(2)
+    expect(unknown).toEqual([{ name: "Cable Woodchop", sets: 3 }])
+  })
+
+  test("assignedIn lists the assignments this and last week's log uses, once each, in log order", () => {
+    const list = assignedIn(
+      [
+        workout("2026-12-01", ex("Sled Push", 4), ex("sled push", 1)),
+        workout("2026-11-24", ex("Turkish Get-up", 2)),
+        workout("2026-11-01", ex("Bench Press (Barbell)", 2)),
+      ],
+      TODAY,
+      assigned,
+    )
+    expect(list).toEqual([
+      { name: "Sled Push", muscle: "quads" },
+      { name: "Turkish Get-up", muscle: "none" },
+    ])
   })
 })
 
