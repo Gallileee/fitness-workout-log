@@ -135,10 +135,6 @@ function addDays(date, days) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 }
 
-// Sets per muscle for the week of `today` (Monday to Sunday) and the week before.
-// Every logged set counts, bodyweight ones too; the app has no warm-up sets.
-// Names the rules don't understand are returned in `unknown` with their sets
-// this week, so the card can say what wasn't counted.
 // This week (Monday to Sunday) and the week before, as ISO date ranges.
 function twoWeeks(today) {
   const thisMonday = startOfWeek(today)
@@ -155,6 +151,11 @@ function weekOf(weeks, date) {
   return null
 }
 
+// Sets per muscle for the week of `today` (Monday to Sunday) and the week before.
+// Every logged set counts, bodyweight ones too; the app has no warm-up sets.
+// `assigned` holds the muscles chosen by hand for names the rules don't know.
+// Names still unknown are returned in `unknown` with their sets this week, so
+// the card can say what wasn't counted and offer to assign them.
 export function weeklyMuscleSets(workouts, today = new Date(), assigned = {}) {
   const weeks = twoWeeks(today)
   const unknown = new Map() // lower-case name -> { name, sets }

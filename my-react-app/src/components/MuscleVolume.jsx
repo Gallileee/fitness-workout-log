@@ -109,7 +109,7 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
 
       {unknown.length > 0 && (
         <div className="muscles-extra">
-          <p className="muscles-note" id="muscles-unknown">
+          <p className="muscles-note">
             Nezapočítáno, neznámá partie{onAssign ? ". Vyber ji a série se začnou počítat:" : ":"}
           </p>
           <ul className="muscles-extra-list" aria-label="Nezapočítáno, neznámá partie">

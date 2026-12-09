@@ -104,6 +104,13 @@ describe("MuscleVolume: assigning a muscle by hand", () => {
     expect(within(assignedList).getByRole("listitem").textContent).toContain("Turkish Get-up: Břicho")
   })
 
+  test("choosing for the bottom name focuses the one above it", async () => {
+    const user = userEvent.setup()
+    render(<Assignable workouts={log} />)
+    await user.selectOptions(screen.getByRole("combobox", { name: "Partie pro Sled Push" }), "quads")
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Partie pro Turkish Get-up" }))
+  })
+
   test("the last unknown name: focus goes to its undo button, and undo brings the select back", async () => {
     const onAssign = vi.fn()
     const user = userEvent.setup()
