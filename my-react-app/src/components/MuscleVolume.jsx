@@ -1,7 +1,8 @@
 // src/components/MuscleVolume.jsx
 // This week's sets per muscle group against a 10–20 set band, with last week's
 // number next to each, so an under-trained muscle is visible before the week ends.
-import { MUSCLES, TARGET_SETS, targetZone, weeklyMuscleSets } from "../lib/muscles"
+import { useEffect, useRef } from "react"
+import { MUSCLES, TARGET_SETS, assignedIn, targetZone, weeklyMuscleSets } from "../lib/muscles"
 import { formatWorkoutDate } from "../lib/format"
 
 const ZONE_TEXT = { below: "pod pásmem", within: "v pásmu", above: "nad pásmem" }
@@ -15,10 +16,41 @@ function setsWord(n) {
   return "sérií"
 }
 
-function MuscleVolume({ workouts, today = new Date() }) {
-  const { thisWeek, lastWeek, unknown } = weeklyMuscleSets(workouts, today)
+const MUSCLE_LABEL = Object.fromEntries(MUSCLES.map(({ id, label }) => [id, label]))
+const assignedLabel = (muscle) => (muscle === "none" ? "nepočítat" : MUSCLE_LABEL[muscle])
+const keyOf = (name) => name.toLowerCase()
+
+// assigned: { "sled push": "quads" } chosen by hand (preferences.exerciseMuscles).
+// onAssign(name, muscle): saves a choice; "" removes it. Without it the card is read-only.
+function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign }) {
+  const { thisWeek, lastWeek, unknown } = weeklyMuscleSets(workouts, today, assigned)
+  const manual = assignedIn(workouts, today, assigned)
   const anything =
-    MUSCLES.some(({ id }) => thisWeek.totals[id] > 0 || lastWeek.totals[id] > 0) || unknown.length > 0
+    MUSCLES.some(({ id }) => thisWeek.totals[id] > 0 || lastWeek.totals[id] > 0) || unknown.length > 0 || manual.length > 0
+
+  // After a choice the select it was made in is gone: move the focus to the next
+  // unknown name, or to the new assignment's undo button; after an undo, back to
+  // the name's select.
+  const root = useRef(null)
+  const focusAfterRender = useRef(null)
+  useEffect(() => {
+    const target = focusAfterRender.current
+    if (!target) return
+    focusAfterRender.current = null
+    root.current?.querySelector(`[data-focus="${CSS.escape(target)}"]`)?.focus()
+  })
+
+  function assign(name, muscle) {
+    const index = unknown.findIndex((u) => u.name === name)
+    const next = unknown[index + 1] ?? unknown[index - 1]
+    focusAfterRender.current = next ? `select:${keyOf(next.name)}` : `undo:${keyOf(name)}`
+    onAssign(name, muscle)
+  }
+
+  function undo(name) {
+    focusAfterRender.current = `select:${keyOf(name)}`
+    onAssign(name, "")
+  }
 
   const range = `${formatWorkoutDate(thisWeek.from)} – ${formatWorkoutDate(thisWeek.to)}`
 
@@ -36,7 +68,7 @@ function MuscleVolume({ workouts, today = new Date() }) {
   const pct = (n) => `${Math.min(100, (n / scale) * 100)}%`
 
   return (
-    <div className="muscles">
+    <div className="muscles" ref={root}>
       <div className="muscles-head">
         <span className="muscles-range">Tento týden · {range}</span>
         <span className="muscles-legend">
@@ -76,10 +108,63 @@ function MuscleVolume({ workouts, today = new Date() }) {
       </ul>
 
       {unknown.length > 0 && (
-        <p className="muscles-note">
-          Nezapočítáno, neznámá partie:{" "}
-          {unknown.map((u) => `${u.name} (${number(u.sets)} ${setsWord(u.sets)})`).join(", ")}
-        </p>
+        <div className="muscles-extra">
+          <p className="muscles-note" id="muscles-unknown">
+            Nezapočítáno, neznámá partie{onAssign ? ". Vyber ji a série se začnou počítat:" : ":"}
+          </p>
+          <ul className="muscles-extra-list" aria-label="Nezapočítáno, neznámá partie">
+            {unknown.map((u) => (
+              <li key={keyOf(u.name)} className="muscles-extra-row">
+                <span className="muscles-extra-name">
+                  {u.name} <span className="muscles-extra-sets">({number(u.sets)} {setsWord(u.sets)})</span>
+                </span>
+                {onAssign && (
+                  <select
+                    className="input input-select input-compact muscles-extra-control"
+                    aria-label={`Partie pro ${u.name}`}
+                    data-focus={`select:${keyOf(u.name)}`}
+                    value=""
+                    onChange={(e) => e.target.value && assign(u.name, e.target.value)}
+                  >
+                    <option value="">Přiřadit partii…</option>
+                    {MUSCLES.map(({ id, label }) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                    <option value="none">Nepočítat (kondice)</option>
+                  </select>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {manual.length > 0 && (
+        <div className="muscles-extra">
+          <p className="muscles-note">Přiřazeno ručně:</p>
+          <ul className="muscles-extra-list" aria-label="Přiřazeno ručně">
+            {manual.map(({ name, muscle }) => (
+              <li key={keyOf(name)} className="muscles-extra-row">
+                <span className="muscles-extra-name">
+                  {name}: {assignedLabel(muscle)}
+                </span>
+                {onAssign && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-small muscles-extra-control"
+                    aria-label={`Zrušit přiřazení ${name}`}
+                    data-focus={`undo:${keyOf(name)}`}
+                    onClick={() => undo(name)}
+                  >
+                    Zrušit
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <p className="muscles-note">
         Hlavní sval počítá sérii celou, pomocný napůl (4 série přítahů = 4 záda + 2 biceps). Svislá čárka je minulý

@@ -28,7 +28,7 @@ import { useRestTimer, restSecondsFromPreference, signalRestDone, DEFAULT_REST_S
 import { loadFontTheme } from "./lib/fonts"
 import { supabase } from "./supabaseClient"
 import { filterWorkouts, EMPTY_FILTERS } from "./lib/stats"
-import { browserStorage, loadPreferences, savePreferences, resolveLayout, platesKey, withExerciseRepRange, withPlateLoading } from "./lib/preferences"
+import { browserStorage, loadPreferences, savePreferences, resolveLayout, platesKey, withExerciseMuscle, withExerciseRepRange, withPlateLoading } from "./lib/preferences"
 import { useWakeLock } from "./lib/wakeLock"
 import { useWorkoutInProgress } from "./lib/workoutSession"
 import { useRestNotifications, showRestDoneNotification, closeRestNotifications } from "./lib/restNotification"
@@ -546,7 +546,15 @@ function App() {
   const chart = <ProgressChart workouts={statsWorkouts} units={units} />
   const records = <PersonalRecords workouts={statsWorkouts} units={units} />
   // Always the whole log: a week is a week, whatever the history filter shows.
-  const muscles = <MuscleVolume workouts={workouts} />
+  const muscles = (
+    <MuscleVolume
+      workouts={workouts}
+      assigned={preferences.exerciseMuscles}
+      onAssign={(name, muscle) =>
+        setPreferences((p) => ({ ...p, exerciseMuscles: withExerciseMuscle(p.exerciseMuscles, name, muscle) }))
+      }
+    />
+  )
   const plan = (
     <>
       <PlanAdherence plan={weeklyPlan} workouts={workouts} history={planHistory} />

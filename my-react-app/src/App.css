@@ -1248,6 +1248,9 @@ textarea.input {
 .progress-head .input-select {
   flex: 1 1 200px;
   width: auto;
+  /* a select is as wide as its longest option: let a long custom name be cut, not the page */
+  min-width: 0;
+  max-width: 100%;
 }
 
 .progress-current {
@@ -2866,6 +2869,45 @@ textarea.input {
   margin: 0;
   font-size: var(--fs-xs);
   color: var(--text-muted);
+}
+
+.muscles-extra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.muscles-extra-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.muscles-extra-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--fs-sm);
+}
+
+.muscles-extra-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.muscles-extra-sets {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.muscles-extra-control {
+  flex: none;
+  max-width: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {
