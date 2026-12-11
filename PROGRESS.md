@@ -1,5 +1,59 @@
 # Progress log
 
+## 2026-12-11 (39th run): hand-assigned muscles in the account
+
+Chosen from next step 3: muscles assigned by hand (37th run) lived only in the browser's preferences, so a lifter
+who logs on the phone and looks at the card on a laptop had to assign every custom name twice, and a cleared
+browser lost them. They are now kept in the Supabase account, like templates and the plan history.
+Plan: `docs/plans/2026-12-11-muscles-in-account.md`.
+
+Acceptance criteria:
+- A choice in the *Partie* card is saved to `exercise_muscles` (upsert on `user_id,exercise_name`); *Zrušit*
+  deletes the row. Saves run in order, so a quick assign-then-undo can't reach the database reversed.
+- Signing in loads the account's choices into the card (and the browser's copy in `preferences.exerciseMuscles`).
+- The first load on a device uploads the browser's earlier choices that the account lacks (`ignoreDuplicates`:
+  the account wins on a name it has) and marks the device (`fitness.exerciseMusclesInAccount`); later loads
+  upload nothing. The mark is per device, so a second person signing in on the browser gets nothing of the first.
+- A choice made while the account is still loading survives the load (found while planning: the load's answer
+  would have replaced it). The app starts a second sync when the session confirms a stored user; the device
+  mark is read before the load, so a mark set by the first sync meanwhile can't make the second one skip the
+  upload and replace the browser's choices with an account that doesn't have them yet (found while debugging the browser check; both uploads are
+  idempotent).
+- Without the table: a console warning, the browser's copy works as before, no saves are tried; a failed save is
+  only warned about. Sign-out clears the browser's copy once it mirrors an account.
+
+Done:
+- Migration `20261211000000_exercise_muscles.sql`: table, checks (name trimmed, 1–100 characters; muscle one of
+  the ten ids or `none`), unique `user_id` + `exercise_name`, RLS for select, insert, update and delete.
+- `src/lib/exerciseMusclesStore.js`: `musclesFromRows`, `loadExerciseMuscles`, `saveExerciseMuscle`,
+  `syncExerciseMuscles`, `missingFromAccount`, `withEdits`, `createSerialQueue`, `browserCopyIsFromAccount`.
+- `App`: the load per user, `handleAssignMuscle` (browser at once, account through the queue), sign-out.
+  Demo client: an empty `exercise_muscles` table; upsert takes an array and `ignoreDuplicates`, like PostgREST.
+- README: the feature, the table, the limits; the migrations table also lists the templates migration and
+  marks both 2026-12-01 migrations as applied (it still said the plan history wasn't).
+
+Tests: 19 new and 1 extended (528 in total): the store with a fake client (rows, upsert and delete calls, errors,
+upload once, account wins, device mark, a mark set by another sync during the load, no storage, the queue; the SQL check list equals `MUSCLE_CHOICES`) and the
+app on the demo client (assign/undo reach the table, load + one-time upload + no second upload + sign-out,
+a choice during a slow load, the missing table, a failed save).
+Mutation check: 16/17 killed. The survivor swaps `{ ...missing, ...account }` to `{ ...account, ...missing }`,
+which is equivalent (`missing` never has a name the account has).
+
+Verified (Node 26): `vitest run` 528/528, ESLint clean, `vite build` passes (only the existing chunk-size note).
+Browser: `vite build --mode demo` served by a scratchpad node:http script, Playwright on Edge at 1440×900 and
+375×812 (*Tréninky → Pokrok*): a browser with *prowler push → quads* in the preferences and no device mark loaded,
+the device was marked; *Prowler Push* and *Yoke Walk* logged; *Přiřazeno ručně* showed *Prowler Push: Kvadricepsy*;
+*Yoke Walk → Nepočítat* stored; sign-out emptied the browser's copy; signing in again brought both back from the
+(in-memory) account. No horizontal scroll, no console errors or warnings. (A first run lost the choice: the
+script wrote localStorage while the previous page was still syncing; it now writes it on a 404 page of the origin.)
+
+Not verified / needs the owner: the migration was **not** applied to the live Supabase project (by design: the
+owner applies it). Until then production keeps the choices in the browser and logs
+*Přiřazené partie se nepovedlo načíst z účtu…* once per sign-in. To apply: run
+`supabase/migrations/20261211000000_exercise_muscles.sql` in the SQL editor, reload the signed-in app and check
+that the console has no warning and that a choice made in *Partie* shows up on a second device. Also not tried:
+two devices against a real project (covered by the demo client only).
+
 ## 2026-12-11 (38th run, scheduled): older weeks in the sets-per-muscle card
 
 Chosen from next step 3: the card showed only this week and last, so a lifter couldn't look back at a lighter
@@ -1112,7 +1166,7 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 
 1. A real rest notification on an Android phone (22nd run; the browser pane blocks notifications, so only a stand-in was checked). Later, for the plate calculator, if wanted: a sled weight per machine (some lifters log plates + sled), and a way to turn the calculator on for exercises the name doesn't mark as plate-loaded.
 2. Decide on the `workouts` schema gaps: FK `user_id → auth.users on delete cascade`, `created_at default now()`.
-3. Sets per muscle: keeping hand-assigned muscles in the account instead of the browser; maybe a small
-   trend of one muscle's weekly sets over the last eight weeks.
+3. Apply `supabase/migrations/20261211000000_exercise_muscles.sql` to the live project (owner) and check a
+   choice on two devices. Then, for sets per muscle: a small trend of one muscle's weekly sets over the last eight weeks.
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.

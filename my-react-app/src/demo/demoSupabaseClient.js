@@ -93,6 +93,8 @@ const tables = {
   weekly_plans: [],
   weekly_plan_history: samplePlanHistory(),
   workout_templates: sampleTemplates(),
+  // Muscles assigned by hand; empty, so the browser's choices are uploaded on the first load.
+  exercise_muscles: [],
 }
 let session = { user: DEMO_USER }
 const listeners = new Set()
@@ -111,7 +113,7 @@ function query(table) {
   const setRows = (next) => {
     tables[table] = next
   }
-  const state = { action: "select", filters: [], payload: null, onConflict: null, order: null, single: false, maybe: false }
+  const state = { action: "select", filters: [], payload: null, onConflict: null, ignoreDuplicates: false, order: null, single: false, maybe: false }
 
   // A filter is [column, value] (eq) or [column, values, "in"].
   const matches = (row) =>
@@ -128,11 +130,16 @@ function query(table) {
     }
     if (state.action === "upsert") {
       // onConflict may name several columns ("user_id,week_start"), like a composite key.
+      // Like PostgREST, it takes one row or an array; ignoreDuplicates keeps existing rows as they are.
       const keys = (state.onConflict ?? "id").split(",").map((k) => k.trim())
-      const existing = rows().find((r) => keys.every((key) => String(r[key]) === String(state.payload[key])))
-      const row = existing ? { ...existing, ...state.payload } : { id: nextId++, ...state.payload }
-      setRows(existing ? rows().map((r) => (r === existing ? row : r)) : [row, ...rows()])
-      return ok(state.single ? row : [row])
+      const saved = [state.payload].flat().map((payload) => {
+        const existing = rows().find((r) => keys.every((key) => String(r[key]) === String(payload[key])))
+        if (existing && state.ignoreDuplicates) return existing
+        const row = existing ? { ...existing, ...payload } : { id: nextId++, ...payload }
+        setRows(existing ? rows().map((r) => (r === existing ? row : r)) : [row, ...rows()])
+        return row
+      })
+      return ok(state.single ? saved[0] : saved)
     }
     if (state.action === "update") {
       let updated = null
@@ -171,10 +178,11 @@ function query(table) {
       state.payload = payload
       return builder
     },
-    upsert(payload, { onConflict } = {}) {
+    upsert(payload, { onConflict, ignoreDuplicates = false } = {}) {
       state.action = "upsert"
       state.payload = payload
       state.onConflict = onConflict ?? null
+      state.ignoreDuplicates = ignoreDuplicates
       return builder
     },
     delete() {

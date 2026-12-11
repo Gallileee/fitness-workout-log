@@ -1,12 +1,13 @@
 // Whole-app tests: the real App and components, with the in-memory demo
 // client (the same one `npm run demo` uses) instead of Supabase.
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest"
-import { render, screen, within, waitFor } from "@testing-library/react"
+import { render, screen, within, waitFor, cleanup } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { supabase } from "./supabaseClient"
 import App from "./App"
 import { toIsoDate } from "./lib/adherence"
 import { historyWeekOf } from "./lib/weeklyPlanStore"
+import { SYNCED_KEY } from "./lib/exerciseMusclesStore"
 
 vi.mock("./supabaseClient", () => import("./demo/demoSupabaseClient.js"))
 
@@ -23,6 +24,49 @@ function failingQuery(message) {
 function failTable(table, message) {
   const original = supabase.from
   vi.spyOn(supabase, "from").mockImplementation((name) => (name === table ? failingQuery(message) : original(name)))
+}
+
+// The first query of `table` reads the data at once but answers only after release(),
+// like a slow connection: changes made meanwhile aren't in its answer.
+function delayFirstQuery(table) {
+  let release
+  const gate = new Promise((resolve) => (release = resolve))
+  const original = supabase.from
+  let delayed = false
+  vi.spyOn(supabase, "from").mockImplementation((name) => {
+    const real = original(name)
+    if (name !== table || delayed) return real
+    delayed = true
+    const wrapper = {}
+    for (const method of ["select", "eq", "order", "single", "maybeSingle"]) {
+      wrapper[method] = (...args) => (real[method](...args), wrapper)
+    }
+    wrapper.then = (resolve, reject) => {
+      const answer = Promise.resolve(real)
+      return gate.then(() => answer).then(resolve, reject)
+    }
+    return wrapper
+  })
+  return release
+}
+
+// The demo account's hand-assigned muscles, as a map.
+async function accountMuscles() {
+  const { data } = await supabase.from("exercise_muscles").select("exercise_name, muscle").eq("user_id", "demo-user")
+  return Object.fromEntries(data.map((r) => [r.exercise_name, r.muscle]))
+}
+
+const storedMuscles = () => JSON.parse(localStorage.getItem("preferences")).exerciseMuscles
+
+// Logs a workout today with custom names the muscle rules don't know; returns its id.
+async function logTodayWith(...names) {
+  const exercises = names.map((name, i) => ({ id: 9000 + i, name, sets: 3, reps: 10, weight: 0 }))
+  const { data } = await supabase
+    .from("workouts")
+    .insert({ user_id: "demo-user", date: toIsoDate(new Date()), type: "legs", note: "", exercises })
+    .select()
+    .single()
+  return data.id
 }
 
 async function renderApp() {
@@ -268,9 +312,103 @@ describe("App", () => {
 
     expect(quadSets()).toBe(before + 3)
     expect(JSON.parse(localStorage.getItem("preferences")).exerciseMuscles).toEqual({ "sled push": "quads" })
+    // ...and in the account.
+    await waitFor(async () => expect(await accountMuscles()).toEqual({ "sled push": "quads" }))
     await user.click(screen.getByRole("button", { name: "Zrušit přiřazení Sled Push" }))
     expect(quadSets()).toBe(before)
     expect(JSON.parse(localStorage.getItem("preferences")).exerciseMuscles).toEqual({})
+    await waitFor(async () => expect(await accountMuscles()).toEqual({}))
+  })
+
+  describe("hand-assigned muscles in the account", () => {
+    let workoutId = null
+    afterEach(async () => {
+      vi.restoreAllMocks()
+      await supabase.from("exercise_muscles").delete().eq("user_id", "demo-user")
+      if (workoutId !== null) await supabase.from("workouts").delete().eq("id", workoutId)
+      workoutId = null
+    })
+
+    const manualText = () => screen.getByRole("list", { name: "Přiřazeno ručně" }).textContent
+
+    test("the account's choices are loaded; the browser's earlier ones are uploaded once; sign-out clears them", async () => {
+      workoutId = await logTodayWith("Prowler Push", "Yoke Walk", "Farmer Walk")
+      await supabase.from("exercise_muscles").insert({ user_id: "demo-user", exercise_name: "prowler push", muscle: "glutes" })
+      localStorage.setItem("preferences", JSON.stringify({ exerciseMuscles: { "prowler push": "quads", "yoke walk": "none" } }))
+      // A stored user: the app starts with it and syncs again when the session confirms it (two syncs at once).
+      localStorage.setItem("user", JSON.stringify({ userId: "demo-user", email: "demo@example.com" }))
+
+      let user = await renderApp()
+      await user.click(screen.getByRole("tab", { name: "Partie" }))
+      // The account wins on Prowler Push; Yoke Walk, only in the browser, is uploaded.
+      await waitFor(() => expect(manualText()).toContain("Prowler Push: Hýždě"))
+      expect(manualText()).toContain("Yoke Walk: nepočítat")
+      expect(await accountMuscles()).toEqual({ "prowler push": "glutes", "yoke walk": "none" })
+      expect(storedMuscles()).toEqual({ "prowler push": "glutes", "yoke walk": "none" })
+      expect(localStorage.getItem(SYNCED_KEY)).toBe("demo-user")
+
+      // Later on this device, a choice only in the browser is not uploaded: the account is the source.
+      cleanup()
+      localStorage.setItem("preferences", JSON.stringify({ exerciseMuscles: { "farmer walk": "abs" } }))
+      user = await renderApp()
+      await waitFor(() => expect(storedMuscles()).toEqual({ "prowler push": "glutes", "yoke walk": "none" }))
+      expect(await accountMuscles()).toEqual({ "prowler push": "glutes", "yoke walk": "none" })
+
+      // Signing out takes the account's copy out of the browser.
+      await user.click(screen.getByRole("button", { name: "Nastavení" }))
+      await user.click(screen.getByRole("button", { name: "Odhlásit se" }))
+      await waitFor(() => expect(storedMuscles()).toEqual({}))
+      cleanup()
+      await supabase.auth.signInWithPassword({})
+    })
+
+    test("a choice made while the account is loading survives the load", async () => {
+      workoutId = await logTodayWith("Prowler Push")
+      const release = delayFirstQuery("exercise_muscles")
+      const user = await renderApp()
+      await user.click(screen.getByRole("tab", { name: "Partie" }))
+      await user.selectOptions(screen.getByRole("combobox", { name: "Partie pro Prowler Push" }), "quads")
+      release()
+
+      await waitFor(async () => expect(await accountMuscles()).toEqual({ "prowler push": "quads" }))
+      await waitFor(() => expect(localStorage.getItem(SYNCED_KEY)).toBe("demo-user"))
+      expect(manualText()).toContain("Prowler Push: Kvadricepsy")
+      expect(storedMuscles()).toEqual({ "prowler push": "quads" })
+    })
+
+    test("without the table the browser's choices keep working and a warning is logged", async () => {
+      workoutId = await logTodayWith("Prowler Push")
+      localStorage.setItem("preferences", JSON.stringify({ exerciseMuscles: { "prowler push": "quads" } }))
+      failTable("exercise_muscles", 'relation "public.exercise_muscles" does not exist')
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+
+      const user = await renderApp()
+      await user.click(screen.getByRole("tab", { name: "Partie" }))
+      expect(manualText()).toContain("Prowler Push: Kvadricepsy")
+      await waitFor(() =>
+        expect(warn).toHaveBeenCalledWith("Přiřazené partie se nepovedlo načíst z účtu, zůstávají jen v prohlížeči:", expect.anything()),
+      )
+      await user.click(screen.getByRole("button", { name: "Zrušit přiřazení Prowler Push" }))
+      expect(storedMuscles()).toEqual({})
+      await user.selectOptions(screen.getByRole("combobox", { name: "Partie pro Prowler Push" }), "abs")
+      expect(storedMuscles()).toEqual({ "prowler push": "abs" })
+      // Nothing was tried against the missing table after the load, and the device isn't marked.
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(localStorage.getItem(SYNCED_KEY)).toBeNull()
+    })
+
+    test("a save that fails is only warned about; the choice stays", async () => {
+      workoutId = await logTodayWith("Prowler Push")
+      const user = await renderApp()
+      await user.click(screen.getByRole("tab", { name: "Partie" }))
+      await waitFor(() => expect(localStorage.getItem(SYNCED_KEY)).toBe("demo-user"))
+      failTable("exercise_muscles", "Failed to fetch")
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+      await user.selectOptions(screen.getByRole("combobox", { name: "Partie pro Prowler Push" }), "quads")
+      await waitFor(() => expect(warn).toHaveBeenCalledWith("Přiřazení partie se do účtu neuložilo:", { message: "Failed to fetch" }))
+      expect(manualText()).toContain("Prowler Push: Kvadricepsy")
+      expect(storedMuscles()).toEqual({ "prowler push": "quads" })
+    })
   })
 
   describe("keeping the screen on during a workout", () => {
