@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest"
-import { MUSCLES, assignedIn, musclesFor, targetZone, weeklyMuscleSets } from "./muscles.js"
+import { MUSCLES, assignedIn, firstWeek, musclesFor, targetZone, weeklyMuscleSets } from "./muscles.js"
 import { exercises } from "../data/exercises.js"
 
 // Thursday 3 December 2026: this week is Mon 30. 11. – Sun 6. 12.
@@ -198,5 +198,28 @@ describe("targetZone", () => {
     expect(targetZone(10)).toBe("within")
     expect(targetZone(20)).toBe("within")
     expect(targetZone(20.5)).toBe("above")
+  })
+})
+
+describe("firstWeek", () => {
+  test("the Monday of the oldest workout with a logged set", () => {
+    const log = [
+      workout("2026-11-20", ex("Leg Press", 3)), // Friday: week of Mon 16. 11.
+      workout("2026-12-01", ex("Bench Press (Barbell)", 4)),
+      workout("2026-10-07", ex("Leg Press", 0)), // no sets: doesn't count
+      workout("2026-13-40", ex("Leg Press", 3)), // not a date
+      { date: "2026-09-01" }, // no exercises
+    ]
+    expect(firstWeek(log)).toBe("2026-11-16")
+  })
+
+  test("a Sunday belongs to the week that started six days before", () => {
+    expect(firstWeek([workout("2026-11-01", ex("Squat (Barbell)", 2))])).toBe("2026-10-26")
+  })
+
+  test("nothing logged: null", () => {
+    expect(firstWeek([])).toBeNull()
+    expect(firstWeek(undefined)).toBeNull()
+    expect(firstWeek([workout("2026-11-20", ex("Leg Press", "x"))])).toBeNull()
   })
 })

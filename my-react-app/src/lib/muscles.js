@@ -202,6 +202,18 @@ export function assignedIn(workouts, today = new Date(), assigned = {}) {
   return [...found.values()]
 }
 
+// The Monday (ISO date) of the oldest week with at least one logged set, or null.
+// The card's week picker goes back no further than this.
+export function firstWeek(workouts) {
+  let oldest = null
+  for (const w of workouts || []) {
+    const date = parseLocalDate(w?.date)
+    if (!date || !(w.exercises || []).some((ex) => setCount(ex?.sets) > 0)) continue
+    if (!oldest || date < oldest) oldest = date
+  }
+  return oldest ? toIsoDate(startOfWeek(oldest)) : null
+}
+
 // "below" | "within" | "above" the target band. Zero sets is "below".
 export function targetZone(sets, target = TARGET_SETS) {
   if (sets < target.min) return "below"

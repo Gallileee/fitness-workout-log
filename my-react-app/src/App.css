@@ -2538,11 +2538,13 @@ textarea.input {
   font-size: var(--fs-lg);
 }
 
-.app-shell[data-layout="mobile"] .workout-actions .icon-btn {
+.app-shell[data-layout="mobile"] .workout-actions .icon-btn,
+.app-shell[data-layout="mobile"] .muscles-nav .icon-btn {
   width: 44px;
   height: 44px;
 }
 
+.app-shell[data-layout="mobile"] .muscles-nav .btn,
 .app-shell[data-layout="mobile"] .delete-confirm .btn,
 .app-shell[data-layout="mobile"] .load-error .btn,
 .app-shell[data-layout="mobile"] .input-select.input-compact {
@@ -2767,16 +2769,40 @@ textarea.input {
 .muscles-head {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-1) var(--space-3);
+  min-height: var(--control-h);
   font-size: var(--fs-xs);
   color: var(--text-muted);
 }
 
-.muscles-legend {
+.muscles-range {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Week picker: back to this week, then previous / next */
+.muscles-nav {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  margin-left: auto;
+}
+
+.muscles-nav .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+  color: var(--text-muted);
+}
+
+.muscles-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
 }
 
 .muscles-legend-band {
