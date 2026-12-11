@@ -34,6 +34,8 @@ import { useWorkoutInProgress } from "./lib/workoutSession"
 import { useRestNotifications, showRestDoneNotification, closeRestNotifications } from "./lib/restNotification"
 import { useMediaQuery } from "./lib/useMediaQuery"
 import { loadTemplates, saveTemplate, deleteTemplate, templateFromWorkout, templateSaveName, withTemplate } from "./lib/templates"
+import { browserCopyIsFromAccount, createSerialQueue, saveExerciseMuscle, syncExerciseMuscles, withEdits } from "./lib/exerciseMusclesStore"
+import { exerciseKey } from "./lib/plates"
 import { loadLastImport, saveLastImport, clearLastImport, presentImportIds, deleteWorkoutsByIds, sanitizeLastImport } from "./lib/lastImport"
 
 // Below this width "auto" layout switches to the mobile layout.
@@ -103,6 +105,10 @@ function App() {
   // The last CSV import (lib/lastImport.js) of the signed-in user, kept in the browser:
   // { userId, record }, read again whenever the user changes.
   const [lastImportState, setLastImportState] = useState({ userId: null, record: null })
+  // Muscles assigned by hand live in the account (lib/exerciseMusclesStore.js), with
+  // preferences.exerciseMuscles as the browser's copy. For the signed-in user:
+  // { status: "loading" | "account" | "local", edits made while loading, save queue }.
+  const musclesSyncRef = useRef(null)
 
   const [preferences, setPreferences] = useState(() => loadPreferences(browserStorage()))
   const isNarrow = useMediaQuery(NARROW_VIEWPORT)
@@ -186,6 +192,8 @@ function App() {
     setPlanStatus({ state: "idle" })
     setTemplates([])
     setTemplatesError("")
+    // Once the browser's copy of the assigned muscles mirrors an account, it goes with the user.
+    if (browserCopyIsFromAccount(browserStorage())) setPreferences((p) => ({ ...p, exerciseMuscles: {} }))
     setPage("overview")
     localStorage.removeItem("user")
   }
@@ -240,6 +248,46 @@ function App() {
       cancelled = true
     }
   }, [user])
+
+  // LOAD ASSIGNED MUSCLES from the account. The first load on this device uploads the
+  // browser's earlier choices (the account wins on a name it already has). Without the
+  // table (migration not run) the browser's copy keeps working and a warning is logged.
+  useEffect(() => {
+    if (!user) return
+    const userId = user.userId
+    let cancelled = false
+    const sync = { status: "loading", edits: {}, enqueue: createSerialQueue() }
+    musclesSyncRef.current = sync
+    const storage = browserStorage()
+    syncExerciseMuscles(supabase, userId, loadPreferences(storage).exerciseMuscles, storage)
+      .then((map) => {
+        if (cancelled) return
+        sync.status = "account"
+        setPreferences((p) => ({ ...p, exerciseMuscles: withEdits(map, sync.edits) }))
+      })
+      .catch((err) => {
+        if (cancelled) return
+        sync.status = "local"
+        console.warn("Přiřazené partie se nepovedlo načíst z účtu, zůstávají jen v prohlížeči:", err)
+      })
+    return () => {
+      cancelled = true
+      if (musclesSyncRef.current === sync) musclesSyncRef.current = null
+    }
+  }, [user])
+
+  // A muscle chosen in the card ("" undoes it): kept in the browser at once and saved to
+  // the account in order, unless the account couldn't be loaded.
+  const handleAssignMuscle = (name, muscle) => {
+    setPreferences((p) => ({ ...p, exerciseMuscles: withExerciseMuscle(p.exerciseMuscles, name, muscle) }))
+    const sync = musclesSyncRef.current
+    if (!user || !sync || sync.status === "local") return
+    if (sync.status === "loading") sync.edits = { ...sync.edits, [exerciseKey(name)]: muscle }
+    const userId = user.userId
+    sync
+      .enqueue(() => saveExerciseMuscle(supabase, userId, name, muscle))
+      .catch((err) => console.warn("Přiřazení partie se do účtu neuložilo:", err))
+  }
 
   // Saves a workout as a template under `name` (replacing one with that name).
   // Throws on failure; the list card shows the error.
@@ -550,9 +598,7 @@ function App() {
     <MuscleVolume
       workouts={workouts}
       assigned={preferences.exerciseMuscles}
-      onAssign={(name, muscle) =>
-        setPreferences((p) => ({ ...p, exerciseMuscles: withExerciseMuscle(p.exerciseMuscles, name, muscle) }))
-      }
+      onAssign={handleAssignMuscle}
     />
   )
   const plan = (
