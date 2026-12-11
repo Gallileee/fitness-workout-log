@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest"
-import { MUSCLES, assignedIn, firstWeek, musclesFor, targetZone, weeklyMuscleSets } from "./muscles.js"
+import { MUSCLES, assignedIn, firstWeek, muscleTrend, musclesFor, targetZone, weeklyMuscleSets } from "./muscles.js"
 import { exercises } from "../data/exercises.js"
 
 // Thursday 3 December 2026: this week is Mon 30. 11. – Sun 6. 12.
@@ -221,5 +221,86 @@ describe("firstWeek", () => {
     expect(firstWeek([])).toBeNull()
     expect(firstWeek(undefined)).toBeNull()
     expect(firstWeek([workout("2026-11-20", ex("Leg Press", "x"))])).toBeNull()
+  })
+})
+
+describe("muscleTrend", () => {
+  // Eight weeks ending with the week of TODAY: Mon 12. 10. ... Mon 30. 11.
+  const MONDAYS = ["2026-10-12", "2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"]
+  const sets = (trend) => trend.map((w) => w.sets)
+
+  test("eight Monday-to-Sunday weeks, oldest first", () => {
+    const trend = muscleTrend([workout("2026-10-12", ex("Leg Press", 1))], "quads", { today: TODAY })
+    expect(trend.map((w) => w.from)).toEqual(MONDAYS)
+    expect(trend[0].to).toBe("2026-10-18")
+    expect(trend[7].to).toBe("2026-12-06")
+  })
+
+  test("primary sets count 1, secondary ½, summed per week; a Sunday belongs to its Monday's week", () => {
+    const log = [
+      workout("2026-11-30", ex("Bench Press (Barbell)", 4), ex("Pec Deck Fly", 3)),
+      workout("2026-12-06", ex("Dips (Chest)", 3)), // Sunday: still this week
+      workout("2026-11-29", ex("Bench Press (Barbell)", 5)), // Sunday: last week
+      workout("2026-10-12", ex("Leg Press", 2)),
+    ]
+    expect(sets(muscleTrend(log, "chest", { today: TODAY }))).toEqual([0, 0, 0, 0, 0, 0, 5, 10])
+    expect(sets(muscleTrend(log, "triceps", { today: TODAY }))).toEqual([0, 0, 0, 0, 0, 0, 2.5, 3.5])
+  })
+
+  test("weeks before the first logged set are null, later weeks without the muscle are 0", () => {
+    const log = [workout("2026-11-11", ex("Leg Press", 3)), workout("2026-11-25", ex("Barbell Curl", 4))]
+    expect(sets(muscleTrend(log, "quads", { today: TODAY }))).toEqual([null, null, null, null, 3, 0, 0, 0])
+    expect(sets(muscleTrend(log, "biceps", { today: TODAY }))).toEqual([null, null, null, null, 0, 0, 4, 0])
+  })
+
+  test("an empty log: every week null", () => {
+    expect(sets(muscleTrend([], "chest", { today: TODAY }))).toEqual(Array(8).fill(null))
+    expect(sets(muscleTrend(undefined, "chest", { today: TODAY }))).toEqual(Array(8).fill(null))
+  })
+
+  test("an older log than the window: all eight weeks count from 0", () => {
+    const log = [workout("2026-01-05", ex("Leg Press", 3)), workout("2026-12-01", ex("Leg Press", 2))]
+    expect(sets(muscleTrend(log, "quads", { today: TODAY }))).toEqual([0, 0, 0, 0, 0, 0, 0, 2])
+  })
+
+  test("hand assignments count like in the rows; 'none' and unknown names count for nothing", () => {
+    const assigned = { "sled push": "quads", "yoke walk": "none" }
+    const log = [workout("2026-12-01", ex("Sled Push", 4), ex("Yoke Walk", 3), ex("Cable Woodchop", 2), ex("Leg Press", 1))]
+    expect(muscleTrend(log, "quads", { today: TODAY, assigned })[7].sets).toBe(5)
+    expect(muscleTrend(log, "quads", { today: TODAY })[7].sets).toBe(1)
+  })
+
+  test("after the window, invalid dates and set counts are ignored", () => {
+    const log = [
+      workout("2026-12-07", ex("Leg Press", 9)), // next week
+      workout("2026-10-11", ex("Leg Press", 9)), // Sunday before the window
+      workout("2026-13-01", ex("Leg Press", 9)),
+      workout("2026-12-01", ex("Leg Press", 0), ex("Leg Press", "x"), ex("Leg Press", 2.7)),
+    ]
+    expect(sets(muscleTrend(log, "quads", { today: TODAY }))).toEqual([0, 0, 0, 0, 0, 0, 0, 2])
+  })
+
+  test("the same numbers as weeklyMuscleSets for this and last week, for every muscle", () => {
+    const assigned = { "sled push": "glutes" }
+    const log = [
+      workout("2026-12-01", ex("Deadlift (Conventional)", 3), ex("Pull-up", 4), ex("Sled Push", 2)),
+      workout("2026-12-03", ex("Face Pull", 3), ex("Romanian Deadlift", 3)),
+      workout("2026-11-26", ex("Squat (Barbell Back)", 5), ex("Incline Bench Press (Dumbbell)", 3)),
+      workout("2026-11-20", ex("Leg Press", 4)),
+    ]
+    const { thisWeek, lastWeek } = weeklyMuscleSets(log, TODAY, assigned)
+    for (const { id } of MUSCLES) {
+      const trend = muscleTrend(log, id, { today: TODAY, assigned })
+      expect([id, trend[6].sets, trend[7].sets]).toEqual([id, lastWeek.totals[id], thisWeek.totals[id]])
+    }
+  })
+
+  test("a custom number of weeks", () => {
+    const trend = muscleTrend([workout("2026-11-25", ex("Leg Press", 2))], "quads", { weeks: 3, today: TODAY })
+    expect(trend.map((w) => [w.from, w.sets])).toEqual([
+      ["2026-11-16", null],
+      ["2026-11-23", 2],
+      ["2026-11-30", 0],
+    ])
   })
 })

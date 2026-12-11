@@ -2936,6 +2936,134 @@ textarea.input {
   max-width: 100%;
 }
 
+/* A muscle's name picks it for the trend below the rows. */
+button.muscles-name {
+  justify-self: start;
+  margin-block: -4px;
+  padding: 4px 0;
+  text-align: left;
+  border-radius: var(--radius-xs);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  button.muscles-name:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+button.muscles-name[aria-pressed="true"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Eight weeks of one muscle: bars over the 10–20 band, like the plan-adherence week bars. */
+.muscle-trend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.muscle-trend-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.muscle-trend-head select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.muscle-trend-bars {
+  --plot-h: 56px;
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+/* The band runs across all eight tracks, behind the bars. */
+.muscle-trend-bars::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--band-top) * var(--plot-h));
+  height: calc(var(--band-height) * var(--plot-h));
+  background: var(--accent-soft);
+  border-block: 1px solid var(--accent-border);
+  pointer-events: none;
+}
+
+.muscle-trend-week {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.muscle-trend-track {
+  display: block;
+  position: relative;
+  width: 100%;
+  max-width: 28px;
+  height: var(--plot-h);
+  border-bottom: 1px solid var(--border);
+}
+
+.muscle-trend-bar {
+  position: absolute;
+  inset: auto 3px 0;
+  border-radius: 3px 3px 0 0;
+  background: var(--text-faint);
+}
+
+.muscle-trend-week.is-within .muscle-trend-bar,
+.muscle-trend-week.is-above .muscle-trend-bar {
+  background: var(--accent-solid);
+}
+
+/* Before the first logged set: an empty slot, not a zero. */
+.muscle-trend-week.is-empty .muscle-trend-track {
+  border-bottom-style: dashed;
+}
+
+.muscle-trend-week.is-shown .muscle-trend-track {
+  outline: 1px dashed var(--accent-border);
+  outline-offset: 1px;
+  border-radius: var(--radius-xs);
+}
+
+.muscle-trend-value {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.muscle-trend-week.is-below .muscle-trend-value,
+.muscle-trend-week.is-empty .muscle-trend-value {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.muscle-trend-date {
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .muscles-fill {
     transition: none;

@@ -214,6 +214,41 @@ export function firstWeek(workouts) {
   return oldest ? toIsoDate(startOfWeek(oldest)) : null
 }
 
+// One muscle's sets per week for the `weeks` weeks (Monday to Sunday) ending with
+// the week of `today`, oldest first: [{ from, to, sets }]. Counted like
+// weeklyMuscleSets (hand assignments, primary 1, secondary ½). Weeks before the
+// first logged set have `sets: null`: the lifter wasn't logging yet, which is
+// not the same as a week without this muscle (0).
+export function muscleTrend(workouts, muscle, { weeks = 8, today = new Date(), assigned = {} } = {}) {
+  const lastMonday = startOfWeek(today)
+  const trend = []
+  for (let i = weeks - 1; i >= 0; i--) {
+    const monday = addDays(lastMonday, -7 * i)
+    trend.push({ from: toIsoDate(monday), to: toIsoDate(addDays(monday, 6)), sets: 0 })
+  }
+  const byMonday = new Map(trend.map((week) => [week.from, week]))
+
+  for (const w of workouts || []) {
+    const date = parseLocalDate(w?.date)
+    const week = date && byMonday.get(toIsoDate(startOfWeek(date)))
+    if (!week) continue
+    for (const ex of w.exercises || []) {
+      const sets = setCount(ex?.sets)
+      if (!sets) continue
+      const muscles = musclesFor(ex.name, assigned)
+      if (!muscles) continue
+      if (muscles.primary.includes(muscle)) week.sets += sets
+      if (muscles.secondary.includes(muscle)) week.sets += sets / 2
+    }
+  }
+
+  const first = firstWeek(workouts)
+  for (const week of trend) {
+    if (first === null || week.from < first) week.sets = null
+  }
+  return trend
+}
+
 // "below" | "within" | "above" the target band. Zero sets is "below".
 export function targetZone(sets, target = TARGET_SETS) {
   if (sets < target.min) return "below"
