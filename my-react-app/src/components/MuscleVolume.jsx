@@ -1,9 +1,10 @@
 // src/components/MuscleVolume.jsx
 // This week's sets per muscle group against a 10–20 set band, with last week's
 // number next to each, so an under-trained muscle is visible before the week ends.
-// Older weeks can be picked, each shown against the week before it.
-import { useEffect, useRef, useState } from "react"
-import { MUSCLES, TARGET_SETS, assignedIn, firstWeek, targetZone, weeklyMuscleSets } from "../lib/muscles"
+// Older weeks can be picked, each shown against the week before it. Under the
+// rows, one muscle's last eight weeks (ending with the shown week) as small bars.
+import { useEffect, useId, useRef, useState } from "react"
+import { MUSCLES, TARGET_SETS, assignedIn, firstWeek, muscleTrend, targetZone, weeklyMuscleSets } from "../lib/muscles"
 import { startOfWeek, toIsoDate } from "../lib/adherence"
 import { formatWorkoutDate } from "../lib/format"
 import Icon from "./Icon"
@@ -34,6 +35,10 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
   // How many weeks back the card shows: 0 is this week (also once the log has
   // nothing older left to pick).
   const [picked, setPicked] = useState(0)
+  // The muscle in the trend, picked in its select or by tapping a row's name;
+  // null until the lifter picks one.
+  const [trendPick, setTrendPick] = useState(null)
+  const trendId = useId()
   const back = picker ? picked : 0
   const shown = weeksBack(today, back)
   const { thisWeek, lastWeek, unknown } = weeklyMuscleSets(workouts, shown, assigned)
@@ -137,6 +142,11 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
   const scale = Math.max(TARGET_SETS.max * 1.25, highest)
   const pct = (n) => `${Math.min(100, (n / scale) * 100)}%`
 
+  // Until one is picked, the trend shows the muscle with the most sets in the
+  // shown week (the first in the card's order on a tie).
+  const trendMuscle =
+    trendPick ?? MUSCLES.reduce((best, { id }) => (thisWeek.totals[id] > thisWeek.totals[best] ? id : best), MUSCLES[0].id)
+
   return (
     <div className="muscles" ref={root}>
       {head}
@@ -154,7 +164,15 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
           const zone = targetZone(sets)
           return (
             <li key={id} className={`muscles-row is-${zone}`}>
-              <span className="muscles-name">{label}</span>
+              <button
+                type="button"
+                className="muscles-name"
+                aria-pressed={id === trendMuscle}
+                aria-controls={trendId}
+                onClick={() => setTrendPick(id)}
+              >
+                {label}
+              </button>
               <span className="muscles-track" aria-hidden="true">
                 <span
                   className="muscles-band"
@@ -177,6 +195,15 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
           )
         })}
       </ul>
+
+      <MuscleTrend
+        id={trendId}
+        workouts={workouts}
+        muscle={trendMuscle}
+        onPick={setTrendPick}
+        today={shown}
+        assigned={assigned}
+      />
 
       {unknown.length > 0 && (
         <div className="muscles-extra">
@@ -241,6 +268,74 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
         Hlavní sval počítá sérii celou, pomocný napůl (4 série přítahů = 4 záda + 2 biceps). Svislá čárka je{" "}
         {back === 0 ? "minulý týden" : "týden předtím"}.
       </p>
+    </div>
+  )
+}
+
+const TREND_WEEKS = 8
+
+const shortDate = (iso) => `${Number(iso.slice(8))}. ${Number(iso.slice(5, 7))}.`
+
+// One muscle's sets per week as bars over the 10–20 band. Weeks before the first
+// logged set are empty slots (no bar, a dash), not zeros. The last bar is the
+// week the card shows.
+function MuscleTrend({ id, workouts, muscle, onPick, today, assigned }) {
+  const selectId = useId()
+  const trend = muscleTrend(workouts, muscle, { weeks: TREND_WEEKS, today, assigned })
+  const highest = Math.max(0, ...trend.map((w) => w.sets ?? 0))
+  const scale = Math.max(TARGET_SETS.max * 1.25, highest)
+  const share = (n) => Math.min(1, n / scale)
+  const label = MUSCLE_LABEL[muscle]
+
+  return (
+    <div className="muscle-trend" id={id}>
+      <div className="muscle-trend-head">
+        <label htmlFor={selectId}>Trend partie</label>
+        <select
+          id={selectId}
+          className="input input-select input-compact"
+          value={muscle}
+          onChange={(e) => onPick(e.target.value)}
+        >
+          {MUSCLES.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+        <span className="muscle-trend-weeks">za {TREND_WEEKS} týdnů</span>
+      </div>
+      <ol
+        className="muscle-trend-bars"
+        aria-label={`Série na partii ${label} za ${TREND_WEEKS} týdnů`}
+        style={{
+          "--band-top": 1 - share(TARGET_SETS.max),
+          "--band-height": share(TARGET_SETS.max) - share(TARGET_SETS.min),
+        }}
+      >
+        {trend.map((w, i) => {
+          const empty = w.sets === null
+          const zone = empty ? "empty" : targetZone(w.sets)
+          const shown = i === trend.length - 1
+          const result = empty ? "bez záznamu" : `${number(w.sets)} ${setsWord(w.sets)}, ${ZONE_TEXT[zone]}`
+          return (
+            <li key={w.from} className={`muscle-trend-week is-${zone}${shown ? " is-shown" : ""}`}>
+              <span className="muscle-trend-track" aria-hidden="true">
+                {!empty && <span className="muscle-trend-bar" style={{ height: `${share(w.sets) * 100}%` }} />}
+              </span>
+              <span className="muscle-trend-value" aria-hidden="true">
+                {empty ? "–" : number(w.sets)}
+              </span>
+              <span className="muscle-trend-date" aria-hidden="true">
+                {shortDate(w.from)}
+              </span>
+              <span className="visually-hidden">
+                Týden od {shortDate(w.from)}: {result}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
     </div>
   )
 }

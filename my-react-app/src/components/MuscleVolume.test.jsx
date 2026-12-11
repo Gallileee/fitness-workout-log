@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from "vitest"
-import { render, screen, within } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { withExerciseMuscle } from "../lib/preferences"
@@ -56,7 +56,7 @@ describe("MuscleVolume", () => {
       "Cable Woodchop (3 série)",
     ])
     // Without onAssign the card is read-only.
-    expect(screen.queryByRole("combobox")).toBeNull()
+    expect(screen.queryByRole("combobox", { name: /^Partie pro/ })).toBeNull()
   })
 })
 
@@ -241,5 +241,116 @@ describe("MuscleVolume: older weeks", () => {
 
     await user.click(next())
     expect(row("Kvadricepsy").textContent).toContain("2 série, pod pásmem, minulý týden 3")
+  })
+})
+
+describe("MuscleVolume: eight-week trend", () => {
+  // TODAY is in the week 30. 11. – 6. 12.; eight weeks go back to the week of 12. 10.
+  const log = [
+    workout("2026-11-04", ex("Leg Press", 3)), // first logged set: week of 2. 11.
+    workout("2026-11-18", ex("Bench Press (Barbell)", 10), ex("Leg Press", 4)),
+    workout("2026-11-25", ex("Bench Press (Barbell)", 6), ex("Sled Push", 2)),
+    workout("2026-12-01", ex("Leg Press", 12), ex("Bench Press (Barbell)", 4)),
+  ]
+  const trendList = () => screen.getByRole("list", { name: /za 8 týdnů$/ })
+  const weeks = () => within(trendList()).getAllByRole("listitem").map((li) => li.querySelector(".visually-hidden").textContent)
+  const trendSelect = () => screen.getByRole("combobox", { name: "Trend partie" })
+  const nameButton = (label) => screen.getByRole("button", { name: label })
+
+  test("by default the muscle with the most sets this week, eight weeks oldest first, empty before the first set", () => {
+    render(<MuscleVolume workouts={log} today={TODAY} />)
+    expect(trendSelect().value).toBe("quads")
+    expect(trendList().getAttribute("aria-label")).toBe("Série na partii Kvadricepsy za 8 týdnů")
+    expect(weeks()).toEqual([
+      "Týden od 12. 10.: bez záznamu",
+      "Týden od 19. 10.: bez záznamu",
+      "Týden od 26. 10.: bez záznamu",
+      "Týden od 2. 11.: 3 série, pod pásmem",
+      "Týden od 9. 11.: 0 sérií, pod pásmem",
+      "Týden od 16. 11.: 4 série, pod pásmem",
+      "Týden od 23. 11.: 0 sérií, pod pásmem",
+      "Týden od 30. 11.: 12 sérií, v pásmu",
+    ])
+    const items = within(trendList()).getAllByRole("listitem")
+    expect(items[0].className).toContain("is-empty")
+    expect(items[0].querySelector(".muscle-trend-bar")).toBeNull()
+    expect(items[0].textContent).toContain("–")
+    expect(items[4].className).toContain("is-below")
+    expect(items[4].querySelector(".muscle-trend-bar")).not.toBeNull()
+    expect(items[7].className).toContain("is-within")
+    expect(items[7].className).toContain("is-shown")
+    expect(items.filter((li) => li.className.includes("is-shown"))).toHaveLength(1)
+    expect(nameButton("Kvadricepsy").getAttribute("aria-pressed")).toBe("true")
+    expect(nameButton("Hrudník").getAttribute("aria-pressed")).toBe("false")
+  })
+
+  test("bars are scaled to the band's room (25 sets) or the biggest week; the band sits at 10–20", () => {
+    render(<MuscleVolume workouts={log} today={TODAY} />)
+    const bars = within(trendList()).getAllByRole("listitem").map((li) => li.querySelector(".muscle-trend-bar")?.style.height)
+    expect(bars[7]).toBe("48%") // 12 of 25
+    expect(Number(trendList().style.getPropertyValue("--band-top"))).toBeCloseTo(0.2) // 20 of 25 from the bottom
+    expect(Number(trendList().style.getPropertyValue("--band-height"))).toBeCloseTo(0.4)
+
+    cleanup()
+    render(<MuscleVolume workouts={[workout("2026-12-01", ex("Leg Press", 40))]} today={TODAY} />)
+    expect(within(trendList()).getAllByRole("listitem")[7].querySelector(".muscle-trend-bar").style.height).toBe("100%")
+    expect(Number(trendList().style.getPropertyValue("--band-top"))).toBeCloseTo(0.5)
+  })
+
+  test("the select picks another muscle; secondary sets count half", async () => {
+    const user = userEvent.setup()
+    render(<MuscleVolume workouts={log} today={TODAY} />)
+    await user.selectOptions(trendSelect(), "triceps")
+    expect(trendList().getAttribute("aria-label")).toBe("Série na partii Triceps za 8 týdnů")
+    expect(weeks().slice(5)).toEqual([
+      "Týden od 16. 11.: 5 sérií, pod pásmem",
+      "Týden od 23. 11.: 3 série, pod pásmem",
+      "Týden od 30. 11.: 2 série, pod pásmem",
+    ])
+    expect(nameButton("Triceps").getAttribute("aria-pressed")).toBe("true")
+    expect(nameButton("Kvadricepsy").getAttribute("aria-pressed")).toBe("false")
+  })
+
+  test("tapping a muscle's name picks it, also from the keyboard", async () => {
+    const user = userEvent.setup()
+    render(<MuscleVolume workouts={log} today={TODAY} />)
+    await user.click(nameButton("Hrudník"))
+    expect(trendSelect().value).toBe("chest")
+    expect(weeks()[5]).toBe("Týden od 16. 11.: 10 sérií, v pásmu")
+
+    nameButton("Triceps").focus()
+    await user.keyboard("{Enter}")
+    expect(trendSelect().value).toBe("triceps")
+    await user.tab()
+    await user.keyboard(" ")
+    expect(trendSelect().value).toBe("back")
+    expect(nameButton("Triceps").getAttribute("aria-controls")).toBe(trendList().parentElement.id)
+  })
+
+  test("hand-assigned names count in the trend like in the rows", async () => {
+    const user = userEvent.setup()
+    render(<MuscleVolume workouts={log} today={TODAY} assigned={{ "sled push": "glutes" }} />)
+    await user.selectOptions(trendSelect(), "glutes")
+    expect(weeks()[6]).toBe("Týden od 23. 11.: 2 série, pod pásmem")
+  })
+
+  test("the trend ends with the week the picker shows and keeps the picked muscle", async () => {
+    const user = userEvent.setup()
+    render(<MuscleVolume workouts={log} today={TODAY} />)
+    await user.click(nameButton("Hrudník"))
+    await user.click(screen.getByRole("button", { name: "Předchozí týden" }))
+    expect(trendSelect().value).toBe("chest")
+    expect(weeks()[0]).toBe("Týden od 5. 10.: bez záznamu")
+    expect(weeks()[7]).toBe("Týden od 23. 11.: 6 sérií, pod pásmem")
+  })
+
+  test("a tie for the most sets: the first muscle in the card's order", () => {
+    render(<MuscleVolume workouts={[workout("2026-12-01", ex("Leg Curl (Lying)", 3), ex("Barbell Curl", 3))]} today={TODAY} />)
+    expect(trendSelect().value).toBe("biceps")
+  })
+
+  test("no trend in the empty state", () => {
+    render(<MuscleVolume workouts={[workout("2026-11-01", ex("Leg Press", 4))]} today={TODAY} />)
+    expect(screen.queryByRole("combobox", { name: "Trend partie" })).toBeNull()
   })
 })

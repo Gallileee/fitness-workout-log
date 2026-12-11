@@ -1,5 +1,58 @@
 # Progress log
 
+## 2026-12-11 (40th run): eight-week trend in the sets-per-muscle card
+
+Chosen from next step 3, second half: the card compared a week only with the one before it, so a lifter couldn't
+see whether a muscle was climbing into the 10–20 band over a block or slipping out of it.
+Plan: `docs/plans/2026-12-11-muscle-trend.md`.
+
+Acceptance criteria:
+- Under the rows, *Trend partie* with a select of the ten muscles and eight bars (oldest left) over the 10–20
+  band, each with its number and the week's start date. Below the band muted, in or above it accent, like the rows.
+- The eight weeks end with the week the card shows (this week by default; the week picker moves the trend too),
+  and that week has the dashed outline of the current week in the plan-adherence chart.
+- A muscle's name in the rows is a button (`aria-pressed`, `aria-controls` the trend) that picks it; until the
+  lifter picks one, the trend shows the muscle with the most sets in the shown week (card order on a tie).
+- Decision: weeks before the first logged set (`firstWeek`, the picker's bound) are empty slots, a dash and no
+  bar, read as *bez záznamu*, not zeros (which would read as skipped training) and not omitted (the chart would
+  change width and the dates would jump). A later week without the muscle is a real 0.
+- Accessible: the bars are an `ol` named *Série na partii {muscle} za 8 týdnů*, each item reads e.g.
+  *Týden od 9. 11.: 12 sérií, v pásmu*; the select and the name buttons work from the keyboard.
+
+Done:
+- `muscles.js`: `muscleTrend(workouts, muscle, { weeks, today, assigned })`, the same counting as
+  `weeklyMuscleSets` (hand assignments, primary 1, secondary ½), one pass over the log.
+- `MuscleVolume`: `MuscleTrend` below the rows; row names became buttons. `App.css`: `.muscle-trend*` built from
+  the adherence week bars' sizes and the rows' band colours (existing tokens only), the band one strip across
+  all eight tracks; underline on hover only where hovering exists.
+- One existing assertion narrowed: the read-only card's "no select" check now means no *assignment* select
+  (`Partie pro …`), since the trend's select is there in read-only mode too.
+
+Tests: 17 new (545 in total): the trend's weeks, ½ sets, Sundays, `null` before the first set vs 0 after,
+an empty and an older log, hand assignments and `none`, invalid dates and set counts, parity with
+`weeklyMuscleSets` for all ten muscles, a custom length; in the card the default muscle and the tie, the
+item texts, the bar heights and band position, the select, tapping and Enter/Space on a name, the week picker,
+no trend in the empty state.
+Mutation check: 19/19 killed (counting, ½, the `null` bound three ways, Sunday bucketing, the window,
+assignments, set sanitizing, the default and tie, the pick, the week picker, `aria-pressed`, the name button,
+the scale, the band, bars on empty weeks, the shown-week mark, zero vs empty).
+
+Verified (Node 26): `vitest run` 545/545, ESLint clean, `vite build` passes (only the existing chunk-size note).
+Browser: `vite build --mode demo` served by a scratchpad node:http script, Playwright on Edge at 1440×900 and
+375×812 (*Partie* tab / *Tréninky → Pokrok*): the default trend (*Hýždě*, 10 sets for seven weeks, 7 this
+week), tapping *Záda* (pressed, the select follows), Enter on *Biceps*, the select to *Kvadricepsy* (5,5 a week,
+fractional values shown), four weeks back with the picker (three *bez záznamu* weeks before the demo log starts),
+bars inside their 56 px tracks, the purple, emerald and mono accents (mono with compact density). No horizontal
+scroll, no console errors or warnings.
+
+Not verified: the app has one (dark) colour scheme, so there was no light theme to check; a screen reader
+(the names and texts were checked in the accessibility tree only).
+
+Next steps (see the list at the end for the whole order):
+1. Apply the `exercise_muscles` migration to the live project (owner) and check a choice on two devices.
+2. If wanted: the average of the trend's weeks with data next to the select, or all ten muscles' trends as a small table.
+3. A real rest notification on an Android phone.
+
 ## 2026-12-11 (39th run): hand-assigned muscles in the account
 
 Chosen from next step 3: muscles assigned by hand (37th run) lived only in the browser's preferences, so a lifter
@@ -1167,6 +1220,7 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 1. A real rest notification on an Android phone (22nd run; the browser pane blocks notifications, so only a stand-in was checked). Later, for the plate calculator, if wanted: a sled weight per machine (some lifters log plates + sled), and a way to turn the calculator on for exercises the name doesn't mark as plate-loaded.
 2. Decide on the `workouts` schema gaps: FK `user_id → auth.users on delete cascade`, `created_at default now()`.
 3. Apply `supabase/migrations/20261211000000_exercise_muscles.sql` to the live project (owner) and check a
-   choice on two devices. Then, for sets per muscle: a small trend of one muscle's weekly sets over the last eight weeks.
+   choice on two devices. Then, for sets per muscle, if wanted: the average of the trend's weeks with data next
+   to the select, or a trend of all ten muscles at once as a small table.
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.
