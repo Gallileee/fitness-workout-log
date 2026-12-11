@@ -1,9 +1,12 @@
 // src/components/MuscleVolume.jsx
 // This week's sets per muscle group against a 10–20 set band, with last week's
 // number next to each, so an under-trained muscle is visible before the week ends.
-import { useEffect, useRef } from "react"
-import { MUSCLES, TARGET_SETS, assignedIn, targetZone, weeklyMuscleSets } from "../lib/muscles"
+// Older weeks can be picked, each shown against the week before it.
+import { useEffect, useRef, useState } from "react"
+import { MUSCLES, TARGET_SETS, assignedIn, firstWeek, targetZone, weeklyMuscleSets } from "../lib/muscles"
+import { startOfWeek, toIsoDate } from "../lib/adherence"
 import { formatWorkoutDate } from "../lib/format"
+import Icon from "./Icon"
 
 const ZONE_TEXT = { below: "pod pásmem", within: "v pásmu", above: "nad pásmem" }
 
@@ -19,12 +22,22 @@ function setsWord(n) {
 const MUSCLE_LABEL = Object.fromEntries(MUSCLES.map(({ id, label }) => [id, label]))
 const assignedLabel = (muscle) => (muscle === "none" ? "nepočítat" : MUSCLE_LABEL[muscle])
 const keyOf = (name) => name.toLowerCase()
+const weeksBack = (date, weeks) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - 7 * weeks)
 
 // assigned: { "sled push": "quads" } chosen by hand (preferences.exerciseMuscles).
 // onAssign(name, muscle): saves a choice; "" removes it. Without it the card is read-only.
 function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign }) {
-  const { thisWeek, lastWeek, unknown } = weeklyMuscleSets(workouts, today, assigned)
-  const manual = assignedIn(workouts, today, assigned)
+  // The picker goes back to the oldest week with a logged set; there is none
+  // while the whole log is from this week.
+  const oldest = firstWeek(workouts)
+  const picker = oldest !== null && oldest < toIsoDate(startOfWeek(today))
+  // How many weeks back the card shows: 0 is this week (also once the log has
+  // nothing older left to pick).
+  const [picked, setPicked] = useState(0)
+  const back = picker ? picked : 0
+  const shown = weeksBack(today, back)
+  const { thisWeek, lastWeek, unknown } = weeklyMuscleSets(workouts, shown, assigned)
+  const manual = assignedIn(workouts, shown, assigned)
   const anything =
     MUSCLES.some(({ id }) => thisWeek.totals[id] > 0 || lastWeek.totals[id] > 0) || unknown.length > 0 || manual.length > 0
 
@@ -52,13 +65,70 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
     onAssign(name, "")
   }
 
+  const isOldest = (weeks) => toIsoDate(startOfWeek(weeksBack(today, weeks))) <= oldest
+
+  // Show `weeks` back. A button that gets disabled would drop the focus to the
+  // page, so it goes to the other one.
+  function go(weeks) {
+    if (weeks === 0) focusAfterRender.current = "week:prev"
+    else if (isOldest(weeks)) focusAfterRender.current = "week:next"
+    setPicked(weeks)
+  }
+
   const range = `${formatWorkoutDate(thisWeek.from)} – ${formatWorkoutDate(thisWeek.to)}`
+  const weekName = back === 0 ? "Tento týden" : back === 1 ? "Minulý týden" : "Týden"
+  const beforeName = back === 0 ? "minulý týden" : "týden předtím"
+
+  const head = (
+    <div className="muscles-head">
+      <span className="muscles-range" aria-live="polite">
+        {weekName} · {range}
+      </span>
+      {picker && (
+        <span className="muscles-nav">
+          {back > 0 && (
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => go(0)}>
+              Tento týden
+            </button>
+          )}
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Předchozí týden"
+            title="Předchozí týden"
+            data-focus="week:prev"
+            disabled={isOldest(back)}
+            onClick={() => go(back + 1)}
+          >
+            <Icon name="chevronLeft" />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Další týden"
+            title="Další týden"
+            data-focus="week:next"
+            disabled={back === 0}
+            onClick={() => go(back - 1)}
+          >
+            <Icon name="chevronRight" />
+          </button>
+        </span>
+      )}
+    </div>
+  )
 
   if (!anything) {
+    const text =
+      back === 0
+        ? "Tento ani minulý týden žádné série. Po prvním tréninku tu uvidíš, kolik sérií dostala každá partie."
+        : "V tomto ani předchozím týdnu žádné série."
+    if (!picker) return <p className="empty">{text}</p>
     return (
-      <p className="empty">
-        Tento ani minulý týden žádné série. Po prvním tréninku tu uvidíš, kolik sérií dostala každá partie.
-      </p>
+      <div className="muscles" ref={root}>
+        {head}
+        <p className="empty">{text}</p>
+      </div>
     )
   }
 
@@ -69,14 +139,15 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
 
   return (
     <div className="muscles" ref={root}>
-      <div className="muscles-head">
-        <span className="muscles-range">Tento týden · {range}</span>
-        <span className="muscles-legend">
-          <span className="muscles-legend-band" aria-hidden="true" /> {TARGET_SETS.min}–{TARGET_SETS.max} sérií
-        </span>
-      </div>
+      {head}
+      <p className="muscles-legend">
+        <span className="muscles-legend-band" aria-hidden="true" /> {TARGET_SETS.min}–{TARGET_SETS.max} sérií
+      </p>
 
-      <ul className="muscles-list" aria-label={`Série na partii, tento týden (${range})`}>
+      <ul
+        className="muscles-list"
+        aria-label={back === 0 ? `Série na partii, tento týden (${range})` : `Série na partii, týden ${range}`}
+      >
         {MUSCLES.map(({ id, label }) => {
           const sets = thisWeek.totals[id]
           const before = lastWeek.totals[id]
@@ -96,7 +167,7 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
                 {number(sets)}
                 <span className="visually-hidden">
                   {" "}
-                  {setsWord(sets)}, {ZONE_TEXT[zone]}, minulý týden {number(before)}
+                  {setsWord(sets)}, {ZONE_TEXT[zone]}, {beforeName} {number(before)}
                 </span>
               </span>
               <span className="muscles-before-value" aria-hidden="true">
@@ -167,8 +238,8 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
         </div>
       )}
       <p className="muscles-note">
-        Hlavní sval počítá sérii celou, pomocný napůl (4 série přítahů = 4 záda + 2 biceps). Svislá čárka je minulý
-        týden.
+        Hlavní sval počítá sérii celou, pomocný napůl (4 série přítahů = 4 záda + 2 biceps). Svislá čárka je{" "}
+        {back === 0 ? "minulý týden" : "týden předtím"}.
       </p>
     </div>
   )

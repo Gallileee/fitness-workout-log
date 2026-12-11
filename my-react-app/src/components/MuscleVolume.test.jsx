@@ -137,3 +137,109 @@ describe("MuscleVolume: assigning a muscle by hand", () => {
   })
 })
 
+
+describe("MuscleVolume: older weeks", () => {
+  // TODAY is in the week 30. 11. – 6. 12.; the log goes back to the week of 16. 11.
+  const log = [
+    workout("2026-11-17", ex("Bench Press (Barbell)", 5)),
+    workout("2026-11-24", ex("Bench Press (Barbell)", 8), ex("Sled Push", 3)),
+    workout("2026-12-01", ex("Bench Press (Barbell)", 12)),
+  ]
+  const prev = () => screen.getByRole("button", { name: "Předchozí týden" })
+  const next = () => screen.getByRole("button", { name: "Další týden" })
+
+  test("this week: next is disabled, the label says so", () => {
+    render(<MuscleVolume workouts={log} today={TODAY} />)
+    expect(next().disabled).toBe(true)
+    expect(prev().disabled).toBe(false)
+    expect(screen.getByText(/^Tento týden ·/).getAttribute("aria-live")).toBe("polite")
+    expect(screen.queryByRole("button", { name: "Tento týden" })).toBeNull()
+  })
+
+  test("going back shows that week against the one before it", async () => {
+    const user = userEvent.setup()
+    render(<MuscleVolume workouts={log} today={TODAY} />)
+    await user.click(prev())
+
+    expect(screen.getByText(/^Minulý týden · po 23\. 11\. – ne 29\. 11\./)).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Tento týden" })).toBeTruthy()
+    expect(screen.getByRole("list", { name: /Série na partii, týden po 23\. 11\. – ne 29\. 11\./ })).toBeTruthy()
+    expect(row("Hrudník").textContent).toContain("8 sérií, pod pásmem, týden předtím 5")
+    expect(row("Hrudník").textContent).toContain("minule 5")
+    // That week's unknown names, which this week's view doesn't list.
+    expect(screen.getByRole("list", { name: "Nezapočítáno, neznámá partie" }).textContent).toContain("Sled Push")
+  })
+
+  test("the oldest week disables 'previous' and moves the focus to 'next'", async () => {
+    const user = userEvent.setup()
+    render(<MuscleVolume workouts={log} today={TODAY} />)
+    await user.click(prev())
+    await user.click(prev())
+
+    expect(screen.getByText(/^Týden · po 16\. 11\. – ne 22\. 11\./)).toBeTruthy()
+    expect(prev().disabled).toBe(true)
+    expect(document.activeElement).toBe(next())
+    expect(row("Hrudník").textContent).toContain("minule –")
+  })
+
+  test("back at this week the focus moves to 'previous'; 'Tento týden' jumps back from anywhere", async () => {
+    const user = userEvent.setup()
+    render(<MuscleVolume workouts={log} today={TODAY} />)
+    await user.click(prev())
+    await user.click(next())
+    expect(document.activeElement).toBe(prev())
+    expect(next().disabled).toBe(true)
+
+    await user.click(prev())
+    await user.click(prev())
+    await user.click(screen.getByRole("button", { name: "Tento týden" }))
+    expect(screen.getByText(/^Tento týden ·/)).toBeTruthy()
+    expect(document.activeElement).toBe(prev())
+  })
+
+  test("nothing in the last two weeks but an older log: the empty text keeps the way back", async () => {
+    const user = userEvent.setup()
+    render(<MuscleVolume workouts={[workout("2026-11-03", ex("Leg Press", 4))]} today={TODAY} />)
+    expect(screen.getByText(/Tento ani minulý týden žádné série/)).toBeTruthy()
+    expect(screen.queryByRole("list")).toBeNull()
+
+    await user.click(prev())
+    await user.click(prev())
+    expect(screen.getByText(/V tomto ani předchozím týdnu žádné série/)).toBeTruthy()
+    await user.click(prev())
+    expect(row("Kvadricepsy").textContent).toContain("minule 4")
+  })
+
+  test("an empty log: only the empty text, no week label", () => {
+    render(<MuscleVolume workouts={[]} today={TODAY} />)
+    expect(screen.getByText(/Tento ani minulý týden žádné série/)).toBeTruthy()
+    expect(screen.queryByText(/^Tento týden ·/)).toBeNull()
+  })
+
+  test("older workouts deleted while an old week is shown: back to this week", async () => {
+    const user = userEvent.setup()
+    const thisWeekOnly = [workout("2026-12-01", ex("Leg Press", 4))]
+    const { rerender } = render(<MuscleVolume workouts={log} today={TODAY} />)
+    await user.click(prev())
+    rerender(<MuscleVolume workouts={thisWeekOnly} today={TODAY} />)
+    expect(screen.getByText(/^Tento týden ·/)).toBeTruthy()
+    expect(row("Kvadricepsy").textContent).toContain("4 série")
+  })
+
+  test("a log that starts this week has no picker", () => {
+    render(<MuscleVolume workouts={[workout("2026-12-01", ex("Leg Press", 4))]} today={TODAY} />)
+    expect(screen.queryByRole("button", { name: "Předchozí týden" })).toBeNull()
+  })
+
+  test("a name assigned in an older week counts there and this week too", async () => {
+    const user = userEvent.setup()
+    render(<Assignable workouts={[...log, workout("2026-12-02", ex("Sled Push", 2))]} />)
+    await user.click(prev())
+    await user.selectOptions(screen.getByRole("combobox", { name: "Partie pro Sled Push" }), "quads")
+    expect(row("Kvadricepsy").textContent).toContain("3 série")
+    expect(screen.getByRole("list", { name: "Přiřazeno ručně" }).textContent).toContain("Sled Push: Kvadricepsy")
+
+    await user.click(next())
+    expect(row("Kvadricepsy").textContent).toContain("2 série, pod pásmem, minulý týden 3")
+  })
+})

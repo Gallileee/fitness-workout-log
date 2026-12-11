@@ -15,6 +15,8 @@ const PATHS = {
   upload: "M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14",
   bookmark: "M7 4h10v16l-5-4-5 4z",
   filter: "M4 6h16M7 12h10M10 18h4",
+  chevronLeft: "M14.5 6 8.5 12l6 6",
+  chevronRight: "M9.5 6l6 6-6 6",
   timer: "M10 2.5h4M12 2.5v3M4 13.5a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 9.5v4l2.5 2",
 }
 

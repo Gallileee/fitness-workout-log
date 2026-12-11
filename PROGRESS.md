@@ -1,5 +1,32 @@
 # Progress log
 
+## 2026-12-11 (38th run, scheduled): older weeks in the sets-per-muscle card
+
+Chosen from next step 3: the card showed only this week and last, so a lifter couldn't look back at a lighter
+week, and a name logged last week under *Nezapočítáno* couldn't be assigned once the week had turned.
+Plan: `docs/plans/2026-12-11-muscles-week-picker.md`.
+
+Acceptance criteria:
+- *Předchozí týden* / *Další týden* (chevron icon buttons) in the card head; the label says *Tento týden*,
+  *Minulý týden* or *Týden* + dates and is `aria-live`. Away from this week, *Tento týden* jumps back.
+- *Další týden* is disabled on this week, *Předchozí týden* on the oldest week with a logged set; reaching an end
+  moves the focus to the other button. A log that starts this week has no picker.
+- In an older week the bars, the *minule* mark (now "the week before"), *Nezapočítáno* and *Přiřazeno ručně*
+  follow that week, and assigning there works as before.
+- Nothing in the two weeks shown but an older log: the empty text comes with the picker (it was a dead end).
+
+Done:
+- `muscles.js`: `firstWeek(workouts)`. `MuscleVolume`: the offset in state, clamped to this week when the log
+  has nothing older left (found in review). `Icon`: chevrons. `App.css`: `.muscles-nav`, 44 px on phones; the
+  legend moved to its own line under the head.
+
+Tests: 12 new (509 in total). Mutation check: 11/11 killed (two survived at first, the *Tento týden* button after
+one step and the empty log without a label; assertions added).
+
+Verified (Node 26): `vitest run` 509/509, ESLint clean, `vite build` passes. Browser: demo build served by
+`vite preview`, playwright-cli on Edge at 1440 px (*Partie* tab, two weeks back, focus kept) and 375×812
+(*Tréninky → Pokrok*, buttons 44 px, no horizontal scroll, no console errors).
+
 ## 2026-12-09 (37th run, scheduled): assigning a muscle by hand
 
 Chosen from next step 3: since the 36th run, a custom exercise the rules don't know (*Sled Push*, *Turkish Get-up*)
@@ -1085,7 +1112,7 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 
 1. A real rest notification on an Android phone (22nd run; the browser pane blocks notifications, so only a stand-in was checked). Later, for the plate calculator, if wanted: a sled weight per machine (some lifters log plates + sled), and a way to turn the calculator on for exercises the name doesn't mark as plate-loaded.
 2. Decide on the `workouts` schema gaps: FK `user_id → auth.users on delete cascade`, `created_at default now()`.
-3. Sets per muscle: a week picker to look at older weeks (it would also let last week's unknown names be assigned),
-   and maybe keeping hand-assigned muscles in the account instead of the browser.
+3. Sets per muscle: keeping hand-assigned muscles in the account instead of the browser; maybe a small
+   trend of one muscle's weekly sets over the last eight weeks.
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.
