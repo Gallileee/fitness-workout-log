@@ -36,6 +36,7 @@ import { useMediaQuery } from "./lib/useMediaQuery"
 import { loadTemplates, saveTemplate, deleteTemplate, templateFromWorkout, templateSaveName, withTemplate } from "./lib/templates"
 import { browserCopyIsFromAccount, createSerialQueue, saveExerciseMuscle, syncExerciseMuscles, withEdits } from "./lib/exerciseMusclesStore"
 import { exerciseKey } from "./lib/plates"
+import { loadDraft, saveDraft, clearDraft } from "./lib/workoutDraft"
 import { loadLastImport, saveLastImport, clearLastImport, presentImportIds, deleteWorkoutsByIds, sanitizeLastImport } from "./lib/lastImport"
 
 // Below this width "auto" layout switches to the mobile layout.
@@ -81,6 +82,10 @@ function App() {
   const [currentExercises, setCurrentExercises] = useState([])
   const [currentNote, setCurrentNote] = useState("")
   const [saveError, setSaveError] = useState("")
+  // An unsaved new workout from the browser that the open form started from (lib/workoutDraft.js),
+  // and a counter that remounts the form when the user throws the draft away.
+  const [restoredDraft, setRestoredDraft] = useState(null)
+  const [formRound, setFormRound] = useState(0)
   const [plannedExercises, setPlannedExercises] = useState([])
 
   const [view, setView] = useState("dashboard")
@@ -361,6 +366,7 @@ function App() {
 
   const resetEditing = () => {
     setSaveError("")
+    setRestoredDraft(null)
     setPlannedExercises([])
     setEditingId(null)
     setCurrentDate("")
@@ -417,6 +423,7 @@ function App() {
 
       const { data: savedWorkout, error } = result
       if (error) throw error
+      if (editingId === null) clearDraft(browserStorage(), user.userId)
 
       setWorkouts((prev) =>
         editingId === null
@@ -492,7 +499,25 @@ function App() {
       setCurrentType(today.type)
       setPlannedExercises(today.exerciseNames)
     }
+    // A workout left unsaved (reload, closed tab, closed dialog) comes back.
+    setRestoredDraft(loadDraft(browserStorage(), user.userId))
     setView("newWorkout")
+  }
+
+  // Keeps the new workout in the browser after every change; edits of saved workouts don't.
+  const userIdForDraft = user?.userId
+  const handleDraftChange = useCallback(
+    (values) => {
+      if (userIdForDraft) saveDraft(browserStorage(), userIdForDraft, values)
+    },
+    [userIdForDraft],
+  )
+
+  // Throws the draft away and starts again as today's workout (the form remounts).
+  const handleDiscardDraft = () => {
+    clearDraft(browserStorage(), user.userId)
+    setRestoredDraft(null)
+    setFormRound((n) => n + 1)
   }
 
   const handleEditWorkout = (id) => {
@@ -637,11 +662,15 @@ function App() {
   const dialog = dialogOpen && (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && closeForm()}>
       <WorkoutForm
-        key={editingId ?? "new"}
-        initialDate={currentDate}
-        initialType={currentType}
-        initialExercises={currentExercises}
-        initialNote={currentNote}
+        key={editingId ?? `new-${formRound}`}
+        initialDate={restoredDraft?.date || currentDate}
+        initialType={restoredDraft?.type ?? currentType}
+        initialExercises={restoredDraft?.exercises ?? currentExercises}
+        initialNote={restoredDraft?.note ?? currentNote}
+        onDraftChange={editingId === null ? handleDraftChange : undefined}
+        restoredDraft={restoredDraft}
+        onDiscardDraft={handleDiscardDraft}
+        focusOnMount={formRound > 0}
         units={units}
         saveError={saveError}
         history={workouts.filter((w) => w.id !== editingId)}

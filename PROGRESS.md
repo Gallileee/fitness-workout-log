@@ -1,5 +1,45 @@
 # Progress log
 
+## 2026-12-13 (41st run): an unsaved new workout survives a reload
+
+Chosen outside the next-steps list (steps 1, 3 and 4 need the owner or a phone; step 2 is a schema decision): the
+workout form is open for the whole session at the gym, and its values lived only in React state, so a phone dropping
+the background tab, a reload or a tap outside the dialog lost every exercise typed in.
+Plan: `docs/plans/2026-12-13-workout-draft.md`.
+
+Acceptance criteria:
+- A new workout (not an edit) is kept in `localStorage` (`fitness.workoutDraft.<userId>`) after each change once it
+  has an exercise or a note; emptying it removes the key. Opening the form writes nothing.
+- *Nový trénink* (desktop, the + button, *Začít …*) opens with the draft and a status line
+  *Neuložený trénink z 13. 12. ve 14:05 je zpátky.* with *Zahodit*, which starts today's workout and keeps the
+  focus in the dialog.
+- Saving removes the draft, a failed save keeps it; closing the dialog keeps it (decision: a tap outside closes it
+  too easily, and the restored form says how to throw it away).
+- A broken or foreign value in storage is ignored; storage that throws never breaks the form.
+
+Done:
+- `src/lib/workoutDraft.js`: `sanitizeDraft` (real date, known type, exercises with whole sets/reps 1–100,
+  weight 0–1000 kg, distinct ids, at most 50; note up to 2000 characters), `loadDraft`, `saveDraft`, `clearDraft`,
+  `draftRestoredText` (Czech *v* / *ve* by the hour).
+- `WorkoutForm`: `onDraftChange` (reports only values that differ from the last reported ones, starting from the
+  initial ones), `restoredDraft` + `onDiscardDraft` (the status line), `focusOnMount`.
+- `App`: loads the draft when a new workout opens, writes it for new workouts only, clears it on a successful save
+  and on *Zahodit* (the form remounts through its key).
+
+Tests: 17 new (562 in total): the storage module (round trip, per user, sanitizing, caps, throwing storage, the
+sentence) and the app on the demo client (reload brings it back, save clears it, closing keeps it and *Zahodit*
+restarts, a failed save keeps it, editing doesn't touch it, opening and reopening don't rewrite it).
+Mutation check: 9/9 killed (one survived at first: reopening a restored draft rewrote its time; a test now checks it).
+
+Verified (Node 26): `vitest run` 562/562, ESLint clean, `vite build` passes (only the existing chunk-size note).
+Browser: `vite build --mode demo` served by a scratchpad node:http script, playwright-cli on Edge at 1440×900 and
+375×812: two exercises and a note, reload, *Nový trénink* showed them with the status line; *Zahodit* emptied the
+form and the key, focus on the dialog. No horizontal scroll, no console errors or warnings.
+Own review: fixed one slip (two *Použít* buttons had lost their `btn-small` class while editing); three nits
+documented or left (see README limits).
+
+Not verified: a real phone dropping the tab (the reload in Edge stands in for it).
+
 ## 2026-12-11 (40th run): eight-week trend in the sets-per-muscle card
 
 Chosen from next step 3, second half: the card compared a week only with the one before it, so a lifter couldn't
