@@ -17,6 +17,12 @@ import { findTemplate, templateNameError, MAX_TEMPLATE_NAME } from "../lib/templ
 // The inline form for a template's name.
 function TemplateForm({ form, replaces, onName, onSubmit, onCancel }) {
   const inputId = `template-name-${String(form.id)}`
+  // While saving, the field and buttons are disabled, so the focused one loses the focus.
+  // After a failure the field takes it back: Escape (handled by the form) and a new name work.
+  const inputRef = useRef(null)
+  useEffect(() => {
+    if (form.error) inputRef.current?.focus()
+  }, [form.error])
   return (
     <form
       className="template-save"
@@ -38,6 +44,7 @@ function TemplateForm({ form, replaces, onName, onSubmit, onCancel }) {
       </label>
       <div className="template-save-row">
         <input
+          ref={inputRef}
           id={inputId}
           className="input"
           value={form.name}
