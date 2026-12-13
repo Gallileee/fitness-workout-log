@@ -1,5 +1,5 @@
 // src/components/WorkoutForm.jsx
-import { useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { exercises as exercisesDb } from "../data/exercises.js"
 import DatePicker from "./DatePicker.jsx"
 import NumberStepper from "./NumberStepper"
@@ -13,6 +13,7 @@ import { parseRepRange, suggestProgression, WEIGHT_STEP } from "../lib/progressi
 import { DEFAULT_REST_SECONDS } from "../lib/restTimer"
 import { formatWorkoutDate } from "../lib/format"
 import { DEFAULT_PLATES, defaultLoading, exerciseKey, loadingFor } from "../lib/plates"
+import { draftRestoredText } from "../lib/workoutDraft"
 
 const DEFAULT_WEIGHT = { metric: 60, imperial: 135 }
 
@@ -55,6 +56,10 @@ function exerciseError({ name, sets, reps, weight, unit }) {
 // bar, plates: for the plate calculator under the weight of plate-loaded exercises (plates in the display unit).
 // plateLoading: per-exercise loading chosen by the user ({ "leg press": "barbell" }); onPlateLoadingChange(name, loading)
 // saves a new choice (without it, the loading follows the exercise's name and can't be changed).
+// onDraftChange({ date, type, exercises, note }): called after each change of those values (not on mount),
+// so the parent can keep an unsaved new workout (lib/workoutDraft.js). restoredDraft ({ savedAt }): the
+// initial values came from such a draft; the form says so and offers onDiscardDraft.
+// focusOnMount: focus the dialog when it mounts (the form after Zahodit).
 function WorkoutForm({
   initialDate,
   initialType,
@@ -77,8 +82,17 @@ function WorkoutForm({
   plates,
   plateLoading = {},
   onPlateLoadingChange,
+  onDraftChange,
+  restoredDraft = null,
+  onDiscardDraft,
+  focusOnMount = false,
 }) {
   const id = useId()
+  // After "Zahodit" the form is a new one and the button is gone: the dialog takes the focus.
+  const dialogRef = useRef(null)
+  useEffect(() => {
+    if (focusOnMount) dialogRef.current?.focus()
+  }, [focusOnMount])
   const unit = weightUnit(units)
 
   const [date, setDate] = useState(initialDate || "")
@@ -97,6 +111,18 @@ function WorkoutForm({
   const [error, setError] = useState("")
   const [templateId, setTemplateId] = useState("")
   const template = templates.find((t) => String(t.id) === templateId) ?? null
+
+  // Reports the values only when they differ from the last reported ones, starting from the
+  // initial ones: opening the form (or a re-run of the effect) writes nothing.
+  const lastReported = useRef(null)
+  if (lastReported.current === null) lastReported.current = JSON.stringify([date, type, exercises, note])
+  useEffect(() => {
+    if (!onDraftChange) return
+    const current = JSON.stringify([date, type, exercises, note])
+    if (current === lastReported.current) return
+    lastReported.current = current
+    onDraftChange({ date, type, exercises, note })
+  }, [date, type, exercises, note, onDraftChange])
 
   const resetExerciseForm = () => {
     setExerciseName("")
@@ -219,7 +245,7 @@ function WorkoutForm({
   const title = isEditing ? "Upravit trénink" : "Nový trénink"
 
   return (
-    <div className="dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
+    <div ref={dialogRef} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
       <header className="dialog-header">
         <h2 id={`${id}-title`} className="dialog-title">
           {title}
@@ -230,6 +256,16 @@ function WorkoutForm({
       </header>
 
       <form id={`${id}-form`} className="dialog-body form" onSubmit={handleSubmit}>
+        {restoredDraft && (
+          <div className="alert draft-note">
+            <p role="status">{draftRestoredText(restoredDraft.savedAt)}</p>
+            {onDiscardDraft && (
+              <button type="button" className="btn btn-ghost btn-small" onClick={onDiscardDraft}>
+                Zahodit
+              </button>
+            )}
+          </div>
+        )}
         {templates.length > 0 && (
           <div className="template-pick">
             <div className="field">

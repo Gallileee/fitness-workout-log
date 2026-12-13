@@ -1,0 +1,102 @@
+// src/lib/workoutDraft.js
+// A new workout that isn't saved yet, kept in the browser (localStorage) so a reload,
+// a phone dropping the background tab or an accidental close doesn't lose it.
+// One draft per user; edits of saved workouts never use it. Pure functions that take
+// the storage, so they can be tested; a storage that throws (full, blocked) is ignored.
+import { WORKOUT_TYPES } from "./workoutTypes"
+
+export const MAX_DRAFT_EXERCISES = 50
+const MAX_NAME = 100
+const MAX_NOTE = 2000
+const MAX_SETS_REPS = 100
+const MAX_WEIGHT_KG = 1000
+
+export const draftKey = (userId) => `fitness.workoutDraft.${userId}`
+
+const TYPES = new Set(WORKOUT_TYPES.map((t) => t.value))
+
+// "2026-12-13" that is a real calendar day, else "".
+function validDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return ""
+  const d = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value ? value : ""
+}
+
+const wholeInRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max
+
+function sanitizeExercises(list) {
+  if (!Array.isArray(list)) return []
+  const seen = new Set()
+  const out = []
+  for (const ex of list) {
+    if (out.length >= MAX_DRAFT_EXERCISES) break
+    if (!ex || typeof ex !== "object") continue
+    const name = typeof ex.name === "string" ? ex.name.trim().slice(0, MAX_NAME) : ""
+    const sets = Number(ex.sets)
+    const reps = Number(ex.reps)
+    const weight = Number(ex.weight)
+    if (!name || !wholeInRange(sets, 1, MAX_SETS_REPS) || !wholeInRange(reps, 1, MAX_SETS_REPS)) continue
+    if (!Number.isFinite(weight) || weight < 0 || weight > MAX_WEIGHT_KG) continue
+    // The form keys its list by id, so ids must be there and distinct.
+    let id = Number.isFinite(ex.id) || (typeof ex.id === "string" && ex.id) ? ex.id : null
+    if (id === null || seen.has(id)) id = Date.now() + Math.random()
+    seen.add(id)
+    out.push({ id, name, sets, reps, weight })
+  }
+  return out
+}
+
+// { date, type, exercises, note, savedAt } or null when the value isn't a draft worth keeping
+// (no exercise and no note).
+export function sanitizeDraft(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null
+  const exercises = sanitizeExercises(value.exercises)
+  const note = typeof value.note === "string" ? value.note.slice(0, MAX_NOTE) : ""
+  if (!exercises.length && !note.trim()) return null
+  return {
+    date: validDate(value.date),
+    type: TYPES.has(value.type) ? value.type : "push",
+    exercises,
+    note,
+    savedAt: typeof value.savedAt === "string" && !Number.isNaN(Date.parse(value.savedAt)) ? value.savedAt : null,
+  }
+}
+
+export function loadDraft(storage, userId) {
+  try {
+    const raw = storage?.getItem(draftKey(userId))
+    return sanitizeDraft(raw ? JSON.parse(raw) : null)
+  } catch {
+    return null
+  }
+}
+
+// Stores the form's values; an empty form removes the draft. Returns what was stored, or null.
+export function saveDraft(storage, userId, { date, type, exercises, note }, { at = new Date().toISOString() } = {}) {
+  const draft = sanitizeDraft({ date, type, exercises, note, savedAt: at })
+  try {
+    if (draft) storage?.setItem(draftKey(userId), JSON.stringify(draft))
+    else storage?.removeItem(draftKey(userId))
+    return draft
+  } catch {
+    return null
+  }
+}
+
+export function clearDraft(storage, userId) {
+  try {
+    storage?.removeItem(draftKey(userId))
+  } catch {
+    // The draft stays; the next save of the form replaces it.
+  }
+}
+
+// "Neuložený trénink z 13. 12. ve 14:05 je zpátky." (Czech "ve" before 2–4, 12–14 and 20–23 hours: "ve 14:05", "v 9:30").
+export function draftRestoredText(savedAt) {
+  const at = savedAt ? new Date(savedAt) : null
+  if (!at || Number.isNaN(at.getTime())) return "Neuložený trénink je zpátky."
+  const h = at.getHours()
+  const time = `${h}:${String(at.getMinutes()).padStart(2, "0")}`
+  const prep = [2, 3, 4, 12, 13, 14, 20, 21, 22, 23].includes(h) ? "ve" : "v"
+  return `Neuložený trénink z ${at.getDate()}. ${at.getMonth() + 1}. ${prep} ${time} je zpátky.`
+}

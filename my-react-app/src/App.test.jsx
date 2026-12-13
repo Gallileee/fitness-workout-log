@@ -835,3 +835,103 @@ async function renderAppMobile() {
   await new Promise((r) => setTimeout(r, 0))
   return user
 }
+
+describe("an unsaved new workout (draft)", () => {
+  const DRAFT_KEY = "fitness.workoutDraft.demo-user"
+
+  async function startDraft(user, note = "tab dropped") {
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    const form = within(screen.getByRole("dialog"))
+    await user.selectOptions(form.getByLabelText("Typ tréninku"), "push")
+    await user.selectOptions(form.getByLabelText("Cvik"), "Bench Press (Barbell)")
+    await user.click(form.getByRole("button", { name: "Přidat cvik" }))
+    await user.type(form.getByLabelText("Poznámka"), note)
+    return form
+  }
+
+  test("is kept in the browser and comes back after a reload", async () => {
+    let user = await renderApp()
+    await startDraft(user)
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY))).toMatchObject({ type: "push", note: "tab dropped" })
+
+    cleanup() // the tab is gone; localStorage stays
+    user = await renderApp()
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    const form = within(screen.getByRole("dialog"))
+    expect(form.getByRole("status").textContent).toMatch(/^Neuložený trénink z \d+\. \d+\. ve? \d+:\d{2} je zpátky\./)
+    expect(within(form.getByRole("region", { name: "Cviky v tréninku" })).getByText("Bench Press (Barbell)")).toBeTruthy()
+    expect(form.getByLabelText("Poznámka").value).toBe("tab dropped")
+    expect(form.getByLabelText("Typ tréninku").value).toBe("push")
+
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
+  })
+
+  test("survives closing the dialog, and Zahodit starts today's workout again", async () => {
+    const user = await renderApp()
+    let form = await startDraft(user)
+    await user.click(form.getByRole("button", { name: "Zrušit" }))
+    expect(localStorage.getItem(DRAFT_KEY)).not.toBeNull()
+
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    form = within(screen.getByRole("dialog"))
+    expect(form.getByLabelText("Poznámka").value).toBe("tab dropped")
+    await user.click(form.getByRole("button", { name: "Zahodit" }))
+
+    form = within(screen.getByRole("dialog"))
+    expect(form.queryByRole("status")).toBeNull()
+    expect(form.getByText("Zatím žádný cvik.")).toBeTruthy()
+    expect(form.getByLabelText("Poznámka").value).toBe("")
+    expect(form.getByLabelText("Datum").value).toBe(toIsoDate(new Date()))
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
+    // The fresh form is the focus target, so a keyboard user isn't left on a removed button.
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true)
+  })
+
+  test("a failed save keeps the draft", async () => {
+    const user = await renderApp()
+    const form = await startDraft(user)
+    failTable("workouts", "offline")
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    expect(form.getByRole("alert").textContent).toMatch(/offline/)
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)).note).toBe("tab dropped")
+  })
+
+  test("editing a saved workout neither reads nor writes the draft", async () => {
+    const user = await renderApp()
+    await startDraft(user, "my draft")
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zrušit" }))
+    const before = localStorage.getItem(DRAFT_KEY)
+
+    await user.click(screen.getAllByRole("button", { name: /^Upravit trénink/ })[0])
+    const form = within(screen.getByRole("dialog"))
+    expect(form.queryByRole("status")).toBeNull()
+    expect(form.getByLabelText("Poznámka").value).not.toBe("my draft")
+    await user.type(form.getByLabelText("Poznámka"), " edited")
+    expect(localStorage.getItem(DRAFT_KEY)).toBe(before)
+  })
+
+  test("opening the form writes nothing until something changes", async () => {
+    const user = await renderApp()
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
+  })
+
+  test("reopening a restored draft doesn't rewrite it (its time stays)", async () => {
+    const stored = JSON.stringify({
+      date: "2026-12-01",
+      type: "legs",
+      exercises: [{ id: 1, name: "Squat (Barbell Back)", sets: 5, reps: 5, weight: 100 }],
+      note: "",
+      savedAt: "2026-12-01T09:30:00.000Z",
+    })
+    localStorage.setItem(DRAFT_KEY, stored)
+    const user = await renderApp()
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    const form = within(screen.getByRole("dialog"))
+    expect(form.getByLabelText("Datum").value).toBe("2026-12-01")
+    expect(form.getByLabelText("Typ tréninku").value).toBe("legs")
+    expect(localStorage.getItem(DRAFT_KEY)).toBe(stored)
+  })
+})

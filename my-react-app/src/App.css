@@ -696,6 +696,23 @@ textarea.input {
   color: #bbf7d0;
 }
 
+/* A restored unsaved workout at the top of the form: the sentence, then Zahodit at the end of the row. */
+.draft-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.draft-note p {
+  margin: 0;
+}
+
+.draft-note .btn {
+  flex: none;
+}
+
 /* CSV import in Settings: the buttons, then the result under them. */
 .import-actions {
   display: flex;
