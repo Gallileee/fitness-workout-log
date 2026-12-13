@@ -227,6 +227,9 @@ describe("WorkoutList: saving as a template", () => {
     await user.click(screen.getByRole("button", { name: "Uložit" }))
     expect((await screen.findByRole("alert")).textContent).toBe("Šablonu se nepodařilo uložit: Failed to fetch")
     expect(screen.getByLabelText("Název šablony").value).toBe("Push")
+    // The disabled submit button lost the focus while saving; the name field gets it back,
+    // so Escape (handled by the form) and typing a new name work.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Název šablony")))
 
     await user.keyboard("{Escape}")
     expect(screen.queryByLabelText("Název šablony")).toBeNull()

@@ -40,6 +40,13 @@ documented or left (see README limits).
 
 Not verified: a real phone dropping the tab (the reload in Edge stands in for it).
 
+After the merge, main CI failed once in `WorkoutList` (*a failed save keeps the form with the error; Escape closes
+it*), a test this change didn't touch. Root cause: saving disables the template name field and buttons, so the focused
+*Uložit* loses the focus, and nothing gave it back after the error; Escape then went to `<body>`, not the form. jsdom 31
+only sometimes applies that, hence the flake; in a browser Escape did nothing after a failed template save. Fixed in a
+follow-up PR: the field takes the focus back when the error shows; the test now checks the focus (it failed every time
+before the fix).
+
 ## 2026-12-11 (40th run): eight-week trend in the sets-per-muscle card
 
 Chosen from next step 3, second half: the card compared a week only with the one before it, so a lifter couldn't
