@@ -1,5 +1,35 @@
 # Progress log
 
+## 2026-12-18 (42nd run): a new workout saved with no signal is queued, not lost
+
+Chosen from the roadmap's next idea after the draft (41st run): in the gym the signal often drops, and saving then
+showed an error and left the lifter holding the dialog open until the connection came back.
+Plan: `docs/plans/2026-12-18-offline-save.md`.
+
+Done:
+- `src/lib/pendingWorkouts.js`: `isNetworkError` (offline flag or the fetch failure messages of Chrome, Firefox,
+  Safari and Node), `loadPending`/`addPending`/`removePending` (sanitized with the draft's rules, real date and id
+  required, at most 20, same id replaces), `pendingRow`, `pendingText` (Czech plural).
+- `App`: a new workout gets `crypto.randomUUID()` as its id (skipped where it doesn't exist, plain http); a network
+  failure queues it, clears the draft and closes the dialog; the queue is merged into the loaded list (also when
+  loading fails) and sent oldest first with `upsert(..., { onConflict: "id", ignoreDuplicates: true })` after
+  loading, on `online` and on *Odeslat teď*, one run at a time, skipped while `navigator.onLine` is false.
+- `WorkoutList` and `TodayCard`: *Čeká na připojení*, no edit/delete/template actions for a queued workout.
+- Demo client: `insert` keeps an id the row brings, like PostgREST.
+- One existing test changed on purpose: *when saving fails, the form stays open* used *Failed to fetch*, which now
+  queues; it uses a server error instead.
+
+Tests: 22 new (584 in total). Mutation check: 16/17 killed; the survivor is the defensive `pending` guard in
+`handleEditWorkout`, which no button can reach any more.
+
+Verified (Node 26): `vitest run` 584/584, ESLint clean, `vite build --mode demo` OK. Browser: playwright-cli on Edge,
+demo build, a queued workout with `navigator.onLine` stubbed to false at 1440×900 and 375×812 (line and mark shown,
+no actions on the card, week plan counts it, no horizontal scroll, 44 px button), then `online`: sent, queue key
+removed, edit button back, 0 console errors or warnings.
+
+Not verified: a real phone losing signal against the live Supabase project (the demo client has no network, so the
+failure path was driven by tests and the reconnect by a stubbed `onLine`).
+
 ## 2026-12-13 (41st run): an unsaved new workout survives a reload
 
 Chosen outside the next-steps list (steps 1, 3 and 4 need the owner or a phone; step 2 is a schema decision): the
@@ -1271,3 +1301,5 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
    to the select, or a trend of all ten muscles at once as a small table.
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.
+5. Offline queue follow-ups: a way to throw away a queued workout the server refuses, and queueing edits; a service
+   worker so the app itself opens with no signal.
