@@ -1030,6 +1030,34 @@ describe("saving a new workout with no connection", () => {
     expect(localStorage.getItem(QUEUE_KEY)).toBeNull()
   })
 
+  const queuedItem = (id, note) => ({
+    id,
+    date: "2026-11-03",
+    type: "pull",
+    exercises: [{ id: 1, name: "Deadlift (Barbell)", sets: 3, reps: 5, weight: 120 }],
+    note,
+    queuedAt: "2026-11-03T18:00:00.000Z",
+  })
+
+  test("a queue left from an earlier visit is sent as soon as the workouts load", async () => {
+    const id = "00000000-0000-4000-8000-000000000001"
+    localStorage.setItem(QUEUE_KEY, JSON.stringify([queuedItem(id, "left from yesterday")]))
+    await renderApp()
+    await waitFor(() => expect(localStorage.getItem(QUEUE_KEY)).toBeNull())
+    expect((await serverRows("left from yesterday")).map((w) => w.id)).toEqual([id])
+    expect(screen.queryByText("Čeká na připojení")).toBeNull()
+  })
+
+  test("a queued workout the server already has is listed once", async () => {
+    const id = "00000000-0000-4000-8000-000000000002"
+    await supabase.from("workouts").insert({ ...queuedItem(id, "already there"), user_id: "demo-user" })
+    localStorage.setItem(QUEUE_KEY, JSON.stringify([queuedItem(id, "already there")]))
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+    await renderApp()
+    expect(screen.getAllByText("already there")).toHaveLength(1)
+    expect(screen.queryByText("Čeká na připojení")).toBeNull()
+  })
+
   test("a new workout saved online keeps the id made in the browser", async () => {
     const user = await renderApp()
     const form = await fillNewWorkout(user, "online id")
