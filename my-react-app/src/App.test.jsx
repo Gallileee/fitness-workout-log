@@ -1058,6 +1058,20 @@ describe("saving a new workout with no connection", () => {
     expect(screen.queryByText("Čeká na připojení")).toBeNull()
   })
 
+  test("without crypto.randomUUID (plain http) a new workout still saves, with the database's id", async () => {
+    const original = globalThis.crypto.randomUUID
+    Object.defineProperty(globalThis.crypto, "randomUUID", { value: undefined, configurable: true })
+    try {
+      const user = await renderApp()
+      const form = await fillNewWorkout(user, "plain http")
+      await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+      expect(screen.queryByRole("dialog")).toBeNull()
+      expect(await serverRows("plain http")).toHaveLength(1)
+    } finally {
+      Object.defineProperty(globalThis.crypto, "randomUUID", { value: original, configurable: true })
+    }
+  })
+
   test("a new workout saved online keeps the id made in the browser", async () => {
     const user = await renderApp()
     const form = await fillNewWorkout(user, "online id")

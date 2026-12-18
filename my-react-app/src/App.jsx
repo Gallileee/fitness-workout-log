@@ -457,7 +457,9 @@ function App() {
     setSaveError("")
     const payload = {
       // A new workout gets its id here, so a retry after a lost connection can't save it twice.
-      ...(editingId === null ? { id: crypto.randomUUID() } : {}),
+      // randomUUID exists only on https and localhost; without it the database makes the id
+      // (and the workout can't be queued).
+      ...(editingId === null && globalThis.crypto?.randomUUID ? { id: globalThis.crypto.randomUUID() } : {}),
       user_id: user.userId,
       date,
       type,
@@ -590,7 +592,7 @@ function App() {
 
   const handleEditWorkout = (id) => {
     const workout = workouts.find((w) => w.id === id)
-    if (!workout) return
+    if (!workout || workout.pending) return
     setEditingId(id)
     setCurrentDate(workout.date || "")
     setCurrentType(workout.type || "push")

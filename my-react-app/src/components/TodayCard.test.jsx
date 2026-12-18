@@ -35,6 +35,13 @@ describe("TodayCard", () => {
     expect(screen.queryByRole("button", { name: /^Začít/ })).toBeNull()
   })
 
+  test("a workout waiting for a connection says so and can't be edited yet", () => {
+    const workouts = [{ id: "q1", pending: true, date: "2026-11-02", type: "push", exercises: [{ id: 1, name: "Dips", sets: 3, reps: 10 }] }]
+    render(<TodayCard today={today} workouts={workouts} units="metric" onEdit={() => {}} onStart={() => {}} />)
+    expect(screen.getByText("Čeká na připojení")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Upravit" })).toBeNull()
+  })
+
   test("lists today's exercises and opens the workout for editing", async () => {
     const onEdit = vi.fn()
     const workouts = [
