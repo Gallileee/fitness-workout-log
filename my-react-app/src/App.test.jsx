@@ -1032,7 +1032,7 @@ describe("saving a new workout with no connection", () => {
 
   const queuedItem = (id, note) => ({
     id,
-    date: "2026-11-03",
+    date: toIsoDate(new Date()), // on the list's first page
     type: "pull",
     exercises: [{ id: 1, name: "Deadlift (Barbell)", sets: 3, reps: 5, weight: 120 }],
     note,
