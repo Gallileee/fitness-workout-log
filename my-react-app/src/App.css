@@ -3086,3 +3086,9 @@ button.muscles-name[aria-pressed="true"] {
     transition: none;
   }
 }
+
+/* A workout saved with no connection, waiting to be sent (lib/pendingWorkouts.js). */
+.workout-pending {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}

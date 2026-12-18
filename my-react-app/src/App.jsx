@@ -37,6 +37,7 @@ import { loadTemplates, saveTemplate, deleteTemplate, templateFromWorkout, templ
 import { browserCopyIsFromAccount, createSerialQueue, saveExerciseMuscle, syncExerciseMuscles, withEdits } from "./lib/exerciseMusclesStore"
 import { exerciseKey } from "./lib/plates"
 import { loadDraft, saveDraft, clearDraft } from "./lib/workoutDraft"
+import { addPending, isNetworkError, loadPending, pendingRow, pendingText, removePending } from "./lib/pendingWorkouts"
 import { loadLastImport, saveLastImport, clearLastImport, presentImportIds, deleteWorkoutsByIds, sanitizeLastImport } from "./lib/lastImport"
 
 // Below this width "auto" layout switches to the mobile layout.
@@ -55,6 +56,14 @@ const DESKTOP_NAV = [
   { page: "overview", label: "Přehled", icon: "home" },
   { page: "settings", label: "Nastavení", icon: "settings" },
 ]
+
+// Queued workouts (lib/pendingWorkouts.js) first, marked `pending`, then the loaded ones;
+// one the server already has isn't shown twice.
+function withPending(loaded, queue, userId) {
+  const ids = new Set(loaded.map((w) => String(w.id)))
+  const waiting = queue.filter((w) => !ids.has(w.id)).map((w) => ({ ...pendingRow(w), user_id: userId, pending: true }))
+  return [...waiting, ...loaded]
+}
 
 // The last signed-in user from localStorage, so a reload shows the dashboard
 // straight away. Read once when App mounts (not in an effect, which would render
@@ -82,6 +91,9 @@ function App() {
   const [currentExercises, setCurrentExercises] = useState([])
   const [currentNote, setCurrentNote] = useState("")
   const [saveError, setSaveError] = useState("")
+  // Sending the queue of workouts saved with no connection: { busy, error }.
+  const [pendingSync, setPendingSync] = useState({ busy: false, error: "" })
+  const syncingRef = useRef(false)
   // An unsaved new workout from the browser that the open form started from (lib/workoutDraft.js),
   // and a counter that remounts the form when the user throws the draft away.
   const [restoredDraft, setRestoredDraft] = useState(null)
@@ -203,6 +215,47 @@ function App() {
     localStorage.removeItem("user")
   }
 
+  // Sends the workouts saved with no connection, oldest first, one run at a time. Each has
+  // its id from the browser, so one that reached the server earlier isn't saved twice
+  // (ignoreDuplicates). Stops at the first failure; a lost connection says nothing (the
+  // list still marks them), a refusal shows the server's message.
+  const userIdForSync = user?.userId
+  const syncPending = useCallback(async () => {
+    if (!userIdForSync || syncingRef.current) return
+    if (globalThis.navigator?.onLine === false) return
+    const storage = browserStorage()
+    const queue = loadPending(storage, userIdForSync)
+    if (!queue.length) return
+    syncingRef.current = true
+    setPendingSync({ busy: true, error: "" })
+    let message = ""
+    try {
+      for (const item of [...queue].reverse()) {
+        const row = { ...pendingRow(item), user_id: userIdForSync }
+        const { data, error } = await supabase
+          .from("workouts")
+          .upsert(row, { onConflict: "id", ignoreDuplicates: true })
+          .select()
+        if (error) throw error
+        // A duplicate gives no row back; the server's copy is the one we sent.
+        const saved = data?.[0] ?? row
+        removePending(storage, userIdForSync, item.id)
+        setWorkouts((prev) => prev.map((w) => (w.id === item.id ? saved : w)))
+      }
+    } catch (err) {
+      if (!isNetworkError(err)) message = "Nepovedlo se odeslat trénink: " + (err?.message || "neznámá chyba")
+    } finally {
+      syncingRef.current = false
+      setPendingSync({ busy: false, error: message })
+    }
+  }, [userIdForSync])
+
+  // Send the queue whenever the connection comes back (and after the workouts load, above).
+  useEffect(() => {
+    window.addEventListener("online", syncPending)
+    return () => window.removeEventListener("online", syncPending)
+  }, [syncPending])
+
   // LOAD WORKOUTS
   useEffect(() => {
     if (!user) return
@@ -220,9 +273,12 @@ function App() {
           .order("date", { ascending: false })
 
         if (error) throw error
-        if (!cancelled) setWorkouts(data || [])
+        if (!cancelled) setWorkouts(withPending(data || [], loadPending(browserStorage(), user.userId), user.userId))
+        if (!cancelled) syncPending()
       } catch (err) {
         console.error("Chyba při načítání:", err)
+        // With no connection the queued workouts are still the user's latest ones.
+        if (!cancelled) setWorkouts(withPending([], loadPending(browserStorage(), user.userId), user.userId))
         if (!cancelled) setLoadError("Nepovedlo se načíst tréninky: " + (err?.message || "neznámá chyba"))
       } finally {
         if (!cancelled) setLoading(false)
@@ -233,7 +289,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [user, loadAttempt])
+  }, [user, loadAttempt, syncPending])
 
   // LOAD TEMPLATES
   useEffect(() => {
@@ -400,6 +456,8 @@ function App() {
   const handleSave = async ({ date, type, exercises, note }) => {
     setSaveError("")
     const payload = {
+      // A new workout gets its id here, so a retry after a lost connection can't save it twice.
+      ...(editingId === null ? { id: crypto.randomUUID() } : {}),
       user_id: user.userId,
       date,
       type,
@@ -433,6 +491,16 @@ function App() {
       resetEditing()
       return true
     } catch (err) {
+      // No connection: keep a new workout in the browser and send it later (syncPending).
+      if (editingId === null && isNetworkError(err)) {
+        const queued = addPending(browserStorage(), user.userId, payload)
+        if (queued) {
+          clearDraft(browserStorage(), user.userId)
+          setWorkouts((prev) => withPending(prev.filter((w) => w.id !== queued.id), [queued], user.userId))
+          resetEditing()
+          return true
+        }
+      }
       console.error("Chyba při ukládání:", err)
       setSaveError("Nepovedlo se uložit trénink: " + err.message)
       return false
@@ -569,6 +637,7 @@ function App() {
 
   // --- building blocks shared by both layouts ---
 
+  const pendingCount = workouts.filter((w) => w.pending).length
   const listCount = filtersActive ? `${filteredWorkouts.length} z ${workouts.length}` : `${workouts.length}`
 
   const statsSummary = (
@@ -600,6 +669,19 @@ function App() {
           >
             Zkusit znovu
           </button>
+        </div>
+      )}
+      {pendingCount > 0 && (
+        <div className="alert load-error pending-sync" role="status">
+          <span>{pendingText(pendingCount)}</span>
+          <button className="btn btn-secondary btn-small" type="button" onClick={syncPending} disabled={pendingSync.busy}>
+            {pendingSync.busy ? "Odesílám…" : "Odeslat teď"}
+          </button>
+        </div>
+      )}
+      {pendingCount > 0 && pendingSync.error && (
+        <div className="alert alert-error load-error" role="alert">
+          {pendingSync.error}
         </div>
       )}
       <WorkoutList
