@@ -207,8 +207,10 @@ function WorkoutList({
               <div className="workout-meta">
                 <span className="workout-date">{formatWorkoutDate(w.date)}</span>
                 <span className={`pill pill-${w.type || "other"}`}>{workoutTypeLabel(w.type)}</span>
+                {w.pending && <span className="workout-pending">Čeká na připojení</span>}
               </div>
-              <div className="workout-actions">
+              {/* A queued workout isn't in the database yet: nothing to edit, delete or copy. */}
+              {!w.pending && <div className="workout-actions">
                 {onSaveTemplate && (w.exercises || []).length > 0 && (
                   <button
                     ref={(el) => {
@@ -251,7 +253,7 @@ function WorkoutList({
                 >
                   <Icon name="trash" size={18} />
                 </button>
-              </div>
+              </div>}
             </div>
 
             {asking && (

@@ -618,16 +618,17 @@ describe("App", () => {
   test("when saving fails, the form stays open with the error and the entered data", async () => {
     const user = await renderApp()
     const form = await fillNewWorkout(user, "Must not get lost")
-    failTable("workouts", "Failed to fetch")
+    // A refusal from the server (a lost connection queues the workout instead, see below).
+    failTable("workouts", "Server error 500")
 
     await user.click(form.getByRole("button", { name: "Uložit trénink" }))
 
     expect(screen.getByRole("dialog")).toBeTruthy()
-    expect((await form.findByRole("alert")).textContent).toContain("Failed to fetch")
+    expect((await form.findByRole("alert")).textContent).toContain("Server error 500")
     expect(form.getByLabelText("Poznámka").value).toBe("Must not get lost")
     expect(form.getByText("Cviky v tréninku (1)")).toBeTruthy()
 
-    // Once the connection is back, saving the same form works.
+    // Once the server works again, saving the same form works.
     vi.mocked(supabase.from).mockRestore()
     await user.click(form.getByRole("button", { name: "Uložit trénink" }))
     expect(screen.queryByRole("dialog")).toBeNull()
@@ -933,5 +934,149 @@ describe("an unsaved new workout (draft)", () => {
     expect(form.getByLabelText("Datum").value).toBe("2026-12-01")
     expect(form.getByLabelText("Typ tréninku").value).toBe("legs")
     expect(localStorage.getItem(DRAFT_KEY)).toBe(stored)
+  })
+})
+
+describe("saving a new workout with no connection", () => {
+  const QUEUE_KEY = "fitness.pendingWorkouts.demo-user"
+  const queued = () => JSON.parse(localStorage.getItem(QUEUE_KEY) ?? "[]")
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function saveOffline(user, note) {
+    const form = await fillNewWorkout(user, note)
+    failTable("workouts", "TypeError: Failed to fetch")
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    return form
+  }
+
+  async function serverRows(note) {
+    const { data } = await supabase.from("workouts").select("*").eq("user_id", "demo-user")
+    return data.filter((w) => w.note === note)
+  }
+
+  test("queues it, closes the dialog, clears the draft and lists it as waiting", async () => {
+    const user = await renderApp()
+    await saveOffline(user, "no signal 1")
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(localStorage.getItem("fitness.workoutDraft.demo-user")).toBeNull()
+    expect(queued()).toHaveLength(1)
+    expect(queued()[0]).toMatchObject({ date: "2026-11-02", type: "push", note: "no signal 1" })
+    expect(queued()[0].id).toMatch(/^[0-9a-f-]{36}$/)
+
+    expect(screen.getByText("1 trénink čeká na připojení.")).toBeTruthy()
+    const card = screen.getByText("Čeká na připojení").closest("li")
+    expect(within(card).queryByRole("button", { name: /^Upravit trénink/ })).toBeNull()
+    expect(within(card).queryByRole("button", { name: /^Smazat trénink/ })).toBeNull()
+    expect(within(card).queryByRole("button", { name: /jako šablonu$/ })).toBeNull()
+  })
+
+  test("stays listed after a reload, and is sent once when the connection is back", async () => {
+    let user = await renderApp()
+    await saveOffline(user, "no signal 2")
+    const id = queued()[0].id
+
+    cleanup() // the tab is gone, the queue stays
+    vi.restoreAllMocks()
+    // Back with the list loaded, but the browser still says it's offline: nothing is sent.
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+    await renderApp()
+    expect(await screen.findByText("1 trénink čeká na připojení.")).toBeTruthy()
+    expect(screen.getByText("Čeká na připojení")).toBeTruthy()
+    expect(await serverRows("no signal 2")).toEqual([])
+
+    onLine.mockReturnValue(true)
+    window.dispatchEvent(new Event("online"))
+    await waitFor(() => expect(screen.queryByText("Čeká na připojení")).toBeNull())
+    expect(screen.queryByText(/čeká na připojení\./)).toBeNull()
+    expect(localStorage.getItem(QUEUE_KEY)).toBeNull()
+    const rows = await serverRows("no signal 2")
+    expect(rows.map((w) => w.id)).toEqual([id])
+  })
+
+  test("a workout that reached the server before the answer was lost isn't saved twice", async () => {
+    const user = await renderApp()
+    await saveOffline(user, "no signal 3")
+    const [item] = queued()
+    // The request did arrive; only its answer was lost.
+    await supabase.from("workouts").insert({ ...item, user_id: "demo-user" })
+
+    vi.restoreAllMocks()
+    await user.click(screen.getByRole("button", { name: "Odeslat teď" }))
+    await waitFor(() => expect(localStorage.getItem(QUEUE_KEY)).toBeNull())
+    expect(await serverRows("no signal 3")).toHaveLength(1)
+    expect(screen.getAllByText("no signal 3")).toHaveLength(1)
+  })
+
+  test("a send the server refuses stays queued and says why", async () => {
+    const user = await renderApp()
+    await saveOffline(user, "no signal 4")
+    vi.restoreAllMocks()
+    failTable("workouts", "new row violates row-level security policy")
+    await user.click(screen.getByRole("button", { name: "Odeslat teď" }))
+    expect((await screen.findByRole("alert")).textContent).toMatch(/row-level security/)
+    expect(queued()).toHaveLength(1)
+    expect(screen.getByText("Čeká na připojení")).toBeTruthy()
+  })
+
+  test("an error from the server (not the connection) keeps today's behaviour", async () => {
+    const user = await renderApp()
+    const form = await fillNewWorkout(user, "refused")
+    failTable("workouts", "value too long")
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    expect(form.getByRole("alert").textContent).toMatch(/value too long/)
+    expect(localStorage.getItem(QUEUE_KEY)).toBeNull()
+  })
+
+  const queuedItem = (id, note) => ({
+    id,
+    date: toIsoDate(new Date()), // on the list's first page
+    type: "pull",
+    exercises: [{ id: 1, name: "Deadlift (Barbell)", sets: 3, reps: 5, weight: 120 }],
+    note,
+    queuedAt: "2026-11-03T18:00:00.000Z",
+  })
+
+  test("a queue left from an earlier visit is sent as soon as the workouts load", async () => {
+    const id = "00000000-0000-4000-8000-000000000001"
+    localStorage.setItem(QUEUE_KEY, JSON.stringify([queuedItem(id, "left from yesterday")]))
+    await renderApp()
+    await waitFor(() => expect(localStorage.getItem(QUEUE_KEY)).toBeNull())
+    expect((await serverRows("left from yesterday")).map((w) => w.id)).toEqual([id])
+    expect(screen.queryByText("Čeká na připojení")).toBeNull()
+  })
+
+  test("a queued workout the server already has is listed once", async () => {
+    const id = "00000000-0000-4000-8000-000000000002"
+    await supabase.from("workouts").insert({ ...queuedItem(id, "already there"), user_id: "demo-user" })
+    localStorage.setItem(QUEUE_KEY, JSON.stringify([queuedItem(id, "already there")]))
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+    await renderApp()
+    expect(screen.getAllByText("already there")).toHaveLength(1)
+    expect(screen.queryByText("Čeká na připojení")).toBeNull()
+  })
+
+  test("without crypto.randomUUID (plain http) a new workout still saves, with the database's id", async () => {
+    const original = globalThis.crypto.randomUUID
+    Object.defineProperty(globalThis.crypto, "randomUUID", { value: undefined, configurable: true })
+    try {
+      const user = await renderApp()
+      const form = await fillNewWorkout(user, "plain http")
+      await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+      expect(screen.queryByRole("dialog")).toBeNull()
+      expect(await serverRows("plain http")).toHaveLength(1)
+    } finally {
+      Object.defineProperty(globalThis.crypto, "randomUUID", { value: original, configurable: true })
+    }
+  })
+
+  test("a new workout saved online keeps the id made in the browser", async () => {
+    const user = await renderApp()
+    const form = await fillNewWorkout(user, "online id")
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    const [row] = await serverRows("online id")
+    expect(String(row.id)).toMatch(/^[0-9a-f-]{36}$/)
   })
 })

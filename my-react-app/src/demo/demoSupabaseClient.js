@@ -124,7 +124,7 @@ function query(table) {
   function run() {
     if (state.action === "insert") {
       // Like PostgREST, insert takes one row or an array of rows.
-      const inserted = [state.payload].flat().map((payload) => ({ ...payload, id: nextId++ }))
+      const inserted = [state.payload].flat().map((payload) => ({ id: nextId++, ...payload }))
       setRows([...inserted, ...rows()])
       return ok(state.single ? inserted[0] : inserted)
     }
