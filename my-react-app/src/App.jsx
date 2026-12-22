@@ -140,7 +140,7 @@ function App() {
   const [lastImportState, setLastImportState] = useState({ userId: null, record: null })
   // Muscles assigned by hand live in the account (lib/exerciseMusclesStore.js), with
   // preferences.exerciseMuscles as the browser's copy. For the signed-in user:
-  // { status: "loading" | "account" | "local", edits made while loading, save queue }.
+  // { userId, status: "loading" | "account" | "local", edits made before "account", save queue }.
   const musclesSyncRef = useRef(null)
 
   const [preferences, setPreferences] = useState(() => loadPreferences(browserStorage()))
@@ -355,7 +355,10 @@ function App() {
     if (!user) return
     const userId = user.userId
     let cancelled = false
-    const sync = { status: "loading", edits: {}, enqueue: createSerialQueue() }
+    // Choices made while the account couldn't be reached are saved to it now.
+    const previous = musclesSyncRef.current
+    const unsaved = previous?.userId === userId && previous.status !== "account" ? previous.edits : {}
+    const sync = { userId, status: "loading", edits: unsaved, enqueue: createSerialQueue() }
     musclesSyncRef.current = sync
     const storage = browserStorage()
     requireSession(supabase, userId)
@@ -363,6 +366,11 @@ function App() {
       .then((map) => {
         if (cancelled) return
         sync.status = "account"
+        for (const [name, muscle] of Object.entries(unsaved)) {
+          sync
+            .enqueue(() => saveExerciseMuscle(supabase, userId, name, muscle))
+            .catch((err) => console.warn("Přiřazení partie se do účtu neuložilo:", err))
+        }
         setPreferences((p) => ({ ...p, exerciseMuscles: withEdits(map, sync.edits) }))
       })
       .catch((err) => {
@@ -372,17 +380,17 @@ function App() {
       })
     return () => {
       cancelled = true
-      if (musclesSyncRef.current === sync) musclesSyncRef.current = null
     }
   }, [user, musclesAttempt])
 
   // A muscle chosen in the card ("" undoes it): kept in the browser at once and saved to
-  // the account in order, unless the account couldn't be loaded.
+  // the account in order; if the account couldn't be loaded, once it is.
   const handleAssignMuscle = (name, muscle) => {
     setPreferences((p) => ({ ...p, exerciseMuscles: withExerciseMuscle(p.exerciseMuscles, name, muscle) }))
     const sync = musclesSyncRef.current
-    if (!user || !sync || sync.status === "local") return
-    if (sync.status === "loading") sync.edits = { ...sync.edits, [exerciseKey(name)]: muscle }
+    if (!user || !sync) return
+    if (sync.status !== "account") sync.edits = { ...sync.edits, [exerciseKey(name)]: muscle }
+    if (sync.status === "local") return
     const userId = user.userId
     sync
       .enqueue(() => saveExerciseMuscle(supabase, userId, name, muscle))

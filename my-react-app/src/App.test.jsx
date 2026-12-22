@@ -397,6 +397,22 @@ describe("App", () => {
       expect(localStorage.getItem(SYNCED_KEY)).toBeNull()
     })
 
+    test("a choice made while the account can't be reached is saved once the connection is back", async () => {
+      workoutId = await logTodayWith("Prowler Push")
+      localStorage.setItem(SYNCED_KEY, "demo-user")
+      failTable("exercise_muscles", "Failed to fetch")
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+      const user = await renderApp()
+      await user.click(screen.getByRole("tab", { name: "Partie" }))
+      await waitFor(() => expect(warn).toHaveBeenCalled())
+      await user.selectOptions(screen.getByRole("combobox", { name: "Partie pro Prowler Push" }), "quads")
+
+      vi.mocked(supabase.from).mockRestore()
+      window.dispatchEvent(new Event("online"))
+      await waitFor(async () => expect(await accountMuscles()).toEqual({ "prowler push": "quads" }))
+      expect(manualText()).toContain("Prowler Push: Kvadricepsy")
+    })
+
     test("a save that fails is only warned about; the choice stays", async () => {
       workoutId = await logTodayWith("Prowler Push")
       const user = await renderApp()

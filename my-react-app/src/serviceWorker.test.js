@@ -166,7 +166,7 @@ describe("opening the app offline", () => {
       ["/rest/v1/workouts"],
       ["/auth/v1/user"],
       ["/api/login"],
-      ["/", { method: "POST" }],
+      ["/", { method: "POST", mode: "navigate" }],
       ["/icon.svg?x=1"],
       ["/another-app/", page],
     ]) {

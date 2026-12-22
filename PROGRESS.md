@@ -1,5 +1,39 @@
 # Progress log
 
+## 2026-12-22 (43rd run): the app opens with no signal, and a refused workout can be thrown away
+
+Chosen from next step 5. The queue (42nd run) only helped while the page was already open.
+Plan: `docs/plans/2026-12-22-offline-app.md`.
+
+Done:
+- `public/sw.js` (replaces `rest-sw.js`, also in browsers that have it) and `appShellPlugin.js`: the built page,
+  scripts, styles and icon are saved at install; only those files are ever answered or stored. All files or
+  nothing, also when the page and the files come from two deploys.
+- `lib/appUpdate.js`: a new version waits and is offered (*Načíst novou verzi*), never over an open form, a running
+  rest or the five minutes after them. Another tab isn't reloaded, only offered the same.
+- `lib/session.js`: an access token that expired and can't be renewed offline used to sign the lifter out (supabase-js
+  reports no session), so the app would have opened on the login page. Loads and saves now check the session
+  first, so nothing goes out with the anonymous key. Signing out works offline.
+- What failed to load for lack of a connection loads when it comes back. After a failed load the plan can't be
+  edited: it shows the default one, and saving it would have replaced the real one.
+- Queue: a refused workout (400, 403, 409, 413, 422) keeps the server's reason, no longer blocks the ones after it, and
+  has *Zahodit*. A full queue refuses the 21st workout instead of silently dropping the oldest.
+- Hand-assigned muscles chosen while the account can't be reached are saved to it on reconnecting.
+
+Three existing tests changed on purpose: the full queue, the text of a failed load without a connection, and the URL of
+the notification's worker.
+
+Tests: 37 new (621 in total). Mutation check: 19/20 killed; the survivor (answering a POST navigation from the cache) was a test
+that sent the wrong request mode, now fixed.
+
+Verified (Node 26): ESLint clean, `vite build` OK, server tests 12/12. Browser: Playwright on Edge against `server.js`
+with production builds and a fake Supabase server, both servers stopped and the browser offline: taking over from
+`rest-sw.js`, opening offline with an expired token, saving, a second offline reload, reconnecting, a refusal and
+throwing it away, an update with a half-typed workout in another tab, signing out offline, another user, the demo under
+`/demo/` beside the other build. 1440×900 and 375×812, no horizontal scroll at 375, no page errors.
+
+Not verified: a real phone, Safari and Firefox, the live Supabase project, a system notification through the new worker.
+
 ## 2026-12-18 (42nd run): a new workout saved with no signal is queued, not lost
 
 Chosen from the roadmap's next idea after the draft (41st run): in the gym the signal often drops, and saving then
@@ -1301,5 +1335,5 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
    to the select, or a trend of all ten muscles at once as a small table.
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.
-5. Offline queue follow-ups: a way to throw away a queued workout the server refuses, and queueing edits; a service
-   worker so the app itself opens with no signal.
+5. Offline follow-ups: queueing edits of saved workouts; the last workouts kept on the device per user, so *Minule* and
+   the history work offline (needs a decision about shared devices); a web app manifest, so the app can be installed.
