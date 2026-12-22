@@ -407,6 +407,12 @@
   opacity: 0.45;
 }
 
+/* Busy, but it keeps the focus ("Ukládám…"). */
+.btn[aria-disabled="true"] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
 .btn-primary {
   background: var(--accent-solid);
   color: var(--on-accent);

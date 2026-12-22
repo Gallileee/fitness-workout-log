@@ -25,8 +25,8 @@ describe("the queue of changes", () => {
   })
 
   test("says when it can't keep a change", () => {
-    expect(queueChange(full, USER, { id: "w", from: v("a"), next: v("b") })).toBe("full")
-    expect(queueChange(undefined, USER, { id: "w", from: v("a"), next: v("b") })).toBe("full")
+    expect(queueChange(full, USER, { id: "w", from: v("a"), next: v("b") })).toBe("storage")
+    expect(queueChange(undefined, USER, { id: "w", from: v("a"), next: v("b") })).toBe("storage")
     for (let i = 0; i < MAX_CHANGES; i++) expect(queueChange(localStorage, USER, { id: `w${i}`, from: v("a"), next: v("b") })).toBe("")
     expect(queueChange(localStorage, USER, { id: "one more", from: v("a"), next: v("b") })).toBe("full")
     expect(queueChange(localStorage, USER, { id: "w3", from: v("b"), next: v("c") })).toBe("")

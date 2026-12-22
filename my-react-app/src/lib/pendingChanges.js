@@ -114,10 +114,11 @@ export const isQueued = (storage, userId, id) =>
   Boolean(findChange(storage, userId, id) ?? fromNewWorkout(storage, userId, id))
 
 // Queues an edit (`next`) or a deletion (next: null) made on the version `from`. tried: it was
-// already sent once, without an answer. conflict: the account's version found by that attempt.
-// Merges with what is queued for the workout. Returns "" or why it can't be queued:
-// "conflict" (the lifter has to settle the last one first) or "full".
-export function queueChange(storage, userId, { id, from, next: rawNext, tried = false, conflict }, { at = new Date().toISOString() } = {}) {
+// already sent once, without an answer. known: other versions of this device that may be in the
+// account. conflict: the account's version found by that attempt. Merges with what is queued for
+// the workout. Returns "" or why it can't be queued: "conflict" (the lifter has to settle the
+// last one first), "full" (too many changes) or "storage" (the browser can't keep it).
+export function queueChange(storage, userId, { id, from, next: rawNext, tried = false, known = [], conflict }, { at = new Date().toISOString() } = {}) {
   const next = versionOf(rawNext)
   const seen = versionOf(from)
   const change = findChange(storage, userId, id)
@@ -129,13 +130,13 @@ export function queueChange(storage, userId, { id, from, next: rawNext, tried = 
     ? { id: queued.id, base: queued.base, known: queued.known, next, queuedAt: queued.queuedAt }
     : { id, base: seen, known: [], next, queuedAt: at }
   if (!next && seen) result.before = seen
-  if (tried) result.known = withKnown(result.known, next)
+  for (const version of tried ? [...known, next] : known) result.known = withKnown(result.known, version)
   if (conflict) result.conflict = { theirs: conflict.theirs }
   // Another tab queued something this one hadn't shown when the form was opened.
   else if (queued && !sameVersion(queued.next, seen) && !sameVersion(queued.next, next)) {
     result.conflict = { theirs: queued.next, local: true }
   }
-  return save(storage, userId, result) ? "" : "full"
+  return save(storage, userId, result) ? "" : "storage"
 }
 
 // Stores a change where it belongs; false when the storage can't keep it.
