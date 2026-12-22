@@ -3121,3 +3121,43 @@ button.muscles-name[aria-pressed="true"] {
   gap: var(--space-2);
   margin-left: auto;
 }
+
+/* A workout changed in two places (WorkoutList.jsx): the other version and the choice. */
+.workout-conflict {
+  margin: var(--space-2) 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  font-size: var(--fs-sm);
+}
+
+.workout-conflict-other {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+}
+
+.workout-conflict-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Waiting to be deleted: still here, so it can be taken back. */
+.workout-card.is-leaving > .exercise-list,
+.workout-card.is-leaving > .workout-foot {
+  opacity: 0.55;
+}
+
+.workout-card:focus {
+  outline: none;
+}
+
+.workout-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

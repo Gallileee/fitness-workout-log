@@ -12,6 +12,24 @@ Chosen from next step 5. Plan: `docs/plans/2026-12-22-install-and-edits.md`.
 - Checked in Edge: `Page.getInstallabilityErrors` empty and the offer shown by the browser's own event; updating from the
   build on `main` to this one, back, and again, opening offline after each. Not checked: a real iPhone or Android phone.
 
+### Editing and deleting with no signal
+
+- `lib/pendingChanges.js` (one change per workout: the version it was made on, versions that may be in the account, the
+  new one) and `lib/workoutSync.js` (conditional writes, sending both queues). `App` keeps the account's workouts and
+  lays the queue over them, so stats, records and the plan count what waits, and a deletion is out at once.
+- Conflicts are decided in the workout's card; on a phone the overview says when one waits. Both come first in the list,
+  whatever the filter or page.
+- Fixed on the way: a load that started before a save could put the old version back on screen; a queue sent from
+  another tab left this one with old data.
+- Five existing assertions changed on purpose: waiting workouts now have the edit and delete buttons, and a deletion
+  that fails for lack of a connection is queued (that test now uses a server error).
+- Mutation check: 33/37 killed. One survivor was a real bug (an edit made during a repeated send could replace a version
+  from another device without asking), one a missing test, both fixed; the other two only save a request or a repaint.
+- Checked in Edge with production builds, `server.js` and a fake Supabase server with jsonb-like comparison: all of the
+  above, two tabs, signing out with a change waiting and another user, going back to the build on `main` with a change
+  waiting and forward again. The conditions were run as SQL on a local PostgreSQL 17. Not checked: the conditions
+  through a real PostgREST or the live project, which this run doesn't touch.
+
 ## 2026-12-22 (43rd run): the app opens with no signal, and a refused workout can be thrown away
 
 Chosen from next step 5. The queue (42nd run) only helped while the page was already open.
@@ -1347,5 +1365,5 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
    to the select, or a trend of all ten muscles at once as a small table.
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.
-5. Offline follow-ups: queueing edits of saved workouts; the last workouts kept on the device per user, so *Minule* and
+5. Offline follow-ups: the last workouts kept on the device per user, so *Minule* and
    the history work offline (needs a decision about shared devices).

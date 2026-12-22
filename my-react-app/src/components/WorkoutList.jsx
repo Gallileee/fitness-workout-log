@@ -5,11 +5,16 @@ import { workoutVolume } from "../lib/stats"
 import { formatWeight } from "../lib/preferences"
 import { formatWorkoutDate } from "../lib/format"
 import { workoutTypeLabel } from "../lib/workoutTypes"
+import { queueMark } from "../lib/pendingChanges"
 import { findTemplate, templateNameError, MAX_TEMPLATE_NAME } from "../lib/templates"
 
 // onDelete(id) may return a promise: the card shows "Mažu…" until it settles, and if it
 // rejects, the error message stays in the card (the workout is still there).
-// onDiscard(id): the same for a queued workout the server refused (`refusal`: why).
+// A workout with changes waiting in the browser (lib/pendingChanges.js) has `pending` (a new one) or
+// `change` ("edit" | "delete"), and maybe `refusal` (why the server refused it) or `conflict`.
+// onDelete resolving to false means the deletion waits, so the card stays.
+// onUndo(id): takes back a waiting deletion or a refused edit.
+// onResolve(id, "mine" | "theirs"): which of two versions to keep.
 // `pageSize`: how many workouts to show at first; *Zobrazit další* adds as many again,
 // so the page stays short without a scroll area inside the card.
 // onSaveTemplate(workout, name): when given, a bookmark button saves the workout as a
@@ -71,6 +76,67 @@ function TemplateForm({ form, replaces, onName, onSubmit, onCancel }) {
   )
 }
 
+function ExerciseList({ workout, weight }) {
+  return (
+    <ul className="exercise-list">
+      {(workout.exercises || []).map((ex, i) => (
+        <li key={ex.id ?? i}>
+          <span className="exercise-name">{ex.name}</span>
+          <span className="exercise-sets">
+            {ex.sets}×{ex.reps}
+            {Number(ex.weight) > 0 && <> · {weight(ex.weight)}</>}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// The workout changed somewhere else while this change waited: both versions, and a choice.
+// The card itself shows this device's version.
+function Conflict({ workout, weight, onResolve }) {
+  const { theirs, local } = workout.conflict
+  const deleting = workout.change === "delete"
+  const where = local ? "v jiné záložce" : "jinde"
+  let text
+  let mine = "Nechat tuhle"
+  let other = local ? "Nechat tu z jiné záložky" : "Nechat tu z účtu"
+  if (!theirs) {
+    text = `Trénink se mezitím ${where} smazal. Tahle úprava se zatím neuložila.`
+    mine = "Uložit ho znovu"
+    other = "Zahodit úpravu"
+  } else if (deleting) {
+    text = `Trénink se má smazat, ale mezitím se ${where} změnil:`
+    mine = "Přesto smazat"
+    other = "Nemazat"
+  } else {
+    text = `Trénink se mezitím ${where} změnil. Tahle karta ukazuje tvoji úpravu, druhá verze je:`
+  }
+  return (
+    <div className="workout-conflict" role="group" aria-label="Dvě verze tréninku">
+      <p>{text}</p>
+      {theirs && (
+        <div className="workout-conflict-other">
+          <div className="workout-meta">
+            <span className="workout-date">{formatWorkoutDate(theirs.date)}</span>
+            <span className={`pill pill-${theirs.type || "other"}`}>{workoutTypeLabel(theirs.type)}</span>
+          </div>
+          <ExerciseList workout={theirs} weight={weight} />
+          {theirs.note && <p className="workout-note">{theirs.note}</p>}
+        </div>
+      )}
+      <div className="workout-conflict-actions">
+        <button type="button" className="btn btn-secondary btn-small" onClick={() => onResolve("theirs")}>
+          {other}
+        </button>
+        <button type="button" className={`btn btn-small ${deleting ? "btn-danger" : "btn-primary"}`} onClick={() => onResolve("mine")}>
+          {mine}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // returnFocusTo marker: the list became empty, focus its empty text.
 const EMPTY = Symbol("empty")
 
@@ -79,7 +145,8 @@ function WorkoutList({
   units,
   onEdit,
   onDelete,
-  onDiscard,
+  onUndo,
+  onResolve,
   onSaveTemplate,
   templates = [],
   emptyText = "Zatím žádné tréninky.",
@@ -97,6 +164,7 @@ function WorkoutList({
   const [errors, setErrors] = useState({})
   const cancelRef = useRef(null)
   const trashRefs = useRef(new Map())
+  const cardRefs = useRef(new Map())
   const returnFocusTo = useRef(null)
   const mounted = useRef(true)
 
@@ -178,8 +246,9 @@ function WorkoutList({
     setConfirmId(null)
     setBusyId(id)
     try {
-      await (list[index]?.pending ? onDiscard : onDelete)(id)
-      if (mounted.current) returnFocusTo.current = neighbour ? neighbour.id : EMPTY
+      const undo = list[index]?.change === "edit" && list[index].refusal
+      const stays = (await (undo ? onUndo : onDelete)(id)) === false || undo
+      if (mounted.current) returnFocusTo.current = stays ? id : neighbour ? neighbour.id : EMPTY
     } catch (err) {
       if (mounted.current) {
         setErrors((prev) => ({ ...prev, [id]: `Nepovedlo se smazat trénink: ${err?.message || "neznámá chyba"}` }))
@@ -188,6 +257,12 @@ function WorkoutList({
     } finally {
       if (mounted.current) setBusyId((current) => (current === id ? null : current))
     }
+  }
+
+  // The buttons of the card change with it, so the focus goes to the card itself.
+  const settle = async (id, action) => {
+    await action
+    requestAnimationFrame(() => cardRefs.current.get(id)?.focus())
   }
 
   if (all.length === 0) {
@@ -204,16 +279,22 @@ function WorkoutList({
         const asking = confirmId === w.id
         const busy = busyId === w.id
         return (
-          <li key={w.id} className={`workout-card${asking || busy ? " is-deleting" : ""}`}>
+          <li
+            key={w.id}
+            ref={(el) => {
+              if (el) cardRefs.current.set(w.id, el)
+              else cardRefs.current.delete(w.id)
+            }}
+            tabIndex={-1}
+            className={`workout-card${asking || busy ? " is-deleting" : ""}${w.change === "delete" ? " is-leaving" : ""}`}
+          >
             <div className="workout-head">
               <div className="workout-meta">
                 <span className="workout-date">{formatWorkoutDate(w.date)}</span>
                 <span className={`pill pill-${w.type || "other"}`}>{workoutTypeLabel(w.type)}</span>
-                {w.pending && <span className="workout-pending">{w.refusal ? "Server ho odmítl" : "Čeká na připojení"}</span>}
+                {queueMark(w) && <span className="workout-pending">{queueMark(w)}</span>}
               </div>
-              {/* A queued workout isn't in the database yet: nothing to edit, delete or copy.
-                  One the server refused can be thrown away; the others will be sent. */}
-              {w.pending && w.refusal && onDiscard && (
+              {w.change === "delete" && !w.conflict && (
                 <button
                   ref={(el) => {
                     if (el) trashRefs.current.set(w.id, el)
@@ -221,16 +302,14 @@ function WorkoutList({
                   }}
                   className="btn btn-ghost btn-small"
                   type="button"
-                  onClick={() => ask(w.id)}
-                  aria-label={`Zahodit trénink ${formatWorkoutDate(w.date, { withYear: true })}`}
-                  aria-expanded={asking}
-                  disabled={busy || asking}
+                  onClick={() => settle(w.id, onUndo(w.id))}
+                  aria-label={`Nemazat trénink ${formatWorkoutDate(w.date, { withYear: true })}`}
                 >
-                  Zahodit
+                  Nemazat
                 </button>
               )}
-              {!w.pending && <div className="workout-actions">
-                {onSaveTemplate && (w.exercises || []).length > 0 && (
+              {w.change !== "delete" && !w.conflict && <div className="workout-actions">
+                {onSaveTemplate && !w.pending && (w.exercises || []).length > 0 && (
                   <button
                     ref={(el) => {
                       if (el) bookmarkRefs.current.set(w.id, el)
@@ -257,27 +336,27 @@ function WorkoutList({
                 >
                   <Icon name="edit" size={18} />
                 </button>
+                {/* A refused one goes away for good, or back to the account's version. */}
                 <button
                   ref={(el) => {
                     if (el) trashRefs.current.set(w.id, el)
                     else trashRefs.current.delete(w.id)
                   }}
-                  className="icon-btn icon-btn-danger"
+                  className={w.refusal ? "btn btn-ghost btn-small" : "icon-btn icon-btn-danger"}
                   type="button"
                   onClick={() => ask(w.id)}
-                  aria-label={`Smazat trénink ${formatWorkoutDate(w.date, { withYear: true })}`}
+                  aria-label={`${w.refusal ? (w.change ? "Zahodit úpravu tréninku" : "Zahodit trénink") : "Smazat trénink"} ${formatWorkoutDate(w.date, { withYear: true })}`}
                   aria-expanded={asking}
-                  title="Smazat"
+                  title={w.refusal ? undefined : "Smazat"}
                   disabled={busy || asking}
                 >
-                  <Icon name="trash" size={18} />
+                  {w.refusal ? "Zahodit" : <Icon name="trash" size={18} />}
                 </button>
               </div>}
             </div>
 
-            {w.pending && w.refusal && (
-              <p className="alert alert-error workout-error">Důvod: {w.refusal}</p>
-            )}
+            {w.refusal && !w.conflict && <p className="alert alert-error workout-error">Důvod: {w.refusal}</p>}
+            {w.conflict && <Conflict workout={w} weight={weight} onResolve={(keep) => settle(w.id, onResolve(w.id, keep))} />}
 
             {asking && (
               <div
@@ -292,14 +371,18 @@ function WorkoutList({
                 }}
               >
                 <span className="delete-confirm-text">
-                  {w.pending ? "Zahodit trénink? Je jen v tomhle prohlížeči." : "Smazat celý trénink?"} Nejde to vrátit.
+                  {w.refusal && w.change
+                    ? "Zahodit úpravu? Trénink zůstane, jak byl předtím."
+                    : w.pending
+                      ? "Zahodit trénink? Je jen v tomhle prohlížeči. Nejde to vrátit."
+                      : "Smazat celý trénink? Nejde to vrátit."}
                 </span>
                 <div className="delete-confirm-actions">
                   <button ref={cancelRef} className="btn btn-ghost btn-small" type="button" onClick={cancel}>
                     Zrušit
                   </button>
                   <button className="btn btn-danger btn-small" type="button" onClick={() => confirmDelete(w.id)}>
-                    {w.pending ? "Zahodit" : "Smazat"}
+                    {w.refusal || w.pending ? "Zahodit" : "Smazat"}
                   </button>
                 </div>
               </div>
@@ -333,17 +416,7 @@ function WorkoutList({
               </p>
             )}
 
-            <ul className="exercise-list">
-              {(w.exercises || []).map((ex) => (
-                <li key={ex.id}>
-                  <span className="exercise-name">{ex.name}</span>
-                  <span className="exercise-sets">
-                    {ex.sets}×{ex.reps}
-                    {Number(ex.weight) > 0 && <> · {weight(ex.weight)}</>}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <ExerciseList workout={w} weight={weight} />
 
             <div className="workout-foot">
               {w.note ? <p className="workout-note">{w.note}</p> : <span />}

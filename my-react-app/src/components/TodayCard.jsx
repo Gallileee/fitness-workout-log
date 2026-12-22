@@ -6,6 +6,7 @@
 import { workoutTypeLabel } from "../lib/workoutTypes"
 import { formatWeight } from "../lib/preferences"
 import { formatWorkoutDate } from "../lib/format"
+import { queueMark } from "../lib/pendingChanges"
 
 function TodayCard({ today, workouts, units, onEdit, onStart }) {
   const planned = today.type === "off" ? "Volno" : workoutTypeLabel(today.type)
@@ -34,10 +35,8 @@ function TodayCard({ today, workouts, units, onEdit, onStart }) {
                 </li>
               ))}
             </ul>
-            {/* A workout saved with no connection isn't in the database yet, so there's nothing to edit. */}
-            {w.pending ? (
-              <span className="workout-pending">{w.refusal ? "Server ho odmítl" : "Čeká na připojení"}</span>
-            ) : (
+            {queueMark(w) && <span className="workout-pending">{queueMark(w)}</span>}
+            {!w.conflict && (
               <button type="button" className="btn btn-ghost btn-small" onClick={() => onEdit(w.id)}>
                 Upravit
               </button>

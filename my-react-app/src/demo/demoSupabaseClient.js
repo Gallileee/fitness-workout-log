@@ -103,10 +103,16 @@ function notify(event) {
   for (const cb of listeners) cb(event, session)
 }
 
+function sameJson(a, b) {
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return a === b
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every((key) => sameJson(a[key], b[key]))
+}
+
 const ok = (data) => Promise.resolve({ data, error: null })
 
 // A tiny query builder covering select/insert/update/upsert/delete
-// + eq/order/single/maybeSingle, for one table.
+// + eq/is/in/order/single/maybeSingle, for one table.
 function query(table) {
   tables[table] ??= []
   const rows = () => tables[table]
@@ -115,11 +121,15 @@ function query(table) {
   }
   const state = { action: "select", filters: [], payload: null, onConflict: null, ignoreDuplicates: false, order: null, single: false, maybe: false }
 
-  // A filter is [column, value] (eq) or [column, values, "in"].
+  // A filter is [column, value] (eq) or [column, value(s), "is" | "in"].
   const matches = (row) =>
-    state.filters.every(([col, val, op]) =>
-      op === "in" ? val.some((v) => String(row[col]) === String(v)) : String(row[col]) === String(val),
-    )
+    state.filters.every(([col, val, op]) => {
+      if (op === "in") return val.some((v) => String(row[col]) === String(v))
+      if (op === "is") return (row[col] ?? null) === val
+      // A JSON column is compared by value, whatever the order of the keys, like jsonb.
+      if (row[col] && typeof row[col] === "object") return sameJson(row[col], JSON.parse(val))
+      return row[col] != null && String(row[col]) === String(val)
+    })
 
   function run() {
     if (state.action === "insert") {
@@ -147,8 +157,9 @@ function query(table) {
       return ok(state.single ? updated : updated ? [updated] : [])
     }
     if (state.action === "delete") {
-      setRows(rows().filter((r) => !matches(r)))
-      return ok(null)
+      const deleted = rows().filter(matches)
+      setRows(rows().filter((r) => !deleted.includes(r)))
+      return ok(deleted)
     }
     let result = rows().filter(matches)
     if (state.order) {
@@ -191,6 +202,10 @@ function query(table) {
     },
     eq(col, val) {
       state.filters.push([col, val])
+      return builder
+    },
+    is(col, val) {
+      state.filters.push([col, val, "is"])
       return builder
     },
     in(col, values) {
