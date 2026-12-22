@@ -14,7 +14,7 @@ function statusText({ state, message }) {
     case "error":
       return `Plán se nepovedlo uložit (${message}). Změny platí jen do obnovení stránky.`
     case "load-error":
-      return `Uložený plán se nepovedlo načíst (${message}). Zobrazuji výchozí plán.`
+      return `Uložený plán se nepovedlo načíst (${message}). Zobrazuji výchozí plán, měnit ho půjde po načtení.`
     default:
       return ""
   }
@@ -51,7 +51,8 @@ function WeeklyPlan({ plan, onChange, onDayClick, activeType, status = { state: 
                 className="input input-select plan-select"
                 value={day.type}
                 aria-label={`Plán na ${day.day}`}
-                disabled={status.state === "loading"}
+                // After a failed load this is the default plan, and saving it would replace the real one.
+                disabled={status.state === "loading" || status.state === "load-error"}
                 onChange={(e) => handleTypeChange(index, e.target.value)}
               >
                 {OPTIONS.map((opt) => (

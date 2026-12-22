@@ -5,6 +5,10 @@ import {
   loadPending,
   addPending,
   removePending,
+  markRefused,
+  pendingRow,
+  isRefusal,
+  refusedText,
   MAX_PENDING,
   pendingText,
 } from "./pendingWorkouts"
@@ -65,6 +69,11 @@ describe("isNetworkError", () => {
     expect(isNetworkError(null, { onLine: true })).toBe(false)
     expect(isNetworkError({ message: "offline" }, undefined)).toBe(false)
   })
+})
+
+test("isRefusal: only answers about the workout itself", () => {
+  for (const status of [400, 403, 409, 413, 422]) expect(isRefusal(status)).toBe(true)
+  for (const status of [undefined, 0, 401, 404, 408, 429, 500, 503]) expect(isRefusal(status)).toBe(false)
 })
 
 describe("the queue of workouts waiting for a connection", () => {
@@ -130,13 +139,28 @@ describe("the queue of workouts waiting for a connection", () => {
     expect(w.exercises).toEqual([{ id: 1, name: "Row", sets: 3, reps: 10, weight: 50 }])
   })
 
-  test(`keeps at most ${MAX_PENDING}, dropping the oldest`, () => {
+  test(`takes at most ${MAX_PENDING} and never drops one to make room`, () => {
     const storage = memoryStorage()
-    for (let i = 0; i < MAX_PENDING + 2; i++) addPending(storage, "u1", workout(`w${i}`))
+    for (let i = 0; i < MAX_PENDING; i++) expect(addPending(storage, "u1", workout(`w${i}`))).not.toBeNull()
+    expect(addPending(storage, "u1", workout("extra"))).toBeNull()
     const ids = loadPending(storage, "u1").map((w) => w.id)
     expect(ids).toHaveLength(MAX_PENDING)
-    expect(ids[0]).toBe(`w${MAX_PENDING + 1}`)
-    expect(ids).not.toContain("w0")
+    expect(ids).toContain("w0")
+    expect(ids).not.toContain("extra")
+    // One that is already in the queue can still be replaced.
+    expect(addPending(storage, "u1", workout("w0", { note: "again" }))).not.toBeNull()
+  })
+
+  test("keeps why the server refused one, but doesn't send it", () => {
+    const storage = memoryStorage()
+    addPending(storage, "u1", workout("a"))
+    addPending(storage, "u1", workout("b"))
+    markRefused(storage, "u1", "a", "x".repeat(400))
+    const [b, a] = loadPending(storage, "u1")
+    expect(a.refusal).toHaveLength(300)
+    expect(b).not.toHaveProperty("refusal")
+    expect(pendingRow(a)).not.toHaveProperty("refusal")
+    expect(() => markRefused(throwing, "u1", "a", "no")).not.toThrow()
   })
 
   test("broken JSON, a non-list or a storage that throws gives an empty queue", () => {
@@ -153,6 +177,14 @@ describe("the queue of workouts waiting for a connection", () => {
 })
 
 describe("pendingText", () => {
+  test("refusedText uses the same plurals", () => {
+    expect([1, 2, 5].map(refusedText)).toEqual([
+      "1 trénink server odmítl.",
+      "2 tréninky server odmítl.",
+      "5 tréninků server odmítl.",
+    ])
+  })
+
   test("uses the Czech plural for 1, 2–4 and 5+", () => {
     expect(pendingText(1)).toBe("1 trénink čeká na připojení.")
     expect(pendingText(3)).toBe("3 tréninky čekají na připojení.")

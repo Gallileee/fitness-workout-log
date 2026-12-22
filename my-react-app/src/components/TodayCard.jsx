@@ -36,7 +36,7 @@ function TodayCard({ today, workouts, units, onEdit, onStart }) {
             </ul>
             {/* A workout saved with no connection isn't in the database yet, so there's nothing to edit. */}
             {w.pending ? (
-              <span className="workout-pending">Čeká na připojení</span>
+              <span className="workout-pending">{w.refusal ? "Server ho odmítl" : "Čeká na připojení"}</span>
             ) : (
               <button type="button" className="btn btn-ghost btn-small" onClick={() => onEdit(w.id)}>
                 Upravit

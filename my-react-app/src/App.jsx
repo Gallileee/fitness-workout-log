@@ -37,7 +37,10 @@ import { loadTemplates, saveTemplate, deleteTemplate, templateFromWorkout, templ
 import { browserCopyIsFromAccount, createSerialQueue, saveExerciseMuscle, syncExerciseMuscles, withEdits } from "./lib/exerciseMusclesStore"
 import { exerciseKey } from "./lib/plates"
 import { loadDraft, saveDraft, clearDraft } from "./lib/workoutDraft"
-import { addPending, isNetworkError, loadPending, pendingRow, pendingText, removePending } from "./lib/pendingWorkouts"
+import { addPending, isNetworkError, isRefusal, loadPending, markRefused, pendingRow, pendingText, refusedText, removePending } from "./lib/pendingWorkouts"
+import { isSessionUnreachable, requireSession, signOut } from "./lib/session"
+import { useAppUpdate } from "./lib/appUpdate"
+import { useOnline } from "./lib/useOnline"
 import { loadLastImport, saveLastImport, clearLastImport, presentImportIds, deleteWorkoutsByIds, sanitizeLastImport } from "./lib/lastImport"
 
 // Below this width "auto" layout switches to the mobile layout.
@@ -57,13 +60,19 @@ const DESKTOP_NAV = [
   { page: "settings", label: "Nastavení", icon: "settings" },
 ]
 
+const OFFLINE_LIST = "Nejde se připojit. Uložené tréninky se načtou, až bude signál. Nový trénink si můžeš zapsat i teď."
+const OFFLINE_EDIT = "Bez připojení se úprava neuloží. Nech formulář otevřený a zkus to znovu, až se připojíš."
+const OFFLINE_FULL = "Nejde se připojit a trénink se nevešel ani do fronty v prohlížeči. Nech formulář otevřený a zkus to znovu, až se připojíš."
+
 // Queued workouts (lib/pendingWorkouts.js) first, marked `pending`, then the loaded ones;
 // one the server already has isn't shown twice.
 function withPending(loaded, queue, userId) {
   const ids = new Set(loaded.map((w) => String(w.id)))
-  const waiting = queue.filter((w) => !ids.has(w.id)).map((w) => ({ ...pendingRow(w), user_id: userId, pending: true }))
+  const waiting = queue.filter((w) => !ids.has(w.id)).map((w) => ({ ...pendingRow(w), user_id: userId, pending: true, refusal: w.refusal }))
   return [...waiting, ...loaded]
 }
+
+const ownLoaded = (workouts, userId) => workouts.filter((w) => !w.pending && w.user_id === userId)
 
 // The last signed-in user from localStorage, so a reload shows the dashboard
 // straight away. Read once when App mounts (not in an effect, which would render
@@ -82,8 +91,15 @@ function App() {
   const [editingId, setEditingId] = useState(null)
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState("")
-  // Bumped by "Zkusit znovu" to load the workouts again.
+  // Bumped to load again what failed to load: the workouts by "Zkusit znovu", all of them
+  // when the connection comes back.
   const [loadAttempt, setLoadAttempt] = useState(0)
+  const [templatesAttempt, setTemplatesAttempt] = useState(0)
+  const [musclesAttempt, setMusclesAttempt] = useState(0)
+  const [planAttempt, setPlanAttempt] = useState(0)
+  const online = useOnline()
+  const appUpdate = useAppUpdate()
+  const [loggingOut, setLoggingOut] = useState(false)
   const [user, setUser] = useState(loadStoredUser)
 
   const [currentDate, setCurrentDate] = useState("")
@@ -168,23 +184,28 @@ function App() {
 
   // AUTH (the stored user is read in useState above; Supabase confirms or clears it here)
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(({ data, error }) => {
       if (data.session) {
         const u = data.session.user
         const userInfo = { userId: u.id, email: u.email }
         setUser(userInfo)
         localStorage.setItem("user", JSON.stringify(userInfo))
+      } else if (!isSessionUnreachable(error)) {
+        setUser(null)
+        localStorage.removeItem("user")
       }
     })
 
     const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
+      (event, session) => {
         if (session?.user) {
           const u = session.user
           const userInfo = { userId: u.id, email: u.email }
           setUser(userInfo)
           localStorage.setItem("user", JSON.stringify(userInfo))
-        } else {
+        } else if (event !== "INITIAL_SESSION") {
+          // INITIAL_SESSION has no session also when an old one can't be renewed offline;
+          // getSession above says which it is.
           setUser(null)
           localStorage.removeItem("user")
         }
@@ -200,9 +221,15 @@ function App() {
   }
 
   const handleLogout = async () => {
-    await supabase.auth.signOut()
+    setLoggingOut(true)
+    try {
+      await signOut(supabase)
+    } finally {
+      setLoggingOut(false)
+    }
     setUser(null)
     setWorkouts([])
+    setPendingSync({ busy: false, error: "" })
     setLoadError("")
     setWeeklyPlan(createDefaultWeeklyPlan())
     setPlanHistory([])
@@ -217,8 +244,8 @@ function App() {
 
   // Sends the workouts saved with no connection, oldest first, one run at a time. Each has
   // its id from the browser, so one that reached the server earlier isn't saved twice
-  // (ignoreDuplicates). Stops at the first failure; a lost connection says nothing (the
-  // list still marks them), a refusal shows the server's message.
+  // (ignoreDuplicates). One the server refuses is marked with its message and the rest go on.
+  // Any other failure stops the run; a lost connection says nothing (the list still marks them).
   const userIdForSync = user?.userId
   const syncPending = useCallback(async () => {
     if (!userIdForSync || syncingRef.current) return
@@ -230,12 +257,21 @@ function App() {
     setPendingSync({ busy: true, error: "" })
     let message = ""
     try {
+      await requireSession(supabase, userIdForSync)
       for (const item of [...queue].reverse()) {
+        // Thrown away or sent from another tab in the meantime.
+        if (!loadPending(storage, userIdForSync).some((w) => w.id === item.id)) continue
         const row = { ...pendingRow(item), user_id: userIdForSync }
-        const { data, error } = await supabase
+        const { data, error, status } = await supabase
           .from("workouts")
           .upsert(row, { onConflict: "id", ignoreDuplicates: true })
           .select()
+        if (error && isRefusal(status)) {
+          const refusal = error.message || "neznámá chyba"
+          markRefused(storage, userIdForSync, item.id, refusal)
+          setWorkouts((prev) => prev.map((w) => (w.id === item.id ? { ...w, refusal } : w)))
+          continue
+        }
         if (error) throw error
         // A duplicate gives no row back; the server's copy is the one we sent.
         const saved = data?.[0] ?? row
@@ -266,6 +302,9 @@ function App() {
       try {
         setLoading(true)
         setLoadError("")
+        // The queue doesn't wait for the connection, and nobody else's workouts stay on screen.
+        setWorkouts((prev) => withPending(ownLoaded(prev, user.userId), loadPending(browserStorage(), user.userId), user.userId))
+        await requireSession(supabase, user.userId)
         const { data, error } = await supabase
           .from("workouts")
           .select("*")
@@ -277,9 +316,7 @@ function App() {
         if (!cancelled) syncPending()
       } catch (err) {
         console.error("Chyba při načítání:", err)
-        // With no connection the queued workouts are still the user's latest ones.
-        if (!cancelled) setWorkouts(withPending([], loadPending(browserStorage(), user.userId), user.userId))
-        if (!cancelled) setLoadError("Nepovedlo se načíst tréninky: " + (err?.message || "neznámá chyba"))
+        if (!cancelled) setLoadError(isNetworkError(err) ? OFFLINE_LIST : "Nepovedlo se načíst tréninky: " + (err?.message || "neznámá chyba"))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -295,7 +332,8 @@ function App() {
   useEffect(() => {
     if (!user) return
     let cancelled = false
-    loadTemplates(supabase, user.userId)
+    requireSession(supabase, user.userId)
+      .then(() => loadTemplates(supabase, user.userId))
       .then((list) => {
         if (cancelled) return
         setTemplates(list)
@@ -308,7 +346,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [user])
+  }, [user, templatesAttempt])
 
   // LOAD ASSIGNED MUSCLES from the account. The first load on this device uploads the
   // browser's earlier choices (the account wins on a name it already has). Without the
@@ -320,7 +358,8 @@ function App() {
     const sync = { status: "loading", edits: {}, enqueue: createSerialQueue() }
     musclesSyncRef.current = sync
     const storage = browserStorage()
-    syncExerciseMuscles(supabase, userId, loadPreferences(storage).exerciseMuscles, storage)
+    requireSession(supabase, userId)
+      .then(() => syncExerciseMuscles(supabase, userId, loadPreferences(storage).exerciseMuscles, storage))
       .then((map) => {
         if (cancelled) return
         sync.status = "account"
@@ -335,7 +374,7 @@ function App() {
       cancelled = true
       if (musclesSyncRef.current === sync) musclesSyncRef.current = null
     }
-  }, [user])
+  }, [user, musclesAttempt])
 
   // A muscle chosen in the card ("" undoes it): kept in the browser at once and saved to
   // the account in order, unless the account couldn't be loaded.
@@ -386,6 +425,7 @@ function App() {
     const fetchPlan = async () => {
       setPlanStatus({ state: "loading" })
       try {
+        await requireSession(supabase, userId)
         const plan = await loadWeeklyPlan(supabase, userId)
         if (cancelled) return
         setWeeklyPlan(plan)
@@ -400,6 +440,7 @@ function App() {
     // every week by the current plan, so a failure here is only logged.
     const fetchHistory = async () => {
       try {
+        await requireSession(supabase, userId)
         const history = await loadPlanHistory(supabase, userId)
         if (!cancelled) setPlanHistory(history)
       } catch (err) {
@@ -413,7 +454,20 @@ function App() {
       cancelled = true
       planSaverRef.current = null
     }
-  }, [user])
+  }, [user, planAttempt])
+
+  // The connection is back: load what couldn't be loaded without it.
+  const planFailed = planStatus.state === "load-error"
+  useEffect(() => {
+    const onOnline = () => {
+      if (loadError) setLoadAttempt((n) => n + 1)
+      if (templatesError) setTemplatesAttempt((n) => n + 1)
+      if (planFailed) setPlanAttempt((n) => n + 1)
+      if (musclesSyncRef.current?.status === "local") setMusclesAttempt((n) => n + 1)
+    }
+    window.addEventListener("online", onOnline)
+    return () => window.removeEventListener("online", onOnline)
+  }, [loadError, templatesError, planFailed])
 
   const handlePlanChange = (plan) => {
     setWeeklyPlan(plan)
@@ -468,6 +522,9 @@ function App() {
     }
 
     try {
+      // Known to be offline: don't wait for a request (or a new session) that can't come.
+      if (globalThis.navigator?.onLine === false) throw new Error("Failed to fetch")
+      await requireSession(supabase, user.userId)
       let result
       if (editingId === null) {
         result = await supabase.from("workouts").insert(payload).select().single()
@@ -504,7 +561,8 @@ function App() {
         }
       }
       console.error("Chyba při ukládání:", err)
-      setSaveError("Nepovedlo se uložit trénink: " + err.message)
+      if (isNetworkError(err)) setSaveError(editingId === null ? OFFLINE_FULL : OFFLINE_EDIT)
+      else setSaveError("Nepovedlo se uložit trénink: " + err.message)
       return false
     }
   }
@@ -621,6 +679,13 @@ function App() {
     }
   }
 
+  // Throws away a queued workout the server refused. The list has asked for confirmation.
+  const handleDiscardPending = async (id) => {
+    if (syncingRef.current) throw new Error("fronta se právě odesílá, zkus to za chvíli")
+    removePending(browserStorage(), user.userId, id)
+    setWorkouts((prev) => prev.filter((w) => w.id !== id))
+  }
+
   const handlePlanDayClick = (_index, dayPlan) => {
     setFilters((prev) => ({ ...prev, type: dayPlan.type === "off" ? "all" : dayPlan.type }))
     setStatsSource("filtered")
@@ -639,7 +704,20 @@ function App() {
 
   // --- building blocks shared by both layouts ---
 
+  const refusedCount = workouts.filter((w) => w.pending && w.refusal).length
   const pendingCount = workouts.filter((w) => w.pending).length
+  const waitingCount = pendingCount - refusedCount
+  // While offline the load may take a while to give up, so say it straight away.
+  const loadMessage = loadError || (loading && !online ? OFFLINE_LIST : "")
+  // Reloading loses the form and the rest timer, so not during a workout.
+  const updateNote = appUpdate.ready && !workout.active && (
+    <div className="alert load-error app-update" role="status">
+      <span>Je tu nová verze aplikace.</span>
+      <button className="btn btn-secondary btn-small" type="button" onClick={appUpdate.apply}>
+        Načíst novou verzi
+      </button>
+    </div>
+  )
   const listCount = filtersActive ? `${filteredWorkouts.length} z ${workouts.length}` : `${workouts.length}`
 
   const statsSummary = (
@@ -652,7 +730,7 @@ function App() {
     />
   )
 
-  const emptyText = loadError
+  const emptyText = loadMessage
     ? "Tréninky se nenačetly."
     : filtersActive
       ? "Filtru neodpovídá žádný trénink."
@@ -660,9 +738,9 @@ function App() {
 
   const workoutList = (
     <>
-      {loadError && (
-        <div className="alert alert-error load-error" role="alert">
-          <span>{loadError}</span>
+      {loadMessage && (
+        <div className={`alert load-error${loadMessage === OFFLINE_LIST ? "" : " alert-error"}`} role="alert">
+          <span>{loadMessage}</span>
           <button
             className="btn btn-secondary btn-small"
             type="button"
@@ -675,9 +753,11 @@ function App() {
       )}
       {pendingCount > 0 && (
         <div className="alert load-error pending-sync" role="status">
-          <span>{pendingText(pendingCount)}</span>
+          <span>
+            {waitingCount > 0 && pendingText(waitingCount)} {refusedCount > 0 && refusedText(refusedCount)}
+          </span>
           <button className="btn btn-secondary btn-small" type="button" onClick={syncPending} disabled={pendingSync.busy}>
-            {pendingSync.busy ? "Odesílám…" : "Odeslat teď"}
+            {pendingSync.busy ? "Odesílám…" : waitingCount > 0 ? "Odeslat teď" : "Odeslat znovu"}
           </button>
         </div>
       )}
@@ -692,6 +772,7 @@ function App() {
         units={units}
         onEdit={handleEditWorkout}
         onDelete={handleDeleteWorkout}
+        onDiscard={handleDiscardPending}
         templates={templates}
         onSaveTemplate={handleSaveTemplate}
         emptyText={emptyText}
@@ -729,6 +810,7 @@ function App() {
       onChange={setPreferences}
       user={user}
       onLogout={handleLogout}
+      loggingOut={loggingOut}
       workouts={workouts}
       onImport={handleImport}
       lastImport={lastImport && lastImportIds.length ? { fileName: lastImport.fileName, at: lastImport.at, count: lastImportIds.length } : null}
@@ -800,6 +882,7 @@ function App() {
         </header>
 
         <main className="m-main">
+          {updateNote}
           {/* Gym mode: only what you need between sets. Progress is under Tréninky → Pokrok. */}
           {current.page === "overview" && (
             <>
@@ -938,9 +1021,13 @@ function App() {
       </header>
 
       {desktopPage === "settings" ? (
-        <main className="page page-scroll">{settings}</main>
+        <main className="page page-scroll">
+          {updateNote}
+          {settings}
+        </main>
       ) : (
         <main className="page dashboard">
+          {updateNote}
           {statsSummary}
 
           <div className="dashboard-grid">

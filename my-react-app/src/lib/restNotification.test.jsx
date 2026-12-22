@@ -2,7 +2,6 @@ import { describe, test, expect, vi } from "vitest"
 import { act, renderHook } from "@testing-library/react"
 import {
   NOTIFICATION_TAG,
-  SERVICE_WORKER_URL,
   closeRestNotifications,
   permissionOf,
   requestPermission,
@@ -110,7 +109,7 @@ describe("restWorker", () => {
 
     const fresh = fakeServiceWorker({ registered: false })
     expect(await restWorker(fresh)).toBe(fresh.registration)
-    expect(fresh.register).toHaveBeenCalledWith(SERVICE_WORKER_URL)
+    expect(fresh.register).toHaveBeenCalledWith("/sw.js")
   })
 
   test("is null without service workers or when registering fails", async () => {
