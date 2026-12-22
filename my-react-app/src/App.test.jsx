@@ -12,18 +12,18 @@ import { SYNCED_KEY } from "./lib/exerciseMusclesStore"
 vi.mock("./supabaseClient", () => import("./demo/demoSupabaseClient.js"))
 
 // A query builder whose every call fails like an unreachable server.
-function failingQuery(message) {
+function failingQuery(message, status) {
   const builder = {}
   for (const method of ["select", "insert", "update", "upsert", "delete", "eq", "in", "order", "single", "maybeSingle"]) {
     builder[method] = () => builder
   }
-  builder.then = (resolve) => resolve({ data: null, error: { message } })
+  builder.then = (resolve) => resolve({ data: null, error: { message }, status })
   return builder
 }
 
-function failTable(table, message) {
+function failTable(table, message, status) {
   const original = supabase.from
-  vi.spyOn(supabase, "from").mockImplementation((name) => (name === table ? failingQuery(message) : original(name)))
+  vi.spyOn(supabase, "from").mockImplementation((name) => (name === table ? failingQuery(message, status) : original(name)))
 }
 
 // The first query of `table` reads the data at once but answers only after release(),
@@ -397,6 +397,22 @@ describe("App", () => {
       expect(localStorage.getItem(SYNCED_KEY)).toBeNull()
     })
 
+    test("a choice made while the account can't be reached is saved once the connection is back", async () => {
+      workoutId = await logTodayWith("Prowler Push")
+      localStorage.setItem(SYNCED_KEY, "demo-user")
+      failTable("exercise_muscles", "Failed to fetch")
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+      const user = await renderApp()
+      await user.click(screen.getByRole("tab", { name: "Partie" }))
+      await waitFor(() => expect(warn).toHaveBeenCalled())
+      await user.selectOptions(screen.getByRole("combobox", { name: "Partie pro Prowler Push" }), "quads")
+
+      vi.mocked(supabase.from).mockRestore()
+      window.dispatchEvent(new Event("online"))
+      await waitFor(async () => expect(await accountMuscles()).toEqual({ "prowler push": "quads" }))
+      expect(manualText()).toContain("Prowler Push: Kvadricepsy")
+    })
+
     test("a save that fails is only warned about; the choice stays", async () => {
       workoutId = await logTodayWith("Prowler Push")
       const user = await renderApp()
@@ -678,7 +694,7 @@ describe("App", () => {
     const user = userEvent.setup()
     render(<App />)
 
-    const error = await screen.findByText("Nepovedlo se načíst tréninky: Failed to fetch", {}, { timeout: 5000 })
+    const error = await screen.findByText(/^Nejde se připojit/, {}, { timeout: 5000 })
     expect(error.closest('[role="alert"]')).toBeTruthy()
     expect(screen.getByText("Tréninky se nenačetly.")).toBeTruthy()
     expect(screen.queryByText(/Přidej první/)).toBeNull()
@@ -686,7 +702,7 @@ describe("App", () => {
     vi.mocked(supabase.from).mockRestore()
     await user.click(screen.getByRole("button", { name: "Zkusit znovu" }))
     expect((await screen.findAllByText("Squat (Barbell Back)", {}, { timeout: 5000 })).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/Nepovedlo se načíst/)).toBeNull()
+    expect(screen.queryByText(/^Nejde se připojit/)).toBeNull()
   })
 
   test("the workout form shows last time's numbers from the user's history", async () => {
@@ -1021,6 +1037,63 @@ describe("saving a new workout with no connection", () => {
     expect(screen.getByText("Čeká na připojení")).toBeTruthy()
   })
 
+  // Refuses the rows `refuse` picks, like a check constraint; the rest reach the demo server.
+  function refuseRows(refuse) {
+    const original = supabase.from
+    vi.spyOn(supabase, "from").mockImplementation((name) => {
+      const real = original(name)
+      if (name !== "workouts") return real
+      const { upsert } = real
+      real.upsert = (row, options) => (refuse(row) ? failingQuery("check constraint failed", 400) : upsert(row, options))
+      return real
+    })
+  }
+
+  test("a refused workout doesn't hold up the others, and can be thrown away", async () => {
+    const bad = "00000000-0000-4000-8000-000000000011"
+    const good = "00000000-0000-4000-8000-000000000012"
+    localStorage.setItem(QUEUE_KEY, JSON.stringify([queuedItem(good, "good one"), queuedItem(bad, "bad one")]))
+    refuseRows((row) => row.id === bad)
+    const user = await renderApp()
+
+    expect(await screen.findByText("1 trénink server odmítl.")).toBeTruthy()
+    await waitFor(() => expect(queued().map((w) => w.id)).toEqual([bad]))
+    expect(await serverRows("good one")).toHaveLength(1)
+    const card = within(screen.getByText("bad one").closest(".workout-card"))
+    expect(card.getByText("Server ho odmítl")).toBeTruthy()
+    expect(card.getByText("Důvod: check constraint failed")).toBeTruthy()
+
+    // It asks first; cancelling keeps it.
+    await user.click(card.getByRole("button", { name: /^Zahodit trénink/ }))
+    await user.click(card.getByRole("button", { name: "Zrušit" }))
+    expect(queued()).toHaveLength(1)
+    await user.click(card.getByRole("button", { name: /^Zahodit trénink/ }))
+    await user.click(card.getByRole("button", { name: "Zahodit" }))
+    await waitFor(() => expect(screen.queryByText("bad one")).toBeNull())
+    expect(localStorage.getItem(QUEUE_KEY)).toBeNull()
+    expect(screen.queryByText(/server odmítl/)).toBeNull()
+  })
+
+  test("a refusal is still shown after a reload with no connection", async () => {
+    const id = "00000000-0000-4000-8000-000000000013"
+    localStorage.setItem(QUEUE_KEY, JSON.stringify([{ ...queuedItem(id, "refused before"), refusal: "too heavy" }]))
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+    await renderApp()
+    expect(screen.getByText("Důvod: too heavy")).toBeTruthy()
+    expect(screen.getByRole("button", { name: /^Zahodit trénink/ })).toBeTruthy()
+  })
+
+  test("an expired sign-in isn't blamed on the workout", async () => {
+    const user = await renderApp()
+    await saveOffline(user, "no signal 5")
+    vi.restoreAllMocks()
+    failTable("workouts", "JWT expired", 401)
+    await user.click(screen.getByRole("button", { name: "Odeslat teď" }))
+    expect((await screen.findByRole("alert")).textContent).toMatch(/JWT expired/)
+    expect(queued()[0]).not.toHaveProperty("refusal")
+    expect(screen.queryByRole("button", { name: /^Zahodit trénink/ })).toBeNull()
+  })
+
   test("an error from the server (not the connection) keeps today's behaviour", async () => {
     const user = await renderApp()
     const form = await fillNewWorkout(user, "refused")
@@ -1078,5 +1151,74 @@ describe("saving a new workout with no connection", () => {
     await user.click(form.getByRole("button", { name: "Uložit trénink" }))
     const [row] = await serverRows("online id")
     expect(String(row.id)).toMatch(/^[0-9a-f-]{36}$/)
+  })
+})
+
+describe("opening the app with no connection", () => {
+  const QUEUE_KEY = "fitness.pendingWorkouts.demo-user"
+  const USER = { userId: "demo-user", email: "demo@example.com" }
+
+  // What supabase-js does when the stored token has expired and can't be renewed.
+  function expiredSession(error) {
+    const getSession = vi.spyOn(supabase.auth, "getSession").mockResolvedValue({ data: { session: null }, error })
+    vi.spyOn(supabase.auth, "onAuthStateChange").mockImplementation((cb) => {
+      cb("INITIAL_SESSION", null)
+      return { data: { subscription: { unsubscribe() {} } } }
+    })
+    return getSession
+  }
+
+  const unreachable = Object.assign(new Error("Failed to fetch"), { name: "AuthRetryableFetchError" })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  test("the lifter stays signed in, sees the queue and can add to it; the rest loads once online", async () => {
+    localStorage.setItem("user", JSON.stringify(USER))
+    const from = vi.spyOn(supabase, "from")
+    const getSession = expiredSession(unreachable)
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(/^Nejde se připojit/)
+    await fillNewWorkout(user, "from the basement")
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Uložit trénink" }))
+    expect(await screen.findByText("from the basement")).toBeTruthy()
+    // The default plan is on screen; changing it now would later replace the real one.
+    await waitFor(() => expect(screen.getByLabelText("Plán na Pondělí").disabled).toBe(true))
+    // Nothing went out with the anonymous key.
+    expect(from).not.toHaveBeenCalled()
+
+    getSession.mockRestore()
+    onLine.mockReturnValue(true)
+    window.dispatchEvent(new Event("online"))
+    await screen.findAllByText("Squat (Barbell Back)", {}, { timeout: 5000 })
+    await waitFor(() => expect(localStorage.getItem(QUEUE_KEY)).toBeNull())
+    expect(screen.queryByText(/^Nejde se připojit/)).toBeNull()
+    await waitFor(() => expect(screen.getByLabelText("Plán na Pondělí").disabled).toBe(false))
+  })
+
+  test("a session that is really gone still ends on the login page", async () => {
+    localStorage.setItem("user", JSON.stringify(USER))
+    expiredSession(null)
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    render(<App />)
+    expect(await screen.findByLabelText("Heslo")).toBeTruthy()
+    expect(localStorage.getItem("user")).toBeNull()
+  })
+
+  test("another user on the device sees neither the queue nor the workouts of the first", async () => {
+    localStorage.setItem(
+      "fitness.pendingWorkouts.someone-else",
+      JSON.stringify([{ id: "x", date: toIsoDate(new Date()), type: "push", exercises: [], note: "not yours" }]),
+    )
+    await renderApp()
+    expect(screen.queryByText("not yours")).toBeNull()
+    expect(JSON.parse(localStorage.getItem("fitness.pendingWorkouts.someone-else"))).toHaveLength(1)
   })
 })

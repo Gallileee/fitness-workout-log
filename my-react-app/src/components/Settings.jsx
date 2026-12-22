@@ -136,6 +136,7 @@ function Settings({
   onChange,
   user,
   onLogout,
+  loggingOut = false,
   workouts = [],
   onImport,
   lastImport = null,
@@ -250,9 +251,9 @@ function Settings({
 
           <SettingsSection title="Účet" icon="settings">
             <SettingRow title="Přihlášen jako" hint={<strong className="text">{user.email}</strong>}>
-              <button type="button" className="btn btn-secondary" onClick={onLogout}>
+              <button type="button" className="btn btn-secondary" onClick={onLogout} disabled={loggingOut}>
                 <Icon name="logout" size={18} />
-                Odhlásit se
+                {loggingOut ? "Odhlašuji…" : "Odhlásit se"}
               </button>
             </SettingRow>
             <SettingRow title="Export tréninků" hint={exportHint(workouts.length)}>

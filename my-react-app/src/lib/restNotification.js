@@ -4,12 +4,13 @@
 // "Pauza skončila" and the beep can be missed.
 //
 // Android Chrome doesn't allow `new Notification()` from a page, only
-// `registration.showNotification()` from a service worker, so a tiny worker
-// (public/rest-sw.js, no caching) is registered once the setting is on.
+// `registration.showNotification()` from a service worker. The app's worker
+// (public/sw.js, see lib/appUpdate.js) does it; where it isn't registered yet
+// (the dev server) it is registered once the setting is on.
 import { useCallback, useEffect, useState } from "react"
+import { WORKER_URL } from "./appUpdate"
 
 export const NOTIFICATION_TAG = "rest-timer"
-export const SERVICE_WORKER_URL = "rest-sw.js"
 
 const TITLE = "Pauza skončila"
 const OPTIONS = {
@@ -57,7 +58,7 @@ export async function requestPermission(Notification) {
 export async function restWorker(serviceWorker) {
   if (!serviceWorker) return null
   try {
-    return (await serviceWorker.getRegistration()) ?? (await serviceWorker.register(SERVICE_WORKER_URL))
+    return (await serviceWorker.getRegistration()) ?? (await serviceWorker.register(WORKER_URL))
   } catch {
     return null
   }

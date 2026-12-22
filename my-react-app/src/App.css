@@ -3092,3 +3092,8 @@ button.muscles-name[aria-pressed="true"] {
   font-size: var(--fs-xs);
   color: var(--text-muted);
 }
+
+/* The note about a new version, above everything else on the page. */
+.app-update {
+  margin-bottom: 0;
+}

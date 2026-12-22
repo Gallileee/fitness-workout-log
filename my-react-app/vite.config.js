@@ -1,10 +1,11 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { appShell } from './appShellPlugin.js'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [react(), appShell()],
   resolve: {
     // `npm run demo` (mode "demo") replaces the real Supabase client with an
     // in-memory one with sample data, so the UI works without a Supabase project.

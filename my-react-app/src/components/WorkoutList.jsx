@@ -9,6 +9,7 @@ import { findTemplate, templateNameError, MAX_TEMPLATE_NAME } from "../lib/templ
 
 // onDelete(id) may return a promise: the card shows "Mažu…" until it settles, and if it
 // rejects, the error message stays in the card (the workout is still there).
+// onDiscard(id): the same for a queued workout the server refused (`refusal`: why).
 // `pageSize`: how many workouts to show at first; *Zobrazit další* adds as many again,
 // so the page stays short without a scroll area inside the card.
 // onSaveTemplate(workout, name): when given, a bookmark button saves the workout as a
@@ -78,6 +79,7 @@ function WorkoutList({
   units,
   onEdit,
   onDelete,
+  onDiscard,
   onSaveTemplate,
   templates = [],
   emptyText = "Zatím žádné tréninky.",
@@ -176,7 +178,7 @@ function WorkoutList({
     setConfirmId(null)
     setBusyId(id)
     try {
-      await onDelete(id)
+      await (list[index]?.pending ? onDiscard : onDelete)(id)
       if (mounted.current) returnFocusTo.current = neighbour ? neighbour.id : EMPTY
     } catch (err) {
       if (mounted.current) {
@@ -207,9 +209,26 @@ function WorkoutList({
               <div className="workout-meta">
                 <span className="workout-date">{formatWorkoutDate(w.date)}</span>
                 <span className={`pill pill-${w.type || "other"}`}>{workoutTypeLabel(w.type)}</span>
-                {w.pending && <span className="workout-pending">Čeká na připojení</span>}
+                {w.pending && <span className="workout-pending">{w.refusal ? "Server ho odmítl" : "Čeká na připojení"}</span>}
               </div>
-              {/* A queued workout isn't in the database yet: nothing to edit, delete or copy. */}
+              {/* A queued workout isn't in the database yet: nothing to edit, delete or copy.
+                  One the server refused can be thrown away; the others will be sent. */}
+              {w.pending && w.refusal && onDiscard && (
+                <button
+                  ref={(el) => {
+                    if (el) trashRefs.current.set(w.id, el)
+                    else trashRefs.current.delete(w.id)
+                  }}
+                  className="btn btn-ghost btn-small"
+                  type="button"
+                  onClick={() => ask(w.id)}
+                  aria-label={`Zahodit trénink ${formatWorkoutDate(w.date, { withYear: true })}`}
+                  aria-expanded={asking}
+                  disabled={busy || asking}
+                >
+                  Zahodit
+                </button>
+              )}
               {!w.pending && <div className="workout-actions">
                 {onSaveTemplate && (w.exercises || []).length > 0 && (
                   <button
@@ -256,6 +275,10 @@ function WorkoutList({
               </div>}
             </div>
 
+            {w.pending && w.refusal && (
+              <p className="alert alert-error workout-error">Důvod: {w.refusal}</p>
+            )}
+
             {asking && (
               <div
                 className="delete-confirm"
@@ -268,13 +291,15 @@ function WorkoutList({
                   }
                 }}
               >
-                <span className="delete-confirm-text">Smazat celý trénink? Nejde to vrátit.</span>
+                <span className="delete-confirm-text">
+                  {w.pending ? "Zahodit trénink? Je jen v tomhle prohlížeči." : "Smazat celý trénink?"} Nejde to vrátit.
+                </span>
                 <div className="delete-confirm-actions">
                   <button ref={cancelRef} className="btn btn-ghost btn-small" type="button" onClick={cancel}>
                     Zrušit
                   </button>
                   <button className="btn btn-danger btn-small" type="button" onClick={() => confirmDelete(w.id)}>
-                    Smazat
+                    {w.pending ? "Zahodit" : "Smazat"}
                   </button>
                 </div>
               </div>

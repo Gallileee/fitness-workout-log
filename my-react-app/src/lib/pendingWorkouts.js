@@ -6,6 +6,7 @@
 import { sanitizeDraft } from "./workoutDraft"
 
 export const MAX_PENDING = 20
+const MAX_REFUSAL = 300
 
 export const pendingKey = (userId) => `fitness.pendingWorkouts.${userId}`
 
@@ -19,13 +20,19 @@ export function isNetworkError(err, nav = globalThis.navigator) {
   return NETWORK_MESSAGES.test(String(err?.message ?? ""))
 }
 
+// The server got the workout and won't take it as it is. Sending it again won't help, unlike
+// after an expired sign-in (401), too many requests (429) or a fault on the server (5xx).
+export const isRefusal = (status) => [400, 403, 409, 413, 422].includes(status)
+
 function sanitizePending(value) {
   if (!value || typeof value !== "object") return null
   if (typeof value.id !== "string" || !value.id) return null
   const workout = sanitizeDraft(value)
   if (!workout || !workout.date) return null
   const queuedAt = typeof value.queuedAt === "string" && !Number.isNaN(Date.parse(value.queuedAt)) ? value.queuedAt : null
-  return { id: value.id, date: workout.date, type: workout.type, exercises: workout.exercises, note: workout.note, queuedAt }
+  const item = { id: value.id, date: workout.date, type: workout.type, exercises: workout.exercises, note: workout.note, queuedAt }
+  const refusal = typeof value.refusal === "string" ? value.refusal.trim().slice(0, MAX_REFUSAL) : ""
+  return refusal ? { ...item, refusal } : item
 }
 
 export function loadPending(storage, userId) {
@@ -45,20 +52,31 @@ function store(storage, userId, list) {
 }
 
 // Puts a workout first in the queue (replacing one with the same id). Returns the stored
-// workout, or null when it isn't one or the storage can't keep it.
+// workout, or null when it isn't one, the queue is full or the storage can't keep it.
 export function addPending(storage, userId, workout, { at = new Date().toISOString() } = {}) {
   const item = sanitizePending({ ...workout, queuedAt: at })
   if (!item) return null
   try {
     const rest = loadPending(storage, userId).filter((w) => w.id !== item.id)
-    store(storage, userId, [item, ...rest].slice(0, MAX_PENDING))
+    if (rest.length >= MAX_PENDING) return null
+    store(storage, userId, [item, ...rest])
     return item
   } catch {
     return null
   }
 }
 
-// The columns of a queued workout, without the time it was queued.
+// Remembers why the server refused a queued workout.
+export function markRefused(storage, userId, id, message) {
+  try {
+    const list = loadPending(storage, userId)
+    store(storage, userId, list.map((w) => (w.id === id ? { ...w, refusal: message } : w)))
+  } catch {
+    // Only the reason is lost; it comes back with the next attempt.
+  }
+}
+
+// The columns of a queued workout, without the queue's own fields.
 export const pendingRow = ({ id, date, type, exercises, note }) => ({ id, date, type, exercises, note })
 
 // Removes a sent workout; returns the rest of the queue.
@@ -77,4 +95,10 @@ export function pendingText(count) {
   if (count === 1) return "1 trénink čeká na připojení."
   if (count >= 2 && count <= 4) return `${count} tréninky čekají na připojení.`
   return `${count} tréninků čeká na připojení.`
+}
+
+// "1 trénink server odmítl." / "3 tréninky server odmítl." / "5 tréninků server odmítl."
+export function refusedText(count) {
+  const noun = count === 1 ? "trénink" : count >= 2 && count <= 4 ? "tréninky" : "tréninků"
+  return `${count} ${noun} server odmítl.`
 }
