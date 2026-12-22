@@ -214,39 +214,43 @@ export function firstWeek(workouts) {
   return oldest ? toIsoDate(startOfWeek(oldest)) : null
 }
 
-// One muscle's sets per week for the `weeks` weeks (Monday to Sunday) ending with
-// the week of `today`, oldest first: [{ from, to, sets }]. Counted like
-// weeklyMuscleSets (hand assignments, primary 1, secondary ½). Weeks before the
-// first logged set have `sets: null`: the lifter wasn't logging yet, which is
-// not the same as a week without this muscle (0).
-export function muscleTrend(workouts, muscle, { weeks = 8, today = new Date(), assigned = {} } = {}) {
+// Every muscle's sets per week for the `weeks` weeks (Monday to Sunday) ending with the week
+// of `today`, oldest first: { weeks: [{ from, to }], sets: { chest: [n, …], … } }. Counted like
+// weeklyMuscleSets (hand assignments, primary 1, secondary ½). Weeks before the first logged
+// set are null: the lifter wasn't logging yet, which is not the same as a week without the
+// muscle (0).
+export function muscleTrends(workouts, { weeks = 8, today = new Date(), assigned = {} } = {}) {
   const lastMonday = startOfWeek(today)
-  const trend = []
+  const list = []
   for (let i = weeks - 1; i >= 0; i--) {
     const monday = addDays(lastMonday, -7 * i)
-    trend.push({ from: toIsoDate(monday), to: toIsoDate(addDays(monday, 6)), sets: 0 })
+    list.push({ from: toIsoDate(monday), to: toIsoDate(addDays(monday, 6)) })
   }
-  const byMonday = new Map(trend.map((week) => [week.from, week]))
+  const first = firstWeek(workouts)
+  const start = list.map(({ from }) => (first === null || from < first ? null : 0))
+  const sets = Object.fromEntries(MUSCLES.map(({ id }) => [id, [...start]]))
+  const indexOf = new Map(list.map(({ from }, i) => [from, i]))
 
   for (const w of workouts || []) {
     const date = parseLocalDate(w?.date)
-    const week = date && byMonday.get(toIsoDate(startOfWeek(date)))
-    if (!week) continue
+    const week = date ? indexOf.get(toIsoDate(startOfWeek(date))) : undefined
+    if (week === undefined) continue
     for (const ex of w.exercises || []) {
-      const sets = setCount(ex?.sets)
-      if (!sets) continue
+      const count = setCount(ex?.sets)
+      if (!count) continue
       const muscles = musclesFor(ex.name, assigned)
       if (!muscles) continue
-      if (muscles.primary.includes(muscle)) week.sets += sets
-      if (muscles.secondary.includes(muscle)) week.sets += sets / 2
+      for (const id of muscles.primary) sets[id][week] += count
+      for (const id of muscles.secondary) sets[id][week] += count / 2
     }
   }
+  return { weeks: list, sets }
+}
 
-  const first = firstWeek(workouts)
-  for (const week of trend) {
-    if (first === null || week.from < first) week.sets = null
-  }
-  return trend
+// One muscle's part of it: [{ from, to, sets }].
+export function muscleTrend(workouts, muscle, options) {
+  const { weeks, sets } = muscleTrends(workouts, options)
+  return weeks.map((week, i) => ({ ...week, sets: sets[muscle][i] }))
 }
 
 // "below" | "within" | "above" the target band. Zero sets is "below".

@@ -2,9 +2,10 @@
 // This week's sets per muscle group against a 10–20 set band, with last week's
 // number next to each, so an under-trained muscle is visible before the week ends.
 // Older weeks can be picked, each shown against the week before it. Under the
-// rows, one muscle's last eight weeks (ending with the shown week) as small bars.
+// rows, one muscle's last eight weeks (ending with the shown week) as small bars, and all
+// the muscles' as a table.
 import { useEffect, useId, useRef, useState } from "react"
-import { MUSCLES, TARGET_SETS, assignedIn, firstWeek, muscleTrend, targetZone, weeklyMuscleSets } from "../lib/muscles"
+import { MUSCLES, TARGET_SETS, assignedIn, firstWeek, muscleTrend, muscleTrends, targetZone, weeklyMuscleSets } from "../lib/muscles"
 import { startOfWeek, toIsoDate } from "../lib/adherence"
 import { formatWorkoutDate } from "../lib/format"
 import Icon from "./Icon"
@@ -204,6 +205,7 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
         today={shown}
         assigned={assigned}
       />
+      <AllTrends workouts={workouts} today={shown} assigned={assigned} />
 
       {unknown.length > 0 && (
         <div className="muscles-extra">
@@ -336,6 +338,67 @@ function MuscleTrend({ id, workouts, muscle, onPick, today, assigned }) {
           )
         })}
       </ol>
+    </div>
+  )
+}
+
+// The same eight weeks for every muscle: a table of numbers, tinted by the band. The tint is
+// also said in words, except below the band, which most cells of a normal log are.
+function AllTrends({ workouts, today, assigned }) {
+  const { weeks, sets } = muscleTrends(workouts, { weeks: TREND_WEEKS, today, assigned })
+  return (
+    <div className="muscle-table-wrap">
+      <table className="muscle-table">
+        <caption>
+          Všechny partie za {TREND_WEEKS} týdnů
+          <span className="muscle-table-legend" aria-hidden="true">
+            <span className="muscle-table-key is-within" /> {TARGET_SETS.min}–{TARGET_SETS.max}
+            <span className="muscle-table-key is-above" /> víc
+          </span>
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className="visually-hidden">Partie</span>
+            </th>
+            {weeks.map(({ from }) => (
+              <th key={from} scope="col">
+                {/* The day over the month: a whole date doesn't fit eight times on a phone. */}
+                <span aria-hidden="true">
+                  {Number(from.slice(8))}.
+                  <br />
+                  {Number(from.slice(5, 7))}.
+                </span>
+                <span className="visually-hidden">Týden od {shortDate(from)}</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {MUSCLES.map(({ id, label }) => (
+            <tr key={id}>
+              <th scope="row">{label}</th>
+              {sets[id].map((n, i) => {
+                if (n === null) {
+                  return (
+                    <td key={weeks[i].from} className="is-empty">
+                      <span aria-hidden="true">–</span>
+                      <span className="visually-hidden">bez záznamu</span>
+                    </td>
+                  )
+                }
+                const zone = targetZone(n)
+                return (
+                  <td key={weeks[i].from} className={`is-${zone}`}>
+                    {number(n)}
+                    {zone !== "below" && <span className="visually-hidden">, {ZONE_TEXT[zone]}</span>}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest"
-import { MUSCLES, assignedIn, firstWeek, muscleTrend, musclesFor, targetZone, weeklyMuscleSets } from "./muscles.js"
+import { MUSCLES, assignedIn, firstWeek, muscleTrend, muscleTrends, musclesFor, targetZone, weeklyMuscleSets } from "./muscles.js"
 import { exercises } from "../data/exercises.js"
 
 // Thursday 3 December 2026: this week is Mon 30. 11. – Sun 6. 12.
@@ -222,6 +222,22 @@ describe("firstWeek", () => {
     expect(firstWeek(undefined)).toBeNull()
     expect(firstWeek([workout("2026-11-20", ex("Leg Press", "x"))])).toBeNull()
   })
+})
+
+test("muscleTrends: every muscle over the same weeks, each like its own trend", () => {
+  const log = [
+    workout("2026-11-11", ex("Leg Press", 3)),
+    workout("2026-11-25", ex("Bench Press (Barbell)", 4), ex("Sled Push", 2)),
+    workout("2026-12-01", ex("Bent Over Row (Barbell)", 5)),
+  ]
+  const options = { today: TODAY, assigned: { "sled push": "quads" } }
+  const { weeks, sets } = muscleTrends(log, options)
+  expect(weeks).toHaveLength(8)
+  expect(Object.keys(sets)).toEqual(MUSCLES.map((m) => m.id))
+  expect(sets.quads).toEqual([null, null, null, null, 3, 0, 2, 0])
+  expect(sets.back).toEqual([null, null, null, null, 0, 0, 0, 5])
+  expect(sets.biceps[7]).toBe(2.5)
+  for (const { id } of MUSCLES) expect(sets[id]).toEqual(muscleTrend(log, id, options).map((w) => w.sets))
 })
 
 describe("muscleTrend", () => {
