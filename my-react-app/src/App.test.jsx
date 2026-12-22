@@ -1,7 +1,7 @@
 // Whole-app tests: the real App and components, with the in-memory demo
 // client (the same one `npm run demo` uses) instead of Supabase.
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest"
-import { render, screen, within, waitFor, cleanup } from "@testing-library/react"
+import { act, render, screen, within, waitFor, cleanup } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { supabase } from "./supabaseClient"
 import App from "./App"
@@ -1220,5 +1220,102 @@ describe("opening the app with no connection", () => {
     await renderApp()
     expect(screen.queryByText("not yours")).toBeNull()
     expect(JSON.parse(localStorage.getItem("fitness.pendingWorkouts.someone-else"))).toHaveLength(1)
+  })
+})
+
+describe("offering to install the app", () => {
+  const heading = () => screen.queryByRole("heading", { name: "Měj aplikaci na ploše" })
+
+  // The browser's install event; the store in lib/installApp.js listens from the start.
+  function browserOffers(outcome = "accepted") {
+    const event = new Event("beforeinstallprompt", { cancelable: true })
+    event.prompt = vi.fn(async () => {})
+    event.userChoice = Promise.resolve({ outcome })
+    act(() => void window.dispatchEvent(event))
+    return event
+  }
+
+  // Leaves the shared store without an event for the next test.
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    cleanup()
+    const user = userEvent.setup()
+    localStorage.clear()
+    render(<App />)
+    browserOffers()
+    await user.click(await screen.findByRole("button", { name: "Nainstalovat" }, { timeout: 5000 }))
+  })
+
+  test("on the overview, not during a workout, and the button opens the browser's prompt", async () => {
+    const user = await renderApp()
+    expect(heading()).toBeNull()
+    const event = browserOffers()
+    expect(heading()).toBeTruthy()
+
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    expect(heading()).toBeNull()
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zrušit" }))
+    expect(heading()).toBeNull() // the workout may go on for a while after the form
+
+    cleanup()
+    await renderApp()
+    await user.click(screen.getByRole("button", { name: "Nainstalovat" }))
+    expect(event.prompt).toHaveBeenCalledTimes(1)
+    expect(heading()).toBeNull()
+  })
+
+  test.each([
+    ["Ne, díky", "accepted"],
+    ["Nainstalovat", "dismissed"],
+  ])("%s, then no: it doesn't come back, but Settings still has it", async (button, outcome) => {
+    let user = await renderApp()
+    browserOffers(outcome)
+    await user.click(screen.getByRole("button", { name: button }))
+    await waitFor(() => expect(localStorage.getItem("fitness.installOffer")).toBe("dismissed"))
+    cleanup()
+    user = await renderApp()
+    browserOffers()
+    expect(heading()).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Nastavení" }))
+    expect(screen.getByRole("button", { name: "Nainstalovat" })).toBeTruthy()
+  })
+
+  test("not to someone with hardly any workouts", async () => {
+    const { data } = await supabase.from("workouts").select("*").eq("user_id", "demo-user")
+    const original = supabase.from
+    let count = 2
+    vi.spyOn(supabase, "from").mockImplementation((name) => {
+      if (name !== "workouts") return original(name)
+      const builder = failingQuery("")
+      builder.then = (resolve) => resolve({ data: data.slice(0, count), error: null, status: 200 })
+      return builder
+    })
+    render(<App />)
+    browserOffers()
+    await screen.findByRole("heading", { name: "Tréninky 2" })
+    expect(heading()).toBeNull()
+    cleanup()
+    count = 3
+    render(<App />)
+    await screen.findByRole("heading", { name: "Tréninky 3" })
+    expect(heading()).toBeTruthy()
+  })
+
+  test("not when the workouts couldn't be loaded", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    failTable("workouts", "boom")
+    render(<App />)
+    await screen.findByRole("alert")
+    browserOffers()
+    expect(heading()).toBeNull()
+  })
+
+  test("Safari on an iPhone gets the steps instead of a button", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1",
+    )
+    await renderApp()
+    expect(heading().closest("section").textContent).toMatch(/Sdílet.*Přidat na plochu/)
+    expect(screen.queryByRole("button", { name: "Nainstalovat" })).toBeNull()
   })
 })

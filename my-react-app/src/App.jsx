@@ -14,6 +14,7 @@ import TodayCard from "./components/TodayCard"
 import RestTimerPanel from "./components/RestTimerPanel"
 import RestTimer from "./components/RestTimer"
 import Settings from "./components/Settings"
+import InstallOffer from "./components/InstallOffer"
 import Login from "./components/Login"
 import Icon from "./components/Icon"
 import { createDefaultWeeklyPlan } from "./lib/weeklyPlan"
@@ -41,6 +42,7 @@ import { addPending, isNetworkError, isRefusal, loadPending, markRefused, pendin
 import { isSessionUnreachable, requireSession, signOut } from "./lib/session"
 import { useAppUpdate } from "./lib/appUpdate"
 import { useOnline } from "./lib/useOnline"
+import { useInstall, OFFER_AFTER_WORKOUTS } from "./lib/installApp"
 import { loadLastImport, saveLastImport, clearLastImport, presentImportIds, deleteWorkoutsByIds, sanitizeLastImport } from "./lib/lastImport"
 
 // Below this width "auto" layout switches to the mobile layout.
@@ -99,6 +101,7 @@ function App() {
   const [planAttempt, setPlanAttempt] = useState(0)
   const online = useOnline()
   const appUpdate = useAppUpdate()
+  const install = useInstall()
   const [loggingOut, setLoggingOut] = useState(false)
   const [user, setUser] = useState(loadStoredUser)
 
@@ -726,6 +729,18 @@ function App() {
       </button>
     </div>
   )
+  // Only to someone who uses the app, and when nothing else needs attention. On an iPhone the installed
+  // app has its own storage, so a queue has to be sent from here first.
+  const installOffer = (install.way === "prompt" || install.way === "ios") &&
+    !install.dismissed &&
+    !workout.active &&
+    !appUpdate.ready &&
+    !loading &&
+    !loadMessage &&
+    pendingCount === 0 &&
+    workouts.length >= OFFER_AFTER_WORKOUTS && (
+      <InstallOffer way={install.way} onInstall={install.install} onDismiss={install.dismiss} />
+    )
   const listCount = filtersActive ? `${filteredWorkouts.length} z ${workouts.length}` : `${workouts.length}`
 
   const statsSummary = (
@@ -830,6 +845,8 @@ function App() {
       workoutActive={workout.active}
       notifyStatus={restNotify.status}
       onEnableNotify={restNotify.enable}
+      installWay={install.way}
+      onInstall={install.install}
     />
   )
 
@@ -906,6 +923,7 @@ function App() {
                 onEdit={handleEditWorkout}
                 onStart={handleNewWorkout}
               />
+              {installOffer}
             </>
           )}
 
@@ -1036,6 +1054,7 @@ function App() {
       ) : (
         <main className="page dashboard">
           {updateNote}
+          {installOffer}
           {statsSummary}
 
           <div className="dashboard-grid">

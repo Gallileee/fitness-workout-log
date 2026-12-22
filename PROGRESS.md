@@ -1,5 +1,17 @@
 # Progress log
 
+## 2026-12-22 (44th run): installable, edits and deletions with no signal
+
+Chosen from next step 5. Plan: `docs/plans/2026-12-22-install-and-edits.md`.
+
+### Installable app
+
+- `public/manifest.webmanifest`, icons (192, 512, maskable 512, Apple touch 180) drawn from the new `public/icon.svg`, which
+  also replaces Vite's logo as the favicon. About 14 kB more in the offline files.
+- `lib/installApp.js` (the browser's prompt, Safari on iPhone and iPad), `InstallOffer` on the overview, a row in Settings.
+- Checked in Edge: `Page.getInstallabilityErrors` empty and the offer shown by the browser's own event; updating from the
+  build on `main` to this one, back, and again, opening offline after each. Not checked: a real iPhone or Android phone.
+
 ## 2026-12-22 (43rd run): the app opens with no signal, and a refused workout can be thrown away
 
 Chosen from next step 5. The queue (42nd run) only helped while the page was already open.
@@ -1336,4 +1348,4 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.
 5. Offline follow-ups: queueing edits of saved workouts; the last workouts kept on the device per user, so *Minule* and
-   the history work offline (needs a decision about shared devices); a web app manifest, so the app can be installed.
+   the history work offline (needs a decision about shared devices).

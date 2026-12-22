@@ -3097,3 +3097,27 @@ button.muscles-name[aria-pressed="true"] {
 .app-update {
   margin-bottom: 0;
 }
+
+/* The offer to install the app (components/InstallOffer.jsx). */
+.install-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.install-offer-text {
+  flex: 1 1 260px;
+}
+
+.install-offer-title {
+  font-size: var(--fs-md);
+  font-weight: 650;
+}
+
+.install-offer-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
