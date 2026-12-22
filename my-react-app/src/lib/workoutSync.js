@@ -1,7 +1,7 @@
 // src/lib/workoutSync.js
 // Writes workouts to the account without overwriting a version the lifter hasn't seen, and
 // sends the queues of new workouts and of changes.
-import { isRefusal, loadPending, markPendingSending, markRefused, pendingRow, removePending } from "./pendingWorkouts"
+import { isNetworkError, isRefusal, loadPending, markPendingSending, markRefused, pendingRow, removePending } from "./pendingWorkouts"
 import {
   loadChanges,
   markChangeRefused,
@@ -20,17 +20,28 @@ const ATTEMPTS = 3
 
 async function answer(query) {
   const { data, error, status } = await query
-  if (error) throw Object.assign(new Error(error.message || "neznámá chyba"), { status })
-  return data
+  if (!error) return data
+  // PostgREST's errors have a code. One without came from something in front of it.
+  const foreign = Boolean(status) && !error.code
+  const page = foreign && (!error.message || /<\/?[a-z!]/i.test(error.message))
+  const message = page ? `server vrátil chybu ${status}, požadavek nejspíš cestou něco zablokovalo` : error.message
+  throw Object.assign(new Error(message || "neznámá chyba"), { status, foreign })
 }
+
+// The write may have been stopped for the text in its address: by a firewall that takes a note
+// for an attack, or by a limit on the length. A firewall's answer usually has no CORS headers,
+// and then the browser reports it exactly like a lost connection.
+const mayBeBlocked = (err) =>
+  err.foreign ? err.status < 500 && ![401, 408, 429].includes(err.status) : isNetworkError(err) && globalThis.navigator?.onLine !== false
 
 // The table has no version column, so a write names the version it replaces: the database
 // compares and writes in one step. `exact` is false when they don't all fit in the address.
-function conditionsFor(version) {
+// plain: without what the lifter has typed.
+function conditionsFor(version, { plain = false } = {}) {
   let left = MAX_CONDITIONS
-  let exact = true
+  let exact = !plain
   const conditions = []
-  for (const column of ["date", "type", "exercises", "note"]) {
+  for (const column of plain ? ["date", "type"] : ["date", "type", "exercises", "note"]) {
     const value = version[column]
     const text = value !== null && typeof value === "object" ? JSON.stringify(value) : value
     left -= encodeURIComponent(text ?? "").length
@@ -51,11 +62,18 @@ export async function applyChange(supabase, userId, change) {
   const table = () => supabase.from("workouts")
   const mine = (query) => query.eq("id", id).eq("user_id", userId)
 
+  let plain = false
   // Returns the written rows; none means that `expected` isn't what is there.
   const write = (expected) => {
     if (!expected) return answer(table().upsert({ id, user_id: userId, ...next }, { onConflict: "id", ignoreDuplicates: true }).select())
     const query = mine(next ? table().update(next) : table().delete())
-    return answer(matching(query, conditionsFor(expected).conditions).select())
+    return answer(matching(query, conditionsFor(expected, { plain }).conditions).select())
+  }
+
+  const read = () => {
+    const query = mine(table().select("*")).maybeSingle()
+    // Right after a failed write there's no point in supabase-js trying again for seconds.
+    return answer(plain ? (query.retry?.(false) ?? query) : query)
   }
 
   // Usually the account has the version the change was made on, and one request is enough.
@@ -63,7 +81,7 @@ export async function applyChange(supabase, userId, change) {
   let look = change.known.length > 0 || (expected !== null && !conditionsFor(expected).exact)
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     if (look) {
-      const row = await answer(mine(table().select("*")).maybeSingle())
+      const row = await read()
       // Signed out meanwhile, the server shows no rows; that doesn't mean the workout is gone.
       if (!row) await requireSession(supabase, userId)
       if (sameVersion(versionOf(row), next)) return { row: row ?? null }
@@ -71,7 +89,14 @@ export async function applyChange(supabase, userId, change) {
       if (!mayReplace(change, versionOf(row))) return { conflict: { theirs: row ?? null } }
       expected = versionOf(row)
     }
-    const written = await write(expected)
+    let written
+    try {
+      written = await write(expected)
+    } catch (err) {
+      if (plain || !expected || !mayBeBlocked(err)) throw err
+      // Then compare first and write right after. With no connection the reading fails as well.
+      plain = true
+    }
     if (written?.length) return { row: next ? written[0] : null }
     look = true
   }

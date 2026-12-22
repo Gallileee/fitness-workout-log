@@ -41,6 +41,7 @@ function intercept({ before = () => {}, after = () => {} }) {
           return (resolve, reject) =>
             (async () => (await before(kind)) ?? ((answer) => Promise.resolve(after(kind)).then((r) => r ?? answer))(await target))().then(resolve, reject)
         }
+        if (!(method in target)) return undefined
         return (...args) => {
           if (["insert", "update", "upsert", "delete"].includes(method)) kind = method
           target[method](...args)
@@ -53,7 +54,7 @@ function intercept({ before = () => {}, after = () => {} }) {
 }
 
 const LOST = { data: null, error: { message: "TypeError: Failed to fetch" }, status: 0 }
-const REFUSED = { data: null, error: { message: "check constraint" }, status: 400 }
+const REFUSED = { data: null, error: { message: "check constraint", code: "23514" }, status: 400 }
 const isWrite = (kind) => kind !== "select"
 
 const send = (options) => sendQueue(supabase, storage, USER, { onRow: () => {}, onQueue: () => {}, ...options })
@@ -236,7 +237,7 @@ describe("a deletion made with no connection", () => {
 
   test("taken back after it may have arrived, the workout is put back", async () => {
     edit(A, null)
-    intercept({ after: (kind) => (isWrite(kind) ? LOST : undefined) })
+    intercept({ after: () => LOST })
     await expect(send()).rejects.toThrow("Failed to fetch")
     vi.restoreAllMocks()
     expect(await server.get()).toBeNull()
@@ -250,13 +251,21 @@ describe("a deletion made with no connection", () => {
 describe("an answer that got lost", () => {
   test("isn't a conflict with itself, not even after another edit", async () => {
     edit(A, B)
-    intercept({ after: (kind) => (isWrite(kind) ? LOST : undefined) })
+    intercept({ after: () => LOST })
     await expect(send()).rejects.toThrow("Failed to fetch")
     vi.restoreAllMocks()
     expect(await server.get()).toEqual(B)
     edit(B, C)
     await send()
     expect(await server.get()).toEqual(C)
+    expect(isEmpty()).toBe(true)
+  })
+
+  test("is found out at once when the server can be reached again", async () => {
+    edit(A, B)
+    intercept({ after: (kind) => (isWrite(kind) ? LOST : undefined) })
+    await send()
+    expect(await server.get()).toEqual(B)
     expect(isEmpty()).toBe(true)
   })
 
@@ -490,6 +499,86 @@ describe("another user", () => {
     edit(A, B)
     expect(readQueue(storage, "someone-else")).toMatchObject({ added: [], changes: [] })
     expect(withQueue([{ id: 1, user_id: "someone-else" }], readQueue(storage, USER), "someone-else")).toEqual([{ id: 1, user_id: "someone-else" }])
+  })
+})
+
+describe("a write whose conditions are blocked on the way", () => {
+  const PAGE = "<!DOCTYPE html><title>Attention Required!</title>"
+  const html = (status) => ({ data: null, error: { message: PAGE }, status })
+
+  // Answers writes that carry the note or the exercises in the address, like a firewall in front of the server.
+  function firewall(reply) {
+    const from = supabase.from
+    const addresses = []
+    vi.spyOn(supabase, "from").mockImplementation((name) => {
+      const real = from(name)
+      const columns = []
+      let writes = false
+      const proxy = new Proxy(real, {
+        get(target, method) {
+          if (method === "then") {
+            if (writes) addresses.push(columns.join())
+            if (writes && columns.some((c) => ["note", "exercises"].includes(c))) return (resolve) => resolve(reply)
+            return target.then.bind(target)
+          }
+          if (!(method in target)) return undefined
+          return (...args) => {
+            if (method === "eq" || method === "is") columns.push(args[0])
+            if (["update", "delete"].includes(method)) writes = true
+            target[method](...args)
+            return proxy
+          }
+        },
+      })
+      return proxy
+    })
+    return addresses
+  }
+
+  test.each([
+    ["403 with a page", html(403)],
+    ["414 with no body", { data: null, error: { message: "" }, status: 414 }],
+    ["200 with a page", html(200)],
+    ["an answer the browser won't show (no CORS headers)", LOST],
+  ])("%s: the workout is compared first instead", async (_name, reply) => {
+    edit(A, B)
+    const addresses = firewall(reply)
+    await send()
+    expect(await server.get()).toEqual(B)
+    expect(addresses).toEqual(["id,user_id,date,type,exercises,note", "id,user_id,date,type"])
+    expect(isEmpty()).toBe(true)
+  })
+
+  test("a deletion gets through too", async () => {
+    edit(A, null)
+    firewall(html(403))
+    await send()
+    expect(await server.get()).toBeNull()
+  })
+
+  test("a version from elsewhere is still not overwritten", async () => {
+    await server.put(C)
+    edit(A, B)
+    firewall(html(403))
+    await send()
+    expect(await server.get()).toEqual(C)
+    expect(change().conflict.theirs).toMatchObject(C)
+  })
+
+  test("blocked for what is being saved: refused with a sentence, not with the page", async () => {
+    edit(A, B)
+    intercept({ before: (kind) => (isWrite(kind) ? html(403) : undefined) })
+    await send()
+    expect(change().refusal).toMatch(/403/)
+    expect(change().refusal).not.toContain("<")
+  })
+
+  test("PostgREST's own refusal isn't tried another way", async () => {
+    edit(A, B)
+    const kinds = []
+    intercept({ before: (kind) => (kinds.push(kind), isWrite(kind) ? REFUSED : undefined) })
+    await send()
+    expect(kinds).toEqual(["update"])
   })
 })
 
