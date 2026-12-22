@@ -30,6 +30,14 @@ Chosen from next steps 3 and 5. Plan: `docs/plans/2026-12-22-install-and-edits.m
   waiting and forward again. The conditions were run as SQL on a local PostgreSQL 17. Not checked: the conditions
   through a real PostgREST or the live project, which this run doesn't touch.
 
+After an independent test against PostgREST 13 and PostgreSQL 17 (the conditions work there), fixed:
+- Tapping *Uložit trénink* twice, or again after a lost answer, stored the workout twice (also before this run).
+- A second edit saved before the answer to the first was reported as a conflict with "somewhere else".
+- With a full browser storage a real conflict asked to retry once online; it now says what happened and shows the
+  account's version.
+- A write blocked for the text in its address (a firewall, a length limit) is repeated without it, comparing first.
+- A running rest timer made the page 18 px too wide at 320 px (also before this run).
+
 ### All ten muscles' eight weeks in one table
 
 - `muscleTrends` in `lib/muscles.js` (the single trend is now one row of it) and the table under *Trend partie*. It follows

@@ -3237,8 +3237,14 @@ button.muscles-name[aria-pressed="true"] {
   background: var(--accent-solid);
 }
 
-/* The narrowest phones: "10,5" in bold still fits its cell, and the rows above fit the card. */
+/* The narrowest phones: "10,5" in bold still fits its cell, the rows above
+   fit the card and a running rest fits the header. */
 @media (max-width: 350px) {
+  /* The overview has the button too, with room for it. */
+  .m-appbar .rest-timer-extend {
+    display: none;
+  }
+
   .muscles-before-value {
     font-size: 0.625rem;
   }
