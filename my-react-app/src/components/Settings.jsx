@@ -4,6 +4,7 @@
 // right. Wide controls (colours, font styles) go full width under the title.
 import { useEffect, useRef, useState } from "react"
 import Icon from "./Icon"
+import IosInstallSteps from "./IosInstallSteps"
 import { FONT_THEMES, loadFontTheme } from "../lib/fonts"
 import { workoutsToCsv, csvBlob, exportFileName } from "../lib/csvExport"
 import { csvToWorkouts, planImport, formatImportErrors, MAX_IMPORT_BYTES } from "../lib/csvImport"
@@ -113,6 +114,15 @@ const REST_NOTIFY_HINTS = {
   blocked: "Prohlížeč oznámení blokuje. Povol je v nastavení webu (ikona vedle adresy) a vrať se sem.",
 }
 
+// Hint for the install row, by the answer from useInstall.
+const INSTALL_HINTS = {
+  prompt: "Otevře se jedním klepnutím, na celou obrazovku a i bez signálu.",
+  ios: <IosInstallSteps />,
+  "ios-other": "Na iPhonu a iPadu ji nainstaluješ ze Safari: otevři tam tuhle stránku.",
+  installed: "Aplikace je nainstalovaná.",
+  none: "Tlačítko tu je, když ho prohlížeč nabízí. Jinak zkus v jeho nabídce Instalovat nebo Přidat na plochu; možná už ji nainstalovanou máš.",
+}
+
 // Hint for the keep-awake row, by the choice and the status from useWakeLock.
 const KEEP_AWAKE_HINTS = {
   unsupported: "Tento prohlížeč to neumí. Funguje v Chrome, Safari 16.4+ a Firefoxu 126+ přes https.",
@@ -148,6 +158,8 @@ function Settings({
   workoutActive = false,
   notifyStatus = "off",
   onEnableNotify,
+  installWay = null,
+  onInstall,
 }) {
   const set = (key, value) => onChange({ ...preferences, [key]: value })
   // Turning the notification on asks for permission from this click; the
@@ -250,6 +262,13 @@ function Settings({
           </SettingsSection>
 
           <SettingsSection title="Účet" icon="settings">
+            <SettingRow title="Aplikace na ploše" hint={INSTALL_HINTS[installWay] ?? INSTALL_HINTS.none}>
+              {installWay === "prompt" && (
+                <button type="button" className="btn btn-secondary" onClick={onInstall}>
+                  Nainstalovat
+                </button>
+              )}
+            </SettingRow>
             <SettingRow title="Přihlášen jako" hint={<strong className="text">{user.email}</strong>}>
               <button type="button" className="btn btn-secondary" onClick={onLogout} disabled={loggingOut}>
                 <Icon name="logout" size={18} />

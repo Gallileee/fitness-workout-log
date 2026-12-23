@@ -244,6 +244,28 @@ describe("MuscleVolume: older weeks", () => {
   })
 })
 
+test("the table has every muscle's eight weeks, with the band said in words", async () => {
+  const workouts = [
+    workout("2026-11-10", ex("Leg Press", 3)),
+    workout("2026-11-24", ex("Leg Press", 12)),
+    workout("2026-12-01", ex("Leg Press", 21), ex("Barbell Curl", 4)),
+  ]
+  render(<MuscleVolume workouts={workouts} today={TODAY} />)
+  const table = within(screen.getByRole("table", { name: /^Všechny partie za 8 týdnů/ }))
+  expect(table.getAllByRole("columnheader").slice(1).map((th) => th.lastChild.textContent)).toEqual(
+    ["12. 10.", "19. 10.", "26. 10.", "2. 11.", "9. 11.", "16. 11.", "23. 11.", "30. 11."].map((d) => `Týden od ${d}`),
+  )
+  expect(table.getAllByRole("rowheader")).toHaveLength(10)
+  const cells = (name) => within(table.getByRole("rowheader", { name }).closest("tr")).getAllByRole("cell").map((td) => td.textContent)
+  const none = "–bez záznamu"
+  expect(cells("Kvadricepsy")).toEqual([none, none, none, none, "3", "0", "12, v pásmu", "21, nad pásmem"])
+  expect(cells("Biceps")).toEqual([none, none, none, none, "0", "0", "0", "4"])
+
+  // It follows the week the card shows, like the bars above it.
+  await userEvent.setup().click(screen.getByRole("button", { name: "Předchozí týden" }))
+  expect(cells("Kvadricepsy").at(-1)).toBe("12, v pásmu")
+})
+
 describe("MuscleVolume: eight-week trend", () => {
   // TODAY is in the week 30. 11. – 6. 12.; eight weeks go back to the week of 12. 10.
   const log = [

@@ -1,7 +1,7 @@
 // Whole-app tests: the real App and components, with the in-memory demo
 // client (the same one `npm run demo` uses) instead of Supabase.
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest"
-import { render, screen, within, waitFor, cleanup } from "@testing-library/react"
+import { act, render, screen, within, waitFor, cleanup } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { supabase } from "./supabaseClient"
 import App from "./App"
@@ -675,14 +675,14 @@ describe("App", () => {
     await user.click(form.getByRole("button", { name: "Uložit trénink" }))
     const card = (await screen.findByText("Cannot delete me")).closest("li")
 
-    failTable("workouts", "Failed to fetch")
+    failTable("workouts", "permission denied", 403)
     await user.click(within(card).getByRole("button", { name: /^Smazat trénink/ }))
     await user.click(within(card).getByRole("button", { name: "Smazat" }))
 
-    expect((await within(card).findByRole("alert")).textContent).toBe("Nepovedlo se smazat trénink: Failed to fetch")
+    expect((await within(card).findByRole("alert")).textContent).toBe("Nepovedlo se smazat trénink: permission denied")
     expect(screen.getByText("Cannot delete me")).toBeTruthy()
 
-    // Once the connection is back, deleting works.
+    // Once the server allows it, deleting works.
     vi.mocked(supabase.from).mockRestore()
     await user.click(within(card).getByRole("button", { name: /^Smazat trénink/ }))
     await user.click(within(card).getByRole("button", { name: "Smazat" }))
@@ -984,8 +984,8 @@ describe("saving a new workout with no connection", () => {
 
     expect(screen.getByText("1 trénink čeká na připojení.")).toBeTruthy()
     const card = screen.getByText("Čeká na připojení").closest("li")
-    expect(within(card).queryByRole("button", { name: /^Upravit trénink/ })).toBeNull()
-    expect(within(card).queryByRole("button", { name: /^Smazat trénink/ })).toBeNull()
+    expect(within(card).getByRole("button", { name: /^Upravit trénink/ })).toBeTruthy()
+    expect(within(card).getByRole("button", { name: /^Smazat trénink/ })).toBeTruthy()
     expect(within(card).queryByRole("button", { name: /jako šablonu$/ })).toBeNull()
   })
 
@@ -1154,6 +1154,459 @@ describe("saving a new workout with no connection", () => {
   })
 })
 
+describe("saving on a slow connection", () => {
+  const ID = "00000000-0000-4000-8000-0000000000ee"
+  const note = () => screen.getByRole("dialog").querySelector("textarea")
+  const rowsWith = async (pattern) =>
+    (await supabase.from("workouts").select("*").eq("user_id", "demo-user")).data.filter((w) => pattern.test(w.note ?? ""))
+
+  // Writes reach the server at once, but their answers wait for release(). answer: something else to say then.
+  function slowWrites(answer) {
+    const from = supabase.from
+    const waiting = []
+    let open = false
+    vi.spyOn(supabase, "from").mockImplementation((name) => {
+      const real = from(name)
+      if (name !== "workouts") return real
+      let writes = false
+      const proxy = new Proxy(real, {
+        get(target, method) {
+          if (method === "then") {
+            if (!writes || open) return target.then.bind(target)
+            return (resolve, reject) => {
+              const done = target.then((r) => r)
+              new Promise((go) => waiting.push(go)).then(() => answer ?? done).then(resolve, reject)
+            }
+          }
+          if (!(method in target)) return undefined
+          return (...args) => {
+            if (["insert", "update", "upsert", "delete"].includes(method)) writes = true
+            target[method](...args)
+            return proxy
+          }
+        },
+      })
+      return proxy
+    })
+    return async () => {
+      open = true
+      await act(async () => waiting.splice(0).forEach((go) => go()))
+    }
+  }
+
+  beforeEach(async () => {
+    await supabase.from("workouts").insert({
+      id: ID,
+      user_id: "demo-user",
+      date: toIsoDate(new Date()),
+      type: "pull",
+      exercises: [{ id: 1, name: "Deadlift (Conventional)", sets: 3, reps: 5, weight: 120 }],
+      note: "slow",
+    })
+  })
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    cleanup()
+    for (const row of await rowsWith(/slow/)) await supabase.from("workouts").delete().eq("id", row.id)
+  })
+
+  async function openEdit(user, text = "slow") {
+    await user.click(within(screen.getByText(text).closest(".workout-card")).getByRole("button", { name: /^Upravit trénink/ }))
+    return within(screen.getByRole("dialog"))
+  }
+
+  test("a new workout tapped several times is saved once, and the form says it is saving", async () => {
+    const user = await renderApp()
+    const form = await fillNewWorkout(user, "slow new")
+    const release = slowWrites()
+    const save = form.getByRole("button", { name: "Uložit trénink" })
+    await user.dblClick(save)
+    expect(save.textContent).toBe("Ukládám…")
+    expect(save.getAttribute("aria-disabled")).toBe("true")
+    await user.click(save)
+    await release()
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(await rowsWith(/slow new/)).toHaveLength(1)
+  })
+
+  test("a new workout that arrived although an error came back is recognised the next time", async () => {
+    const user = await renderApp()
+    const form = await fillNewWorkout(user, "slow new")
+    const release = slowWrites({ data: null, error: { message: "duplicate key value", code: "23505" }, status: 500 })
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    await release()
+    expect(form.getByRole("alert").textContent).toMatch(/duplicate key/)
+    await user.type(note(), " longer")
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect((await rowsWith(/slow new/)).map((w) => w.note)).toEqual(["slow new longer"])
+    expect(screen.queryByText("Čeká na rozhodnutí")).toBeNull()
+  })
+
+  test("a workout sent just before a reload isn't saved twice, nor is one from another tab replaced", async () => {
+    let user = await renderApp()
+    let form = await fillNewWorkout(user, "slow new")
+    slowWrites()
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    cleanup() // the answer never comes, the draft is still there
+    vi.restoreAllMocks()
+    user = await renderApp()
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    form = within(screen.getByRole("dialog"))
+    expect(note().value).toBe("slow new")
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(await rowsWith(/slow new/)).toHaveLength(1)
+
+    // The same draft open here while another tab has already queued its version.
+    await fillNewWorkout(user, "slow here")
+    const { id } = JSON.parse(localStorage.getItem("fitness.workoutDraft.demo-user"))
+    const queued = { id, date: toIsoDate(new Date()), type: "pull", exercises: [], note: "slow other tab" }
+    localStorage.setItem("fitness.pendingWorkouts.demo-user", JSON.stringify([queued]))
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Uložit trénink" }))
+    expect(await screen.findByText(/v jiné záložce změnil/)).toBeTruthy()
+    expect(screen.getByText("slow other tab")).toBeTruthy()
+    localStorage.clear()
+  })
+
+  test("a request the browser repeats itself isn't an error", async () => {
+    // What a repeated POST does: the first one saves the row, the answer is to the second.
+    const from = supabase.from
+    vi.spyOn(supabase, "from").mockImplementation((name) => {
+      const real = from(name)
+      for (const method of ["insert", "upsert"]) {
+        const write = real[method]
+        real[method] = (row, options) => {
+          if (name === "workouts") from("workouts").insert(row).then(() => {})
+          return write(row, options)
+        }
+      }
+      return real
+    })
+    const user = await renderApp()
+    const form = await fillNewWorkout(user, "slow twice")
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(await rowsWith(/slow twice/)).toHaveLength(1)
+  })
+
+  test("what is typed while a new workout is being saved stays, and is saved into the same workout", async () => {
+    const user = await renderApp()
+    const form = await fillNewWorkout(user, "slow new")
+    const release = slowWrites()
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    await user.type(note(), " and more")
+    await release()
+    expect(note().value).toBe("slow new and more")
+    expect(form.getByRole("status").textContent).toMatch(/uložená/)
+    await user.click(form.getByRole("button", { name: "Uložit změny" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect((await rowsWith(/slow new/)).map((w) => w.note)).toEqual(["slow new and more"])
+    expect(localStorage.getItem("fitness.workoutDraft.demo-user")).toBeNull()
+  })
+
+  test("a second edit made before the answer to the first builds on it", async () => {
+    const user = await renderApp()
+    const form = await openEdit(user)
+    const release = slowWrites()
+    await user.type(note(), " one")
+    await user.click(form.getByRole("button", { name: "Uložit změny" }))
+    await user.type(note(), " two")
+    await release()
+    await user.click(form.getByRole("button", { name: "Uložit změny" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect((await rowsWith(/slow/)).map((w) => w.note)).toEqual(["slow one two"])
+    expect(screen.queryByText("Čeká na rozhodnutí")).toBeNull()
+  })
+
+  test("also when the form was closed and opened again in the meantime", async () => {
+    const user = await renderApp()
+    let form = await openEdit(user)
+    const release = slowWrites()
+    await user.type(note(), " one")
+    await user.click(form.getByRole("button", { name: "Uložit změny" }))
+    await user.keyboard("{Escape}")
+    form = await openEdit(user)
+    expect(note().value).toBe("slow one")
+    await user.type(note(), " two")
+    await user.click(form.getByRole("button", { name: "Uložit změny" }))
+    await release()
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect((await rowsWith(/slow/)).map((w) => w.note)).toEqual(["slow one two"])
+    expect(screen.queryByText("Čeká na rozhodnutí")).toBeNull()
+  })
+
+  test("an answer that comes after another form was opened leaves that form alone", async () => {
+    const user = await renderApp()
+    const form = await openEdit(user)
+    const release = slowWrites()
+    await user.type(note(), " one")
+    await user.click(form.getByRole("button", { name: "Uložit změny" }))
+    await user.keyboard("{Escape}")
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    await user.type(note(), "another")
+    await release()
+    expect(note().value).toBe("another")
+    expect((await rowsWith(/slow/)).map((w) => w.note)).toEqual(["slow one"])
+  })
+
+  test("an edit refused after its form was closed isn't lost", async () => {
+    const user = await renderApp()
+    const form = await openEdit(user)
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    let answer
+    const from = supabase.from
+    vi.spyOn(supabase, "from").mockImplementation((name) => {
+      const real = from(name)
+      if (name === "workouts") real.update = () => {
+        const failing = failingQuery("too long", 400)
+        failing.then = (resolve) => new Promise((go) => (answer = go)).then(() => resolve({ data: null, error: { message: "too long", code: "23514" }, status: 400 }))
+        return failing
+      }
+      return real
+    })
+    await user.type(note(), " one")
+    await user.click(form.getByRole("button", { name: "Uložit změny" }))
+    await user.keyboard("{Escape}")
+    await act(async () => answer())
+    await act(async () => answer())
+    expect(await screen.findByText("Důvod: too long")).toBeTruthy()
+    expect(screen.getByText("slow one")).toBeTruthy()
+  })
+
+  test("a conflict that doesn't fit in the browser says so and shows the other version", async () => {
+    const user = await renderApp()
+    const form = await openEdit(user)
+    await supabase.from("workouts").update({ note: "slow elsewhere" }).eq("id", ID)
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const setItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (key, value) {
+      if (key.includes("pendingChanges")) throw new DOMException("full", "QuotaExceededError")
+      return setItem.call(this, key, value)
+    })
+    await user.type(note(), " mine")
+    await user.click(form.getByRole("button", { name: "Uložit změny" }))
+    const message = (await form.findByRole("alert")).textContent
+    expect(message).toMatch(/jinde změnil/)
+    expect(message).toMatch(/Deadlift \(Conventional\) 3×5.*slow elsewhere/)
+    expect(message).toMatch(/úložiště prohlížeče/)
+    expect(message).not.toMatch(/až se připojíš/)
+    expect((await rowsWith(/slow/)).map((w) => w.note)).toEqual(["slow elsewhere"])
+    await user.keyboard("{Escape}")
+    expect(screen.getByText("slow elsewhere")).toBeTruthy()
+  })
+})
+
+describe("changing saved workouts with no connection", () => {
+  const CHANGES_KEY = "fitness.pendingChanges.demo-user"
+  const QUEUE_KEY = "fitness.pendingWorkouts.demo-user"
+  const ID = "00000000-0000-4000-8000-0000000000dd"
+  const waiting = () => JSON.parse(localStorage.getItem(CHANGES_KEY) ?? "[]")
+  const row = (note) => ({
+    id: ID,
+    user_id: "demo-user",
+    date: toIsoDate(new Date()),
+    type: "pull",
+    exercises: [{ id: 1, name: "Deadlift (Conventional)", sets: 3, reps: 5, weight: 120 }],
+    note,
+  })
+  const put = async (note) => {
+    await supabase.from("workouts").delete().eq("id", ID)
+    if (note !== null) await supabase.from("workouts").insert(row(note))
+  }
+  const onServer = async () => (await supabase.from("workouts").select("*").eq("id", ID)).data[0]?.note ?? null
+  const card = (note) => within(screen.getByText(note).closest(".workout-card"))
+  let onLine
+  const reconnect = () => {
+    onLine.mockReturnValue(true)
+    act(() => void window.dispatchEvent(new Event("online")))
+  }
+
+  beforeEach(async () => {
+    await put("before")
+    onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true)
+  })
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    cleanup()
+    await put(null)
+  })
+
+  async function editNote(user, from, to) {
+    await user.click(card(from).getByRole("button", { name: /^Upravit trénink/ }))
+    const form = within(screen.getByRole("dialog"))
+    await user.clear(form.getByLabelText("Poznámka"))
+    await user.type(form.getByLabelText("Poznámka"), to)
+    await user.click(form.getByRole("button", { name: "Uložit změny" }))
+  }
+
+  async function remove(user, note) {
+    await user.click(card(note).getByRole("button", { name: /^Smazat trénink/ }))
+    await user.click(card(note).getByRole("button", { name: "Smazat" }))
+  }
+
+  test("edits wait in the list, over a reload, and the last one is sent", async () => {
+    const user = await renderApp()
+    onLine.mockReturnValue(false)
+    await editNote(user, "before", "first")
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.getByText("1 změna čeká na připojení.")).toBeTruthy()
+    expect(card("first").getByText("Úprava čeká na připojení")).toBeTruthy()
+    await editNote(user, "first", "second")
+    expect(await onServer()).toBe("before")
+
+    cleanup() // the history isn't kept on the device, what was changed is
+    render(<App />)
+    expect(await screen.findByText("second")).toBeTruthy()
+    reconnect()
+    await waitFor(() => expect(localStorage.getItem(CHANGES_KEY)).toBeNull())
+    expect(await onServer()).toBe("second")
+    await waitFor(() => expect(screen.queryByText("Úprava čeká na připojení")).toBeNull())
+    expect(screen.getAllByText("second")).toHaveLength(1)
+  })
+
+  test("opening a workout and saving it as it was queues nothing", async () => {
+    const user = await renderApp()
+    onLine.mockReturnValue(false)
+    await editNote(user, "before", "before")
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(waiting()).toEqual([])
+  })
+
+  test("a deletion is out of the numbers at once, can be taken back, and is sent", async () => {
+    const user = await renderApp()
+    const count = () => Number(screen.getByRole("heading", { name: /^Tréninky \d+$/ }).textContent.match(/\d+/)[0])
+    const total = count()
+    onLine.mockReturnValue(false)
+    await remove(user, "before")
+    expect(await card("before").findByText("Smaže se po připojení")).toBeTruthy()
+    expect(count()).toBe(total - 1)
+
+    await user.click(card("before").getByRole("button", { name: /^Nemazat trénink/ }))
+    await waitFor(() => expect(waiting()).toEqual([]))
+    expect(count()).toBe(total)
+
+    await remove(user, "before")
+    await card("before").findByText("Smaže se po připojení")
+    reconnect()
+    await waitFor(() => expect(screen.queryByText("before")).toBeNull())
+    expect(await onServer()).toBeNull()
+  })
+
+  test("a request that fails for the connection is queued as maybe sent", async () => {
+    const user = await renderApp()
+    failTable("workouts", "TypeError: Failed to fetch")
+    await editNote(user, "before", "after")
+    expect(waiting()[0].known).toHaveLength(1)
+    vi.mocked(supabase.from).mockRestore()
+    await user.click(screen.getByRole("button", { name: "Odeslat teď" }))
+    await waitFor(() => expect(waiting()).toEqual([]))
+    expect(await onServer()).toBe("after")
+  })
+
+  test("changed elsewhere: both versions are shown and nothing is overwritten until chosen", async () => {
+    const user = await renderApp()
+    onLine.mockReturnValue(false)
+    await editNote(user, "before", "mine")
+    await put("theirs")
+    reconnect()
+    expect(await screen.findByText("1 změna čeká na tvoje rozhodnutí.")).toBeTruthy()
+    expect(await onServer()).toBe("theirs")
+    expect(card("mine").getByText("theirs")).toBeTruthy()
+    expect(card("mine").queryByRole("button", { name: /^Upravit trénink/ })).toBeNull()
+    await user.click(card("mine").getByRole("button", { name: "Nechat tuhle" }))
+    await waitFor(() => expect(waiting()).toEqual([]))
+    expect(await onServer()).toBe("mine")
+  })
+
+  test("keeping the account's version shows it", async () => {
+    const user = await renderApp()
+    onLine.mockReturnValue(false)
+    await editNote(user, "before", "mine")
+    await put("theirs")
+    reconnect()
+    await user.click(await screen.findByRole("button", { name: "Nechat tu z účtu" }))
+    await waitFor(() => expect(screen.queryByText("mine")).toBeNull())
+    expect(screen.getByText("theirs")).toBeTruthy()
+    expect(await onServer()).toBe("theirs")
+  })
+
+  test("deleted elsewhere: the edit can be put back or dropped", async () => {
+    const user = await renderApp()
+    onLine.mockReturnValue(false)
+    await editNote(user, "before", "mine")
+    await put(null)
+    reconnect()
+    await user.click(await screen.findByRole("button", { name: "Zahodit úpravu" }))
+    await waitFor(() => expect(screen.queryByText("mine")).toBeNull())
+    expect(await onServer()).toBeNull()
+  })
+
+  test("a page left open doesn't overwrite a newer version online either", async () => {
+    const user = await renderApp()
+    await put("newer")
+    await editNote(user, "before", "stale")
+    expect(await screen.findByText("1 změna čeká na tvoje rozhodnutí.")).toBeTruthy()
+    expect(await onServer()).toBe("newer")
+  })
+
+  test("a new workout that waits can be edited and deleted", async () => {
+    const user = await renderApp()
+    onLine.mockReturnValue(false)
+    const form = await fillNewWorkout(user, "queued one")
+    await user.click(form.getByRole("button", { name: "Uložit trénink" }))
+    await editNote(user, "queued one", "queued two")
+    expect(JSON.parse(localStorage.getItem(QUEUE_KEY))).toHaveLength(1)
+    expect(waiting()).toEqual([])
+    await user.click(card("queued two").getByRole("button", { name: /^Smazat trénink/ }))
+    await user.click(card("queued two").getByRole("button", { name: "Zahodit" }))
+    await waitFor(() => expect(screen.queryByText("queued two")).toBeNull())
+    expect(localStorage.getItem(QUEUE_KEY)).toBeNull()
+  })
+
+  test("a refused edit says why and can be thrown away", async () => {
+    const user = await renderApp()
+    onLine.mockReturnValue(false)
+    await editNote(user, "before", "mine")
+    failTable("workouts", "check constraint failed", 400)
+    reconnect()
+    expect(await screen.findByText("Důvod: check constraint failed")).toBeTruthy()
+    expect(screen.getByText("1 změnu server odmítl.")).toBeTruthy()
+    vi.mocked(supabase.from).mockRestore()
+    await user.click(card("mine").getByRole("button", { name: /^Zahodit úpravu tréninku/ }))
+    await user.click(card("mine").getByRole("button", { name: "Zahodit" }))
+    await waitFor(() => expect(screen.getByText("before")).toBeTruthy())
+    expect(waiting()).toEqual([])
+  })
+
+  test("what another tab sent is loaded here", async () => {
+    const user = await renderApp()
+    onLine.mockReturnValue(false)
+    await editNote(user, "before", "sent by the other tab")
+    onLine.mockReturnValue(true)
+    await put("sent by the other tab")
+    localStorage.removeItem(CHANGES_KEY)
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: CHANGES_KEY })))
+    await waitFor(() => expect(screen.getByText("sent by the other tab")).toBeTruthy())
+    expect(screen.queryByText("Úprava čeká na připojení")).toBeNull()
+  })
+
+  test("a load that started before a save doesn't bring the old version back", async () => {
+    const release = delayFirstQuery("workouts")
+    render(<App />)
+    await screen.findByRole("button", { name: "Nový trénink" })
+    await waitFor(() => expect(supabase.from).toHaveBeenCalledWith("workouts"))
+    localStorage.setItem(CHANGES_KEY, JSON.stringify([{ id: ID, base: row("before"), known: [], next: row("after"), queuedAt: "" }]))
+    act(() => void window.dispatchEvent(new Event("online")))
+    await waitFor(() => expect(waiting()).toEqual([]))
+    release()
+    expect(await screen.findByText("after")).toBeTruthy()
+    await waitFor(() => expect(screen.getAllByText("Squat (Barbell Back)").length).toBeGreaterThan(0), { timeout: 5000 })
+    expect(screen.queryByText("before")).toBeNull()
+  })
+})
+
 describe("opening the app with no connection", () => {
   const QUEUE_KEY = "fitness.pendingWorkouts.demo-user"
   const USER = { userId: "demo-user", email: "demo@example.com" }
@@ -1220,5 +1673,102 @@ describe("opening the app with no connection", () => {
     await renderApp()
     expect(screen.queryByText("not yours")).toBeNull()
     expect(JSON.parse(localStorage.getItem("fitness.pendingWorkouts.someone-else"))).toHaveLength(1)
+  })
+})
+
+describe("offering to install the app", () => {
+  const heading = () => screen.queryByRole("heading", { name: "Měj aplikaci na ploše" })
+
+  // The browser's install event; the store in lib/installApp.js listens from the start.
+  function browserOffers(outcome = "accepted") {
+    const event = new Event("beforeinstallprompt", { cancelable: true })
+    event.prompt = vi.fn(async () => {})
+    event.userChoice = Promise.resolve({ outcome })
+    act(() => void window.dispatchEvent(event))
+    return event
+  }
+
+  // Leaves the shared store without an event for the next test.
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    cleanup()
+    const user = userEvent.setup()
+    localStorage.clear()
+    render(<App />)
+    browserOffers()
+    await user.click(await screen.findByRole("button", { name: "Nainstalovat" }, { timeout: 5000 }))
+  })
+
+  test("on the overview, not during a workout, and the button opens the browser's prompt", async () => {
+    const user = await renderApp()
+    expect(heading()).toBeNull()
+    const event = browserOffers()
+    expect(heading()).toBeTruthy()
+
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    expect(heading()).toBeNull()
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zrušit" }))
+    expect(heading()).toBeNull() // the workout may go on for a while after the form
+
+    cleanup()
+    await renderApp()
+    await user.click(screen.getByRole("button", { name: "Nainstalovat" }))
+    expect(event.prompt).toHaveBeenCalledTimes(1)
+    expect(heading()).toBeNull()
+  })
+
+  test.each([
+    ["Ne, díky", "accepted"],
+    ["Nainstalovat", "dismissed"],
+  ])("%s, then no: it doesn't come back, but Settings still has it", async (button, outcome) => {
+    let user = await renderApp()
+    browserOffers(outcome)
+    await user.click(screen.getByRole("button", { name: button }))
+    await waitFor(() => expect(localStorage.getItem("fitness.installOffer")).toBe("dismissed"))
+    cleanup()
+    user = await renderApp()
+    browserOffers()
+    expect(heading()).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Nastavení" }))
+    expect(screen.getByRole("button", { name: "Nainstalovat" })).toBeTruthy()
+  })
+
+  test("not to someone with hardly any workouts", async () => {
+    const { data } = await supabase.from("workouts").select("*").eq("user_id", "demo-user")
+    const original = supabase.from
+    let count = 2
+    vi.spyOn(supabase, "from").mockImplementation((name) => {
+      if (name !== "workouts") return original(name)
+      const builder = failingQuery("")
+      builder.then = (resolve) => resolve({ data: data.slice(0, count), error: null, status: 200 })
+      return builder
+    })
+    render(<App />)
+    browserOffers()
+    await screen.findByRole("heading", { name: "Tréninky 2" })
+    expect(heading()).toBeNull()
+    cleanup()
+    count = 3
+    render(<App />)
+    await screen.findByRole("heading", { name: "Tréninky 3" })
+    expect(heading()).toBeTruthy()
+  })
+
+  test("not when the workouts couldn't be loaded", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    failTable("workouts", "boom")
+    render(<App />)
+    await screen.findByRole("alert")
+    browserOffers()
+    expect(heading()).toBeNull()
+  })
+
+  test("Safari on an iPhone gets the steps instead of a button", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1",
+    )
+    await renderApp()
+    expect(heading().closest("section").textContent).toMatch(/Sdílet.*Přidat na plochu/)
+    expect(screen.queryByRole("button", { name: "Nainstalovat" })).toBeNull()
   })
 })

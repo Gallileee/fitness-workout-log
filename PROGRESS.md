@@ -1,5 +1,49 @@
 # Progress log
 
+## 2026-12-22 (44th run): installable, edits and deletions with no signal, all muscles' trend
+
+Chosen from next steps 3 and 5. Plan: `docs/plans/2026-12-22-install-and-edits.md`.
+
+### Installable app
+
+- `public/manifest.webmanifest`, icons (192, 512, maskable 512, Apple touch 180) drawn from the new `public/icon.svg`, which
+  also replaces Vite's logo as the favicon. About 14 kB more in the offline files.
+- `lib/installApp.js` (the browser's prompt, Safari on iPhone and iPad), `InstallOffer` on the overview, a row in Settings.
+- Checked in Edge: `Page.getInstallabilityErrors` empty and the offer shown by the browser's own event; updating from the
+  build on `main` to this one, back, and again, opening offline after each. Not checked: a real iPhone or Android phone.
+
+### Editing and deleting with no signal
+
+- `lib/pendingChanges.js` (one change per workout: the version it was made on, versions that may be in the account, the
+  new one) and `lib/workoutSync.js` (conditional writes, sending both queues). `App` keeps the account's workouts and
+  lays the queue over them, so stats, records and the plan count what waits, and a deletion is out at once.
+- Conflicts are decided in the workout's card; on a phone the overview says when one waits. Both come first in the list,
+  whatever the filter or page.
+- Fixed on the way: a load that started before a save could put the old version back on screen; a queue sent from
+  another tab left this one with old data.
+- Five existing assertions changed on purpose: waiting workouts now have the edit and delete buttons, and a deletion
+  that fails for lack of a connection is queued (that test now uses a server error).
+- Mutation check: 33/37 killed. One survivor was a real bug (an edit made during a repeated send could replace a version
+  from another device without asking), one a missing test, both fixed; the other two only save a request or a repaint.
+- Checked in Edge with production builds, `server.js` and a fake Supabase server with jsonb-like comparison: all of the
+  above, two tabs, signing out with a change waiting and another user, going back to the build on `main` with a change
+  waiting and forward again. The conditions were run as SQL on a local PostgreSQL 17. Not checked: the conditions
+  through a real PostgREST or the live project, which this run doesn't touch.
+
+After an independent test against PostgREST 13 and PostgreSQL 17 (the conditions work there), fixed:
+- Tapping *Uložit trénink* twice, or again after a lost answer, stored the workout twice (also before this run).
+- A second edit saved before the answer to the first was reported as a conflict with "somewhere else".
+- With a full browser storage a real conflict asked to retry once online; it now says what happened and shows the
+  account's version.
+- A write blocked for the text in its address (a firewall, a length limit) is repeated without it, comparing first.
+- A running rest timer made the page 18 px too wide at 320 px (also before this run).
+
+### All ten muscles' eight weeks in one table
+
+- `muscleTrends` in `lib/muscles.js` (the single trend is now one row of it) and the table under *Trend partie*. It follows
+  the week picker. Every number fits its cell at 375 and 320 px. The names and texts were checked in the accessibility
+  tree, not with a screen reader.
+
 ## 2026-12-22 (43rd run): the app opens with no signal, and a refused workout can be thrown away
 
 Chosen from next step 5. The queue (42nd run) only helped while the page was already open.
@@ -1332,8 +1376,8 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 2. Decide on the `workouts` schema gaps: FK `user_id → auth.users on delete cascade`, `created_at default now()`.
 3. Apply `supabase/migrations/20261211000000_exercise_muscles.sql` to the live project (owner) and check a
    choice on two devices. Then, for sets per muscle, if wanted: the average of the trend's weeks with data next
-   to the select, or a trend of all ten muscles at once as a small table.
+   to the select.
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.
-5. Offline follow-ups: queueing edits of saved workouts; the last workouts kept on the device per user, so *Minule* and
-   the history work offline (needs a decision about shared devices); a web app manifest, so the app can be installed.
+5. Offline follow-ups: the last workouts kept on the device per user, so *Minule* and
+   the history work offline (needs a decision about shared devices).

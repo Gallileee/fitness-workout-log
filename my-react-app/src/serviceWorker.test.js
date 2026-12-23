@@ -21,7 +21,7 @@ function buildFiles(tag) {
   }
 }
 
-const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", svg: "image/svg+xml", woff2: "font/woff2" }
+const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", svg: "image/svg+xml", woff2: "font/woff2", webmanifest: "application/manifest+json", png: "image/png" }
 
 // One browser origin: its caches, and a server that can be redeployed or unreachable.
 function createBrowser({ base = "/", files = buildFiles("v1") } = {}) {
@@ -121,6 +121,17 @@ describe("the built file list", () => {
 })
 
 describe("opening the app offline", () => {
+  test("the manifest and the icons are part of the version", async () => {
+    const files = { ...buildFiles("v1"), "manifest.webmanifest": "{}", "icon-192.png": "png" }
+    const browser = createBrowser({ files })
+    const worker = await installed(browser)
+    browser.offline = true
+    expect(await worker.request("/manifest.webmanifest")).toBe("{}")
+    expect(await worker.request("/icon-192.png")).toBe("png")
+    const changed = { ...files, "manifest.webmanifest": '{"name":"x"}' }
+    expect(describeBuild(changed, SOURCE).version).not.toBe(describeBuild(files, SOURCE).version)
+  })
+
   test.each(["/", "/fitness/"])("the page and its files come from the cache under %s", async (base) => {
     const browser = createBrowser({ base })
     const worker = await installed(browser)

@@ -13,6 +13,7 @@ const MAX_WEIGHT_KG = 1000
 
 export const draftKey = (userId) => `fitness.workoutDraft.${userId}`
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const TYPES = new Set(WORKOUT_TYPES.map((t) => t.value))
 
 // "2026-12-13" that is a real calendar day, else "".
@@ -53,13 +54,16 @@ export function sanitizeDraft(value) {
   const exercises = sanitizeExercises(value.exercises)
   const note = typeof value.note === "string" ? value.note.slice(0, MAX_NOTE) : ""
   if (!exercises.length && !note.trim()) return null
-  return {
+  const draft = {
     date: validDate(value.date),
     type: TYPES.has(value.type) ? value.type : "push",
     exercises,
     note,
     savedAt: typeof value.savedAt === "string" && !Number.isNaN(Date.parse(value.savedAt)) ? value.savedAt : null,
   }
+  // The id it is saved under. Kept with it, so a workout sent just before a reload isn't saved twice.
+  if (typeof value.id === "string" && UUID.test(value.id)) draft.id = value.id
+  return draft
 }
 
 export function loadDraft(storage, userId) {
@@ -72,8 +76,8 @@ export function loadDraft(storage, userId) {
 }
 
 // Stores the form's values; an empty form removes the draft. Returns what was stored, or null.
-export function saveDraft(storage, userId, { date, type, exercises, note }, { at = new Date().toISOString() } = {}) {
-  const draft = sanitizeDraft({ date, type, exercises, note, savedAt: at })
+export function saveDraft(storage, userId, { date, type, exercises, note, id }, { at = new Date().toISOString() } = {}) {
+  const draft = sanitizeDraft({ date, type, exercises, note, id, savedAt: at })
   try {
     if (draft) storage?.setItem(draftKey(userId), JSON.stringify(draft))
     else storage?.removeItem(draftKey(userId))

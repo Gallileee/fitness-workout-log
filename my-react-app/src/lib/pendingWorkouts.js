@@ -1,7 +1,8 @@
 // src/lib/pendingWorkouts.js
 // New workouts saved while there was no connection, kept in the browser (localStorage) until
 // they can be sent. Each has the id it will have in the database (made in the browser), so
-// sending one twice can't make two rows. Pure functions that take the storage, so they can be
+// sending one twice can't make two rows. One that was never sent is marked `unsent`: only that
+// one can be changed right here; for the others see pendingChanges.js. Pure functions that take the storage, so they can be
 // tested; a storage that throws (full, blocked) is ignored.
 import { sanitizeDraft } from "./workoutDraft"
 
@@ -32,7 +33,9 @@ function sanitizePending(value) {
   const queuedAt = typeof value.queuedAt === "string" && !Number.isNaN(Date.parse(value.queuedAt)) ? value.queuedAt : null
   const item = { id: value.id, date: workout.date, type: workout.type, exercises: workout.exercises, note: workout.note, queuedAt }
   const refusal = typeof value.refusal === "string" ? value.refusal.trim().slice(0, MAX_REFUSAL) : ""
-  return refusal ? { ...item, refusal } : item
+  if (refusal) item.refusal = refusal
+  if (value.unsent === true) item.unsent = true
+  return item
 }
 
 export function loadPending(storage, userId) {
@@ -53,8 +56,9 @@ function store(storage, userId, list) {
 
 // Puts a workout first in the queue (replacing one with the same id). Returns the stored
 // workout, or null when it isn't one, the queue is full or the storage can't keep it.
-export function addPending(storage, userId, workout, { at = new Date().toISOString() } = {}) {
-  const item = sanitizePending({ ...workout, queuedAt: at })
+// unsent: no request with it has left the browser.
+export function addPending(storage, userId, workout, { at = new Date().toISOString(), unsent = false } = {}) {
+  const item = sanitizePending({ ...workout, queuedAt: at, unsent })
   if (!item) return null
   try {
     const rest = loadPending(storage, userId).filter((w) => w.id !== item.id)
@@ -73,6 +77,27 @@ export function markRefused(storage, userId, id, message) {
     store(storage, userId, list.map((w) => (w.id === id ? { ...w, refusal: message } : w)))
   } catch {
     // Only the reason is lost; it comes back with the next attempt.
+  }
+}
+
+// It is about to be sent, so from now on it may be in the account. Throws when the storage
+// can't remember that: then it mustn't be sent.
+export function markPendingSending(storage, userId, id) {
+  store(storage, userId, loadPending(storage, userId).map((w) => (w.id === id ? { ...pendingRow(w), queuedAt: w.queuedAt } : w)))
+}
+
+// Changes a workout that isn't in the account, keeping its place in the queue.
+export function replacePending(storage, userId, id, version) {
+  const list = loadPending(storage, userId)
+  const old = list.find((w) => w.id === id)
+  if (!old) return addPending(storage, userId, { ...version, id }, { unsent: true })
+  const item = sanitizePending({ ...version, id, queuedAt: old.queuedAt, unsent: true })
+  if (!item) return null
+  try {
+    store(storage, userId, list.map((w) => (w === old ? item : w)))
+    return item
+  } catch {
+    return null
   }
 }
 

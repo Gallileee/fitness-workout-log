@@ -43,7 +43,9 @@ function exerciseError({ name, sets, reps, weight, unit }) {
 // The initial* props are only read on mount. To load a different workout,
 // the parent remounts the form with a new `key` instead of syncing state in an effect.
 // Weights are typed in the chosen unit but always stored in kg.
-// saveError: message from the parent when saving failed; the form stays filled in.
+// onSave(values, hasNewer): hasNewer() says whether the values have changed since.
+// saving: a save is on its way. saveError: message from the parent when saving failed; the form stays
+// filled in. saveNote: the same for good news (the first version is saved, there are newer changes).
 // history: the user's other workouts, for the "Minule" (last time) hint and prefill.
 // repRange: "6-10" etc., for the progressive overload suggestion.
 // exerciseRepRanges: per-exercise ranges ({ "lateral raise": "12-15" }) that replace repRange for that exercise;
@@ -69,7 +71,9 @@ function WorkoutForm({
   onSave,
   onCancel,
   isEditing,
+  saving = false,
   saveError = "",
+  saveNote = "",
   history = [],
   repRange = "6-10",
   exerciseRepRanges = {},
@@ -123,6 +127,11 @@ function WorkoutForm({
     lastReported.current = current
     onDraftChange({ date, type, exercises, note })
   }, [date, type, exercises, note, onDraftChange])
+
+  const latest = useRef(null)
+  useEffect(() => {
+    latest.current = JSON.stringify([date, type, exercises, note])
+  }, [date, type, exercises, note])
 
   const resetExerciseForm = () => {
     setExerciseName("")
@@ -199,17 +208,14 @@ function WorkoutForm({
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    if (saving) return
 
     const message = !date ? "Vyber datum tréninku." : exercises.length === 0 ? "Přidej aspoň jeden cvik." : ""
     setError(message)
     if (message) return
 
-    onSave({
-      date,
-      type,
-      exercises,
-      note,
-    })
+    const sent = JSON.stringify([date, type, exercises, note])
+    onSave({ date, type, exercises, note }, () => latest.current !== sent)
   }
 
   const filteredExercises = exercisesDb[type] || []
@@ -519,6 +525,12 @@ function WorkoutForm({
         </p>
       )}
 
+      {!error && !saveError && saveNote && (
+        <p className="alert dialog-error" role="status">
+          {saveNote}
+        </p>
+      )}
+
       <footer className="dialog-footer">
         {restTimer && (
           <div className="dialog-footer-start">
@@ -529,8 +541,9 @@ function WorkoutForm({
         <button type="button" className="btn btn-ghost dialog-cancel" onClick={onCancel}>
           Zrušit
         </button>
-        <button type="submit" form={`${id}-form`} className="btn btn-primary">
-          {isEditing ? "Uložit změny" : "Uložit trénink"}
+        {/* aria-disabled, not disabled: the focus stays on it. */}
+        <button type="submit" form={`${id}-form`} className="btn btn-primary" aria-disabled={saving || undefined}>
+          {saving ? "Ukládám…" : isEditing ? "Uložit změny" : "Uložit trénink"}
         </button>
       </footer>
     </div>

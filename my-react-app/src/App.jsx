@@ -1,5 +1,5 @@
 // src/App.jsx
-import { useState, useEffect, useRef, useCallback } from "react"
+import { useState, useEffect, useEffectEvent, useRef, useCallback } from "react"
 import "./App.css"
 import WorkoutForm from "./components/WorkoutForm"
 import WorkoutList from "./components/WorkoutList"
@@ -14,6 +14,7 @@ import TodayCard from "./components/TodayCard"
 import RestTimerPanel from "./components/RestTimerPanel"
 import RestTimer from "./components/RestTimer"
 import Settings from "./components/Settings"
+import InstallOffer from "./components/InstallOffer"
 import Login from "./components/Login"
 import Icon from "./components/Icon"
 import { createDefaultWeeklyPlan } from "./lib/weeklyPlan"
@@ -36,11 +37,31 @@ import { useMediaQuery } from "./lib/useMediaQuery"
 import { loadTemplates, saveTemplate, deleteTemplate, templateFromWorkout, templateSaveName, withTemplate } from "./lib/templates"
 import { browserCopyIsFromAccount, createSerialQueue, saveExerciseMuscle, syncExerciseMuscles, withEdits } from "./lib/exerciseMusclesStore"
 import { exerciseKey } from "./lib/plates"
-import { loadDraft, saveDraft, clearDraft } from "./lib/workoutDraft"
-import { addPending, isNetworkError, isRefusal, loadPending, markRefused, pendingRow, pendingText, refusedText, removePending } from "./lib/pendingWorkouts"
+import { loadDraft, saveDraft, clearDraft, sanitizeDraft } from "./lib/workoutDraft"
+import { addPending, isNetworkError, pendingKey, pendingText, refusedText } from "./lib/pendingWorkouts"
+import {
+  changesKey,
+  changesText,
+  conflictsText,
+  forgetChanges,
+  isQueued,
+  queueChange,
+  readQueue,
+  refusedChangesText,
+  resolveConflict,
+  sameVersion,
+  undoChange,
+  versionOf,
+  withQueue,
+} from "./lib/pendingChanges"
+import { applyChange, sendQueue } from "./lib/workoutSync"
 import { isSessionUnreachable, requireSession, signOut } from "./lib/session"
 import { useAppUpdate } from "./lib/appUpdate"
+import { formatWeight } from "./lib/preferences"
+import { formatWorkoutDate } from "./lib/format"
+import { workoutTypeLabel } from "./lib/workoutTypes"
 import { useOnline } from "./lib/useOnline"
+import { useInstall, OFFER_AFTER_WORKOUTS } from "./lib/installApp"
 import { loadLastImport, saveLastImport, clearLastImport, presentImportIds, deleteWorkoutsByIds, sanitizeLastImport } from "./lib/lastImport"
 
 // Below this width "auto" layout switches to the mobile layout.
@@ -61,18 +82,32 @@ const DESKTOP_NAV = [
 ]
 
 const OFFLINE_LIST = "Nejde se připojit. Uložené tréninky se načtou, až bude signál. Nový trénink si můžeš zapsat i teď."
-const OFFLINE_EDIT = "Bez připojení se úprava neuloží. Nech formulář otevřený a zkus to znovu, až se připojíš."
-const OFFLINE_FULL = "Nejde se připojit a trénink se nevešel ani do fronty v prohlížeči. Nech formulář otevřený a zkus to znovu, až se připojíš."
-
-// Queued workouts (lib/pendingWorkouts.js) first, marked `pending`, then the loaded ones;
-// one the server already has isn't shown twice.
-function withPending(loaded, queue, userId) {
-  const ids = new Set(loaded.map((w) => String(w.id)))
-  const waiting = queue.filter((w) => !ids.has(w.id)).map((w) => ({ ...pendingRow(w), user_id: userId, pending: true, refusal: w.refusal }))
-  return [...waiting, ...loaded]
+const OFFLINE_FULL = "nejde se připojit a nevešel se ani do fronty v prohlížeči. Nech formulář otevřený a zkus to znovu, až se připojíš."
+const SAVE_AGAIN = "První verze je uložená. Od té doby přibyly změny, ulož je taky."
+// Why a change couldn't be queued (queueChange in lib/pendingChanges.js).
+const QUEUE_ERRORS = {
+  full: "ve frontě už čeká příliš mnoho změn, nejdřív se musí odeslat",
+  storage: "změna musí počkat v prohlížeči, ale jeho úložiště je plné nebo vypnuté. Uvolni ho, nebo to zkus znovu s připojením",
+  conflict: "nejdřív v seznamu vyber, která verze tréninku platí",
 }
 
-const ownLoaded = (workouts, userId) => workouts.filter((w) => !w.pending && w.user_id === userId)
+// The account has another version, but the browser can't keep both for the lifter to choose.
+function unkeptConflictText(theirs, units) {
+  const advice = "Obě verze nejde nechat vedle sebe, úložiště prohlížeče je plné nebo vypnuté"
+  if (!theirs) return `trénink mezitím někdo jinde smazal, proto se nic neuložilo. ${advice}.`
+  const exercises = (theirs.exercises ?? []).map(
+    (ex) => `${ex.name} ${ex.sets}×${ex.reps}` + (Number(ex.weight) > 0 ? ` · ${formatWeight(ex.weight, units, { locale: "cs-CZ" })}` : ""),
+  )
+  const version = [formatWorkoutDate(theirs.date), workoutTypeLabel(theirs.type), ...exercises, theirs.note].filter(Boolean).join(", ")
+  return `trénink se mezitím jinde změnil, proto se nic nepřepsalo. V účtu je: ${version}. ${advice}. Seznam už ukazuje verzi z účtu, změny udělej v ní.`
+}
+
+// Puts the account's version of a workout into the loaded ones (null: it's not there).
+function withRow(rows, id, row) {
+  const same = (w) => String(w.id) === String(id)
+  if (!row) return rows.filter((w) => !same(w))
+  return rows.some(same) ? rows.map((w) => (same(w) ? row : w)) : [row, ...rows]
+}
 
 // The last signed-in user from localStorage, so a reload shows the dashboard
 // straight away. Read once when App mounts (not in an effect, which would render
@@ -87,8 +122,13 @@ function loadStoredUser() {
 }
 
 function App() {
-  const [workouts, setWorkouts] = useState([])
+  // The workouts as they are in the account. What waits in the browser is laid over them below.
+  const [rows, setRows] = useState([])
+  // Counts the rows written since: a load that started before one of them has old data.
+  const writesRef = useRef(0)
   const [editingId, setEditingId] = useState(null)
+  // The version the open form started from.
+  const [editedVersion, setEditedVersion] = useState(null)
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState("")
   // Bumped to load again what failed to load: the workouts by "Zkusit znovu", all of them
@@ -99,6 +139,7 @@ function App() {
   const [planAttempt, setPlanAttempt] = useState(0)
   const online = useOnline()
   const appUpdate = useAppUpdate()
+  const install = useInstall()
   const [loggingOut, setLoggingOut] = useState(false)
   const [user, setUser] = useState(loadStoredUser)
 
@@ -106,14 +147,28 @@ function App() {
   const [currentType, setCurrentType] = useState("push")
   const [currentExercises, setCurrentExercises] = useState([])
   const [currentNote, setCurrentNote] = useState("")
+  const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState("")
-  // Sending the queue of workouts saved with no connection: { busy, error }.
+  const [saveNote, setSaveNote] = useState("")
+  // Saves of a workout that haven't been answered: id -> { done, versions }, the versions being the
+  // one it started from and the ones sent since. A later change of the workout builds on them.
+  const savesRef = useRef(new Map())
+  // The new workout in the form: { id, sent }. It keeps its id until it's saved, so another attempt
+  // can't make a second row. sent: versions that may have arrived although an error came back.
+  const newWorkoutRef = useRef({ id: null, sent: [] })
+  // New workouts, edits and deletions waiting in the browser (lib/pendingChanges.js), read again
+  // whenever the user changes, and sending them: { busy, error }.
+  const [queue, setQueue] = useState(() => readQueue(browserStorage(), user?.userId ?? null))
   const [pendingSync, setPendingSync] = useState({ busy: false, error: "" })
-  const syncingRef = useRef(false)
+  // The user whose queue is being sent.
+  const syncingRef = useRef(null)
   // An unsaved new workout from the browser that the open form started from (lib/workoutDraft.js),
-  // and a counter that remounts the form when the user throws the draft away.
+  // and a counter that remounts the form for each workout, also when the draft is thrown away.
   const [restoredDraft, setRestoredDraft] = useState(null)
   const [formRound, setFormRound] = useState(0)
+  const [focusForm, setFocusForm] = useState(false)
+  // Which form is open: an answer to a save from an earlier one leaves this one alone.
+  const formRef = useRef(0)
   const [plannedExercises, setPlannedExercises] = useState([])
 
   const [view, setView] = useState("dashboard")
@@ -160,6 +215,12 @@ function App() {
   const wakeLockStatus = useWakeLock(
     preferences.keepAwake === "on" || (preferences.keepAwake === "workout" && workout.active)
   )
+
+  const queueUserId = user?.userId ?? null
+  if (queue.userId !== queueUserId) setQueue(readQueue(browserStorage(), queueUserId))
+  const listed = withQueue(rows, queue, queueUserId)
+  // One waiting to be deleted is only in the list, so it can be taken back.
+  const workouts = listed.filter((w) => w.change !== "delete")
 
   const filteredWorkouts = filterWorkouts(workouts, filters)
   const filtersActive = filters.type !== "all" || Boolean(filters.from || filters.to)
@@ -228,7 +289,7 @@ function App() {
       setLoggingOut(false)
     }
     setUser(null)
-    setWorkouts([])
+    setRows([])
     setPendingSync({ busy: false, error: "" })
     setLoadError("")
     setWeeklyPlan(createDefaultWeeklyPlan())
@@ -242,55 +303,53 @@ function App() {
     localStorage.removeItem("user")
   }
 
-  // Sends the workouts saved with no connection, oldest first, one run at a time. Each has
-  // its id from the browser, so one that reached the server earlier isn't saved twice
-  // (ignoreDuplicates). One the server refuses is marked with its message and the rest go on.
-  // Any other failure stops the run; a lost connection says nothing (the list still marks them).
-  const userIdForSync = user?.userId
+  const applyRow = useCallback((id, row) => {
+    writesRef.current += 1
+    setRows((prev) => withRow(prev, id, row))
+  }, [])
+
+  const refreshQueue = useCallback(() => setQueue(readQueue(browserStorage(), queueUserId)), [queueUserId])
+
+  // Sends what waits in the browser (lib/workoutSync.js), one run at a time. A lost connection
+  // says nothing: the list still marks what is waiting.
   const syncPending = useCallback(async () => {
-    if (!userIdForSync || syncingRef.current) return
+    if (!queueUserId || syncingRef.current === queueUserId) return
     if (globalThis.navigator?.onLine === false) return
-    const storage = browserStorage()
-    const queue = loadPending(storage, userIdForSync)
-    if (!queue.length) return
-    syncingRef.current = true
+    const waiting = readQueue(browserStorage(), queueUserId)
+    if (!waiting.added.length && !waiting.changes.some((c) => !c.conflict)) return
+    syncingRef.current = queueUserId
     setPendingSync({ busy: true, error: "" })
     let message = ""
     try {
-      await requireSession(supabase, userIdForSync)
-      for (const item of [...queue].reverse()) {
-        // Thrown away or sent from another tab in the meantime.
-        if (!loadPending(storage, userIdForSync).some((w) => w.id === item.id)) continue
-        const row = { ...pendingRow(item), user_id: userIdForSync }
-        const { data, error, status } = await supabase
-          .from("workouts")
-          .upsert(row, { onConflict: "id", ignoreDuplicates: true })
-          .select()
-        if (error && isRefusal(status)) {
-          const refusal = error.message || "neznámá chyba"
-          markRefused(storage, userIdForSync, item.id, refusal)
-          setWorkouts((prev) => prev.map((w) => (w.id === item.id ? { ...w, refusal } : w)))
-          continue
-        }
-        if (error) throw error
-        // A duplicate gives no row back; the server's copy is the one we sent.
-        const saved = data?.[0] ?? row
-        removePending(storage, userIdForSync, item.id)
-        setWorkouts((prev) => prev.map((w) => (w.id === item.id ? saved : w)))
-      }
+      await sendQueue(supabase, browserStorage(), queueUserId, { onRow: applyRow, onQueue: refreshQueue })
     } catch (err) {
       if (!isNetworkError(err)) message = "Nepovedlo se odeslat trénink: " + (err?.message || "neznámá chyba")
-    } finally {
-      syncingRef.current = false
-      setPendingSync({ busy: false, error: message })
     }
-  }, [userIdForSync])
+    // Another user has signed in and is sending theirs.
+    if (syncingRef.current !== queueUserId) return
+    syncingRef.current = null
+    refreshQueue()
+    setPendingSync({ busy: false, error: message })
+  }, [queueUserId, applyRow, refreshQueue])
 
   // Send the queue whenever the connection comes back (and after the workouts load, above).
   useEffect(() => {
     window.addEventListener("online", syncPending)
     return () => window.removeEventListener("online", syncPending)
   }, [syncPending])
+
+  // Another tab changed the queue. What it sent is in the account now, so load that.
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (!queueUserId || ![pendingKey(queueUserId), changesKey(queueUserId), null].includes(e.key)) return
+      const next = readQueue(browserStorage(), queueUserId)
+      const left = new Set([...next.added, ...next.changes].map((item) => String(item.id)))
+      setQueue(next)
+      if ([...queue.added, ...queue.changes].some((item) => !left.has(String(item.id)))) setLoadAttempt((n) => n + 1)
+    }
+    window.addEventListener("storage", onStorage)
+    return () => window.removeEventListener("storage", onStorage)
+  }, [queueUserId, queue])
 
   // LOAD WORKOUTS
   useEffect(() => {
@@ -302,17 +361,19 @@ function App() {
       try {
         setLoading(true)
         setLoadError("")
-        // The queue doesn't wait for the connection, and nobody else's workouts stay on screen.
-        setWorkouts((prev) => withPending(ownLoaded(prev, user.userId), loadPending(browserStorage(), user.userId), user.userId))
         await requireSession(supabase, user.userId)
-        const { data, error } = await supabase
-          .from("workouts")
-          .select("*")
-          .eq("user_id", user.userId)
-          .order("date", { ascending: false })
+        // Something was written while the answer was on its way: it may be out of date already.
+        for (let writes = -1; !cancelled && writes !== writesRef.current; ) {
+          writes = writesRef.current
+          const { data, error } = await supabase
+            .from("workouts")
+            .select("*")
+            .eq("user_id", user.userId)
+            .order("date", { ascending: false })
 
-        if (error) throw error
-        if (!cancelled) setWorkouts(withPending(data || [], loadPending(browserStorage(), user.userId), user.userId))
+          if (error) throw error
+          if (!cancelled && writes === writesRef.current) setRows(data || [])
+        }
         if (!cancelled) syncPending()
       } catch (err) {
         console.error("Chyba při načítání:", err)
@@ -483,10 +544,15 @@ function App() {
   }
 
   const resetEditing = () => {
+    formRef.current += 1
+    setSaving(false)
     setSaveError("")
+    setSaveNote("")
     setRestoredDraft(null)
+    setFocusForm(false)
     setPlannedExercises([])
     setEditingId(null)
+    setEditedVersion(null)
     setCurrentDate("")
     setCurrentType("push")
     setCurrentExercises([])
@@ -500,78 +566,146 @@ function App() {
 
   // Escape closes the workout dialog.
   const dialogOpen = view !== "dashboard"
+  const onEscape = useEffectEvent(closeForm)
   useEffect(() => {
     if (!dialogOpen) return
     const onKey = (e) => {
-      if (e.key === "Escape") {
-        setSaveError("")
-        setEditingId(null)
-        setView("dashboard")
-      }
+      if (e.key === "Escape") onEscape()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
   }, [dialogOpen])
 
-  // Returns true when saved. On failure the dialog stays open with the error,
-  // so the user doesn't lose the workout they just typed in.
-  const handleSave = async ({ date, type, exercises, note }) => {
-    setSaveError("")
-    const payload = {
-      // A new workout gets its id here, so a retry after a lost connection can't save it twice.
-      // randomUUID exists only on https and localhost; without it the database makes the id
-      // (and the workout can't be queued).
-      ...(editingId === null && globalThis.crypto?.randomUUID ? { id: globalThis.crypto.randomUUID() } : {}),
-      user_id: user.userId,
-      date,
-      type,
-      exercises,
-      note,
+  // Saves a version of a workout, or deletes it (next: null): straight in the account when nothing
+  // of it waits in the browser, else through the queue. `from` is the version the lifter saw (null: a
+  // new workout), `known` others from this device that may be in the account. Only those are
+  // replaced; when the account has another one, the list asks which to keep.
+  // Returns true once it is in the account, false when it waits. Throws when neither worked.
+  const changeWorkout = async (id, from, next, known = []) => {
+    const saves = savesRef.current
+    const earlier = saves.get(String(id))
+    const seen = earlier ? earlier.versions.at(-1) : versionOf(from)
+    const versions = [...known, ...(earlier?.versions ?? [])]
+    const work = async () => {
+      // The answer to the last save decides what this one replaces.
+      await earlier?.done.catch(() => {})
+      return writeWorkout(id, seen, versionOf(next), versions)
     }
-
+    const save = { versions: [...versions, seen, versionOf(next)], done: work() }
+    saves.set(String(id), save)
     try {
-      // Known to be offline: don't wait for a request (or a new session) that can't come.
-      if (globalThis.navigator?.onLine === false) throw new Error("Failed to fetch")
-      await requireSession(supabase, user.userId)
-      let result
-      if (editingId === null) {
-        result = await supabase.from("workouts").insert(payload).select().single()
+      return await save.done
+    } finally {
+      if (saves.get(String(id)) === save) saves.delete(String(id))
+    }
+  }
+
+  const writeWorkout = async (id, from, next, known) => {
+    const storage = browserStorage()
+    const keep = ({ tried = false, conflict } = {}) => {
+      if (!from && !known.length && !conflict && !isQueued(storage, user.userId, id)) {
+        if (!addPending(storage, user.userId, { id, ...next }, { unsent: !tried })) throw new Error(OFFLINE_FULL)
       } else {
-        result = await supabase
-          .from("workouts")
-          .update(payload)
-          .eq("id", editingId)
-          .eq("user_id", user.userId)
-          .select()
-          .single()
-      }
-
-      const { data: savedWorkout, error } = result
-      if (error) throw error
-      if (editingId === null) clearDraft(browserStorage(), user.userId)
-
-      setWorkouts((prev) =>
-        editingId === null
-          ? [savedWorkout, ...prev]
-          : prev.map((w) => (w.id === savedWorkout.id ? savedWorkout : w))
-      )
-      resetEditing()
-      return true
-    } catch (err) {
-      // No connection: keep a new workout in the browser and send it later (syncPending).
-      if (editingId === null && isNetworkError(err)) {
-        const queued = addPending(browserStorage(), user.userId, payload)
-        if (queued) {
-          clearDraft(browserStorage(), user.userId)
-          setWorkouts((prev) => withPending(prev.filter((w) => w.id !== queued.id), [queued], user.userId))
-          resetEditing()
-          return true
+        const problem = queueChange(storage, user.userId, { id, from, next, known, tried, conflict })
+        if (problem && conflict) {
+          applyRow(id, conflict.theirs)
+          throw new Error(unkeptConflictText(conflict.theirs, units))
         }
+        if (problem) throw new Error(QUEUE_ERRORS[problem])
       }
-      console.error("Chyba při ukládání:", err)
-      if (isNetworkError(err)) setSaveError(editingId === null ? OFFLINE_FULL : OFFLINE_EDIT)
-      else setSaveError("Nepovedlo se uložit trénink: " + err.message)
+      refreshQueue()
       return false
+    }
+    if (isQueued(storage, user.userId, id)) {
+      keep()
+      syncPending()
+      return false
+    }
+    // Known to be offline: don't wait for a request (or a new session) that can't come.
+    if (globalThis.navigator?.onLine === false) return keep()
+
+    let sent = false
+    let result
+    try {
+      await requireSession(supabase, user.userId)
+      sent = true
+      result = await applyChange(supabase, user.userId, { id, base: from, known, next })
+    } catch (err) {
+      // The request may have arrived even though its answer didn't.
+      if (isNetworkError(err)) return keep({ tried: sent })
+      throw err
+    }
+    if (result.conflict) return keep({ conflict: result.conflict })
+    applyRow(id, result.row)
+    return true
+  }
+
+  // Without crypto.randomUUID (plain http) the database makes the id, and the workout can't be queued.
+  const insertWorkout = async (version) => {
+    await requireSession(supabase, user.userId)
+    const { data, error } = await supabase
+      .from("workouts")
+      .insert({ user_id: user.userId, ...version })
+      .select()
+      .single()
+    if (error) throw error
+    applyRow(data.id, data)
+    return data.id
+  }
+
+  // The draft of a workout that is saved now, unless something was typed into it since.
+  const clearSavedDraft = (id, version, isLast) => {
+    const draft = loadDraft(browserStorage(), user.userId)
+    if (!draft || (editingId !== null && draft.id !== id)) return
+    if (isLast || sameVersion(draft, sanitizeDraft(version))) clearDraft(browserStorage(), user.userId)
+  }
+
+  // On failure the form stays open with the error, so what was typed isn't lost. It also stays when
+  // something was typed while the save was on its way (hasNewer), and goes on from what was saved.
+  const handleSave = async (values, hasNewer) => {
+    const form = formRef.current
+    const isOpen = () => formRef.current === form
+    const version = versionOf(values)
+    const { sent } = newWorkoutRef.current
+    let id = editingId ?? newWorkoutRef.current.id
+    setSaving(true)
+    setSaveError("")
+    setSaveNote("")
+    try {
+      if (editingId !== null) {
+        if (!sameVersion(editedVersion, version)) await changeWorkout(id, editedVersion, version)
+      } else if (id === null) {
+        id = await insertWorkout(version)
+      } else {
+        const known = sent.length ? [null, ...sent] : []
+        const from = sent.at(-1) ?? null
+        sent.push(version)
+        await changeWorkout(id, from, version, known)
+      }
+    } catch (err) {
+      console.error("Chyba při ukládání:", err)
+      if (isOpen()) {
+        setSaving(false)
+        setSaveError("Nepovedlo se uložit trénink: " + (id === null && isNetworkError(err) ? OFFLINE_FULL : err.message))
+      } else if (editingId !== null) {
+        // Nobody would see the error, and an edit has no draft: the list shows it instead.
+        queueChange(browserStorage(), user.userId, { id, from: editedVersion, next: version, tried: true })
+        refreshQueue()
+        syncPending()
+      }
+      return
+    }
+    const isLast = isOpen() && !hasNewer()
+    clearSavedDraft(id, version, isLast)
+    if (isLast) {
+      workout.finish()
+      closeForm()
+    } else if (isOpen()) {
+      setSaving(false)
+      setSaveNote(SAVE_AGAIN)
+      setEditingId(id)
+      setEditedVersion(version)
+      setView("editWorkout")
     }
   }
 
@@ -604,7 +738,10 @@ function App() {
       throw err
     } finally {
       const gone = new Set(deleted.map(String))
-      setWorkouts((prev) => prev.filter((w) => !gone.has(String(w.id))))
+      forgetChanges(storage, user.userId, deleted)
+      refreshQueue()
+      writesRef.current += 1
+      setRows((prev) => prev.filter((w) => !gone.has(String(w.id))))
     }
   }
 
@@ -619,11 +756,20 @@ function App() {
     const { data, error } = await supabase.from("workouts").insert(payload).select()
     if (error) throw new Error(error.message)
     const saved = data || []
-    setWorkouts((prev) => [...saved, ...prev].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)))
+    writesRef.current += 1
+    setRows((prev) => [...saved, ...prev].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)))
     const record = saveLastImport(browserStorage(), user.userId, { fileName, ids: saved.map((w) => w.id) })
     // Even if the browser couldn't store it, this session can still undo the import.
     setLastImportState({ userId: user.userId, record: record ?? sanitizeLastImport({ fileName, ids: saved.map((w) => w.id), at: new Date().toISOString() }) })
     return saved.length
+  }
+
+  // Opens an empty form for a new workout, or one with a draft.
+  const startNewWorkout = (draft) => {
+    const id = draft?.id ?? globalThis.crypto?.randomUUID?.() ?? null
+    if (newWorkoutRef.current.id !== id || id === null) newWorkoutRef.current = { id, sent: [] }
+    setRestoredDraft(draft)
+    setFormRound((n) => n + 1)
   }
 
   // A new workout starts as today's: today's date and, on a training day, the
@@ -636,7 +782,8 @@ function App() {
       setPlannedExercises(today.exerciseNames)
     }
     // A workout left unsaved (reload, closed tab, closed dialog) comes back.
-    setRestoredDraft(loadDraft(browserStorage(), user.userId))
+    const draft = loadDraft(browserStorage(), user.userId)
+    startNewWorkout(draft)
     setView("newWorkout")
   }
 
@@ -644,7 +791,7 @@ function App() {
   const userIdForDraft = user?.userId
   const handleDraftChange = useCallback(
     (values) => {
-      if (userIdForDraft) saveDraft(browserStorage(), userIdForDraft, values)
+      if (userIdForDraft) saveDraft(browserStorage(), userIdForDraft, { ...values, id: newWorkoutRef.current.id })
     },
     [userIdForDraft],
   )
@@ -652,46 +799,60 @@ function App() {
   // Throws the draft away and starts again as today's workout (the form remounts).
   const handleDiscardDraft = () => {
     clearDraft(browserStorage(), user.userId)
-    setRestoredDraft(null)
-    setFormRound((n) => n + 1)
+    formRef.current += 1
+    setSaving(false)
+    startNewWorkout(null)
+    setFocusForm(true)
   }
 
   const handleEditWorkout = (id) => {
     const workout = workouts.find((w) => w.id === id)
-    if (!workout || workout.pending) return
+    if (!workout || workout.conflict) return
+    // The list has the account's version; one that is just being saved is newer.
+    const onItsWay = savesRef.current.get(String(id))
+    const version = onItsWay ? onItsWay.versions.at(-1) : versionOf(workout)
+    if (!version) return
+    resetEditing()
+    setFormRound((n) => n + 1)
     setEditingId(id)
-    setCurrentDate(workout.date || "")
-    setCurrentType(workout.type || "push")
-    setCurrentExercises(workout.exercises || [])
-    setCurrentNote(workout.note || "")
+    setEditedVersion(version)
+    setCurrentDate(version.date || "")
+    setCurrentType(version.type || "push")
+    setCurrentExercises(version.exercises || [])
+    setCurrentNote(version.note || "")
     setView("editWorkout")
   }
 
-  // WorkoutList asks for confirmation in the card and shows the error there, so this only
-  // deletes, and rethrows a failure for the list to show.
+  // WorkoutList asks for confirmation in the card and shows a failure there. Returns false when
+  // the deletion waits for the connection and the card stays.
   const handleDeleteWorkout = async (id) => {
+    const workout = workouts.find((w) => w.id === id)
+    if (!workout) return true
     try {
-      const { error } = await supabase
-        .from("workouts")
-        .delete()
-        .eq("id", id)
-        .eq("user_id", user.userId)
-
-      if (error) throw new Error(error.message)
-
-      setWorkouts((prev) => prev.filter((w) => w.id !== id))
+      const deleted = await changeWorkout(id, versionOf(workout), null)
       if (editingId === id) resetEditing()
+      return deleted || !isQueued(browserStorage(), user.userId, id)
     } catch (err) {
       console.error("Chyba při mazání:", err)
       throw err
     }
   }
 
-  // Throws away a queued workout the server refused. The list has asked for confirmation.
-  const handleDiscardPending = async (id) => {
-    if (syncingRef.current) throw new Error("fronta se právě odesílá, zkus to za chvíli")
-    removePending(browserStorage(), user.userId, id)
-    setWorkouts((prev) => prev.filter((w) => w.id !== id))
+  // Takes back a waiting deletion or an edit the server refused.
+  const handleUndoChange = async (id) => {
+    undoChange(browserStorage(), user.userId, id)
+    refreshQueue()
+    syncPending()
+  }
+
+  // Two versions of a workout: "mine" or "theirs".
+  const handleResolveConflict = async (id, keep) => {
+    const { conflict } = listed.find((w) => w.id === id) ?? {}
+    if (!conflict) return
+    resolveConflict(browserStorage(), user.userId, id, keep)
+    if (keep === "theirs" && !conflict.local) applyRow(id, conflict.theirs)
+    refreshQueue()
+    syncPending()
   }
 
   const handlePlanDayClick = (_index, dayPlan) => {
@@ -712,9 +873,21 @@ function App() {
 
   // --- building blocks shared by both layouts ---
 
-  const refusedCount = workouts.filter((w) => w.pending && w.refusal).length
-  const pendingCount = workouts.filter((w) => w.pending).length
-  const waitingCount = pendingCount - refusedCount
+  const queued = listed.filter((w) => w.pending || w.change)
+  const conflicts = queued.filter((w) => w.conflict)
+  const refused = queued.filter((w) => w.refusal && !w.conflict)
+  const waiting = queued.filter((w) => !w.refusal && !w.conflict)
+  // One sentence per kind: new workouts and changes, waiting, refused and to be decided.
+  const queueText = [
+    [waiting.filter((w) => w.pending), pendingText],
+    [waiting.filter((w) => w.change), changesText],
+    [refused.filter((w) => w.pending), refusedText],
+    [refused.filter((w) => w.change), refusedChangesText],
+    [conflicts, conflictsText],
+  ]
+    .filter(([items]) => items.length)
+    .map(([items, text]) => text(items.length))
+    .join(" ")
   // While offline the load may take a while to give up, so say it straight away.
   const loadMessage = loadError || (loading && !online ? OFFLINE_LIST : "")
   // Reloading loses the form and the rest timer, so not during a workout.
@@ -726,6 +899,21 @@ function App() {
       </button>
     </div>
   )
+  // Only to someone who uses the app, and when nothing else needs attention. On an iPhone the installed
+  // app has its own storage, so a queue has to be sent from here first.
+  const installOffer = (install.way === "prompt" || install.way === "ios") &&
+    !install.dismissed &&
+    !workout.active &&
+    !appUpdate.ready &&
+    !loading &&
+    !loadMessage &&
+    queued.length === 0 &&
+    workouts.length >= OFFER_AFTER_WORKOUTS && (
+      <InstallOffer way={install.way} onInstall={install.install} onDismiss={install.dismiss} />
+    )
+  // What needs a decision comes first whatever the filter, so it isn't lost on a later page.
+  const attention = [...conflicts, ...refused]
+  const listItems = [...attention, ...filterWorkouts(listed, filters).filter((w) => !attention.includes(w))]
   const listCount = filtersActive ? `${filteredWorkouts.length} z ${workouts.length}` : `${workouts.length}`
 
   const statsSummary = (
@@ -759,28 +947,29 @@ function App() {
           </button>
         </div>
       )}
-      {pendingCount > 0 && (
+      {queued.length > 0 && (
         <div className="alert load-error pending-sync" role="status">
-          <span>
-            {waitingCount > 0 && pendingText(waitingCount)} {refusedCount > 0 && refusedText(refusedCount)}
-          </span>
-          <button className="btn btn-secondary btn-small" type="button" onClick={syncPending} disabled={pendingSync.busy}>
-            {pendingSync.busy ? "Odesílám…" : waitingCount > 0 ? "Odeslat teď" : "Odeslat znovu"}
-          </button>
+          <span>{queueText}</span>
+          {conflicts.length < queued.length && (
+            <button className="btn btn-secondary btn-small" type="button" onClick={syncPending} disabled={pendingSync.busy}>
+              {pendingSync.busy ? "Odesílám…" : waiting.length > 0 ? "Odeslat teď" : "Odeslat znovu"}
+            </button>
+          )}
         </div>
       )}
-      {pendingCount > 0 && pendingSync.error && (
+      {queued.length > 0 && pendingSync.error && (
         <div className="alert alert-error load-error" role="alert">
           {pendingSync.error}
         </div>
       )}
       <WorkoutList
         key={JSON.stringify(filters)} // a new filter starts from the first page again
-        workouts={filteredWorkouts}
+        workouts={listItems}
         units={units}
         onEdit={handleEditWorkout}
         onDelete={handleDeleteWorkout}
-        onDiscard={handleDiscardPending}
+        onUndo={handleUndoChange}
+        onResolve={handleResolveConflict}
         templates={templates}
         onSaveTemplate={handleSaveTemplate}
         emptyText={emptyText}
@@ -830,13 +1019,15 @@ function App() {
       workoutActive={workout.active}
       notifyStatus={restNotify.status}
       onEnableNotify={restNotify.enable}
+      installWay={install.way}
+      onInstall={install.install}
     />
   )
 
   const dialog = dialogOpen && (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && closeForm()}>
       <WorkoutForm
-        key={editingId ?? `new-${formRound}`}
+        key={formRound}
         initialDate={restoredDraft?.date || currentDate}
         initialType={restoredDraft?.type ?? currentType}
         initialExercises={restoredDraft?.exercises ?? currentExercises}
@@ -844,9 +1035,11 @@ function App() {
         onDraftChange={editingId === null ? handleDraftChange : undefined}
         restoredDraft={restoredDraft}
         onDiscardDraft={handleDiscardDraft}
-        focusOnMount={formRound > 0}
+        focusOnMount={focusForm}
         units={units}
+        saving={saving}
         saveError={saveError}
+        saveNote={saveNote}
         history={workouts.filter((w) => w.id !== editingId)}
         repRange={preferences.repRange}
         exerciseRepRanges={preferences.exerciseRepRanges}
@@ -863,12 +1056,7 @@ function App() {
         onPlateLoadingChange={(name, loading) =>
           setPreferences((p) => ({ ...p, plateLoading: withPlateLoading(p.plateLoading, name, loading) }))
         }
-        onSave={async (values) => {
-          if (await handleSave(values)) {
-            workout.finish()
-            setView("dashboard")
-          }
-        }}
+        onSave={handleSave}
         onCancel={closeForm}
         isEditing={view === "editWorkout" && editingId !== null}
       />
@@ -894,6 +1082,21 @@ function App() {
           {/* Gym mode: only what you need between sets. Progress is under Tréninky → Pokrok. */}
           {current.page === "overview" && (
             <>
+              {attention.length > 0 && (
+                <div className="alert load-error app-update" role="status">
+                  <span>{conflicts.length > 0 ? conflictsText(conflicts.length) : "Server něco odmítl uložit."}</span>
+                  <button
+                    className="btn btn-secondary btn-small"
+                    type="button"
+                    onClick={() => {
+                      setWorkoutsView("list")
+                      setPage("workouts")
+                    }}
+                  >
+                    Ukázat
+                  </button>
+                </div>
+              )}
               <RestTimerPanel
                 timer={restTimer}
                 restSeconds={restSeconds}
@@ -906,6 +1109,7 @@ function App() {
                 onEdit={handleEditWorkout}
                 onStart={handleNewWorkout}
               />
+              {installOffer}
             </>
           )}
 
@@ -1036,6 +1240,7 @@ function App() {
       ) : (
         <main className="page dashboard">
           {updateNote}
+          {installOffer}
           {statsSummary}
 
           <div className="dashboard-grid">

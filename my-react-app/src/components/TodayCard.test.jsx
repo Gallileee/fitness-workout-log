@@ -35,10 +35,17 @@ describe("TodayCard", () => {
     expect(screen.queryByRole("button", { name: /^Začít/ })).toBeNull()
   })
 
-  test("a workout waiting for a connection says so and can't be edited yet", () => {
+  test("a workout waiting for a connection says so and can be edited", () => {
     const workouts = [{ id: "q1", pending: true, date: "2026-11-02", type: "push", exercises: [{ id: 1, name: "Dips", sets: 3, reps: 10 }] }]
     render(<TodayCard today={today} workouts={workouts} units="metric" onEdit={() => {}} onStart={() => {}} />)
     expect(screen.getByText("Čeká na připojení")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Upravit" })).toBeTruthy()
+  })
+
+  test("a workout with two versions is settled in the list, not here", () => {
+    const workouts = [{ id: "q1", change: "edit", conflict: { theirs: null }, date: "2026-11-02", type: "push", exercises: [] }]
+    render(<TodayCard today={today} workouts={workouts} units="metric" onEdit={() => {}} onStart={() => {}} />)
+    expect(screen.getByText("Čeká na rozhodnutí")).toBeTruthy()
     expect(screen.queryByRole("button", { name: "Upravit" })).toBeNull()
   })
 
