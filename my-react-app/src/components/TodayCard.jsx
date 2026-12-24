@@ -7,8 +7,9 @@ import { workoutTypeLabel } from "../lib/workoutTypes"
 import { formatWeight } from "../lib/preferences"
 import { formatWorkoutDate } from "../lib/format"
 import { queueMark } from "../lib/pendingChanges"
+import RecordMark from "./RecordMark"
 
-function TodayCard({ today, workouts, units, onEdit, onStart }) {
+function TodayCard({ today, workouts, records, units, onEdit, onStart }) {
   const planned = today.type === "off" ? "Volno" : workoutTypeLabel(today.type)
   const entry = (ex) =>
     `${ex.sets}×${ex.reps}` + (Number(ex.weight) > 0 ? ` · ${formatWeight(ex.weight, units, { locale: "cs-CZ" })}` : "")
@@ -30,7 +31,10 @@ function TodayCard({ today, workouts, units, onEdit, onStart }) {
             <ul className="today-exercises">
               {(w.exercises || []).map((ex, i) => (
                 <li key={ex.id ?? i}>
-                  <span className="today-exercise-name">{ex.name}</span>
+                  <span className="today-exercise-name">
+                    {ex.name}
+                    <RecordMark kind={records?.get(w.id)?.get(i)} />
+                  </span>
                   <span className="today-exercise-sets">{entry(ex)}</span>
                 </li>
               ))}

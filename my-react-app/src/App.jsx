@@ -37,7 +37,19 @@ import { useMediaQuery } from "./lib/useMediaQuery"
 import { loadTemplates, saveTemplate, deleteTemplate, templateFromWorkout, templateSaveName, withTemplate } from "./lib/templates"
 import { browserCopyIsFromAccount, createSerialQueue, saveExerciseMuscle, syncExerciseMuscles, withEdits } from "./lib/exerciseMusclesStore"
 import { exerciseKey } from "./lib/plates"
-import { loadDraft, saveDraft, clearDraft, sanitizeDraft } from "./lib/workoutDraft"
+import { loadDraft, saveDraft, clearDraft, sanitizeDraft, dayTimeText } from "./lib/workoutDraft"
+import {
+  clearCopies,
+  loadHistoryCopy,
+  loadPlanCopy,
+  loadTemplatesCopy,
+  loadWorkoutsCopy,
+  saveHistoryCopy,
+  savePlanCopy,
+  saveTemplatesCopy,
+  saveWorkoutsCopy,
+} from "./lib/deviceCopy"
+import { standingRecords } from "./lib/records"
 import { addPending, isNetworkError, pendingKey, pendingText, refusedText } from "./lib/pendingWorkouts"
 import {
   changesKey,
@@ -82,6 +94,31 @@ const DESKTOP_NAV = [
 ]
 
 const OFFLINE_LIST = "Nejde se připojit. Uložené tréninky se načtou, až bude signál. Nový trénink si můžeš zapsat i teď."
+
+// The list comes from the copy in the browser (lib/deviceCopy.js), and why the account's isn't here.
+function copyText({ at, partial }, reason) {
+  const from = `${partial ? "novější tréninky" : "tréninky"} uložené v zařízení z ${dayTimeText(new Date(at))}`
+  if (reason === OFFLINE_LIST) return `Nejde se připojit. Vidíš ${from}. Zapisovat a upravovat můžeš i teď.`
+  return `${reason}. Vidíš ${from}.`
+}
+
+// What is known about a user's account before it answers: the copy from the last visit. `workouts` is
+// { rows, at, partial, changed }: at null means they were never loaded, changed that the copy is behind.
+function openAccount(userId) {
+  const copy = userId ? loadWorkoutsCopy(browserStorage(), userId) : null
+  const templates = userId ? loadTemplatesCopy(browserStorage(), userId) : null
+  return {
+    userId,
+    workouts: { rows: copy?.workouts ?? [], at: copy?.at ?? null, partial: copy?.partial ?? false, changed: false },
+    templates: { list: templates ?? [], loaded: templates !== null, changed: false },
+  }
+}
+
+// The user is gone from this device, and the copies of the account with them.
+function forgetUser() {
+  localStorage.removeItem("user")
+  clearCopies(browserStorage())
+}
 const OFFLINE_FULL = "nejde se připojit a nevešel se ani do fronty v prohlížeči. Nech formulář otevřený a zkus to znovu, až se připojíš."
 const SAVE_AGAIN = "První verze je uložená. Od té doby přibyly změny, ulož je taky."
 // Why a change couldn't be queued (queueChange in lib/pendingChanges.js).
@@ -122,8 +159,9 @@ function loadStoredUser() {
 }
 
 function App() {
-  // The workouts as they are in the account. What waits in the browser is laid over them below.
-  const [rows, setRows] = useState([])
+  // The workouts and templates as they are in the account (or were, in the browser's copy), read
+  // again whenever the user changes. What waits in the browser is laid over the workouts below.
+  const [account, setAccount] = useState(() => ({ ...openAccount(null), userId: undefined }))
   // Counts the rows written since: a load that started before one of them has old data.
   const writesRef = useRef(0)
   const [editingId, setEditingId] = useState(null)
@@ -186,9 +224,10 @@ function App() {
   // { state: "idle" | "loading" | "load-error" | "saving" | "saved" | "error", message? }
   const [planStatus, setPlanStatus] = useState({ state: "idle" })
   const planSaverRef = useRef(null)
-  // Workout templates (lib/templates.js); templatesError when they couldn't be loaded,
-  // e.g. before the migration is run: the app works on without them.
-  const [templates, setTemplates] = useState([])
+  // The plan on screen is the lifter's own, from the browser's copy, not the default one.
+  const [planFromCopy, setPlanFromCopy] = useState(false)
+  // Workout templates (lib/templates.js) are in `account`; templatesError when they couldn't be
+  // loaded, e.g. before the migration is run: the app works on without them.
   const [templatesError, setTemplatesError] = useState("")
   // The last CSV import (lib/lastImport.js) of the signed-in user, kept in the browser:
   // { userId, record }, read again whenever the user changes.
@@ -218,6 +257,46 @@ function App() {
 
   const queueUserId = user?.userId ?? null
   if (queue.userId !== queueUserId) setQueue(readQueue(browserStorage(), queueUserId))
+  if (account.userId !== queueUserId) {
+    const plan = queueUserId ? loadPlanCopy(browserStorage(), queueUserId) : null
+    setAccount(openAccount(queueUserId))
+    setWeeklyPlan(plan ?? createDefaultWeeklyPlan())
+    setPlanFromCopy(plan !== null)
+    setPlanHistory(queueUserId ? loadHistoryCopy(browserStorage(), queueUserId) : [])
+  }
+  const { rows } = account.workouts
+  const templates = account.templates.list
+  // An answer that comes after another user signed in changes nothing.
+  const setRows = useCallback(
+    (update) =>
+      setAccount((prev) =>
+        prev.userId === queueUserId
+          ? { ...prev, workouts: { ...prev.workouts, rows: update(prev.workouts.rows), changed: true } }
+          : prev,
+      ),
+    [queueUserId],
+  )
+  const setTemplates = useCallback(
+    (update, loaded) =>
+      setAccount((prev) =>
+        prev.userId === queueUserId
+          ? {
+              ...prev,
+              templates: { list: update(prev.templates.list), loaded: loaded || prev.templates.loaded, changed: true },
+            }
+          : prev,
+      ),
+    [queueUserId],
+  )
+  // Keeps the copy up with the account. Never from a list that wasn't loaded: it isn't the whole one.
+  useEffect(() => {
+    const { userId, workouts } = account
+    if (userId && workouts.changed && workouts.at) saveWorkoutsCopy(browserStorage(), userId, { ...workouts, workouts: workouts.rows })
+  }, [account])
+  useEffect(() => {
+    const { userId, templates } = account
+    if (userId && templates.changed && templates.loaded) saveTemplatesCopy(browserStorage(), userId, templates.list)
+  }, [account])
   const listed = withQueue(rows, queue, queueUserId)
   // One waiting to be deleted is only in the list, so it can be taken back.
   const workouts = listed.filter((w) => w.change !== "delete")
@@ -253,7 +332,7 @@ function App() {
         localStorage.setItem("user", JSON.stringify(userInfo))
       } else if (!isSessionUnreachable(error)) {
         setUser(null)
-        localStorage.removeItem("user")
+        forgetUser()
       }
     })
 
@@ -268,7 +347,7 @@ function App() {
           // INITIAL_SESSION has no session also when an old one can't be renewed offline;
           // getSession above says which it is.
           setUser(null)
-          localStorage.removeItem("user")
+          forgetUser()
         }
       }
     )
@@ -289,24 +368,20 @@ function App() {
       setLoggingOut(false)
     }
     setUser(null)
-    setRows([])
     setPendingSync({ busy: false, error: "" })
     setLoadError("")
-    setWeeklyPlan(createDefaultWeeklyPlan())
-    setPlanHistory([])
     setPlanStatus({ state: "idle" })
-    setTemplates([])
     setTemplatesError("")
     // Once the browser's copy of the assigned muscles mirrors an account, it goes with the user.
     if (browserCopyIsFromAccount(browserStorage())) setPreferences((p) => ({ ...p, exerciseMuscles: {} }))
     setPage("overview")
-    localStorage.removeItem("user")
+    forgetUser()
   }
 
   const applyRow = useCallback((id, row) => {
     writesRef.current += 1
     setRows((prev) => withRow(prev, id, row))
-  }, [])
+  }, [setRows])
 
   const refreshQueue = useCallback(() => setQueue(readQueue(browserStorage(), queueUserId)), [queueUserId])
 
@@ -372,7 +447,11 @@ function App() {
             .order("date", { ascending: false })
 
           if (error) throw error
-          if (!cancelled && writes === writesRef.current) setRows(data || [])
+          if (!cancelled && writes === writesRef.current) {
+            const at = new Date().toISOString()
+            const loaded = { rows: data || [], at, partial: false, changed: true }
+            setAccount((prev) => (prev.userId === user.userId ? { ...prev, workouts: loaded } : prev))
+          }
         }
         if (!cancelled) syncPending()
       } catch (err) {
@@ -397,7 +476,7 @@ function App() {
       .then(() => loadTemplates(supabase, user.userId))
       .then((list) => {
         if (cancelled) return
-        setTemplates(list)
+        setTemplates(() => list, true)
         setTemplatesError("")
       })
       .catch((err) => {
@@ -407,7 +486,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [user, templatesAttempt])
+  }, [user, templatesAttempt, setTemplates])
 
   // LOAD ASSIGNED MUSCLES from the account. The first load on this device uploads the
   // browser's earlier choices (the account wins on a name it already has). Without the
@@ -481,10 +560,12 @@ function App() {
     let cancelled = false
 
     planSaverRef.current = createLatestSaver(
-      (plan) =>
-        saveWeeklyPlan(supabase, userId, plan, {
+      async (plan) => {
+        await saveWeeklyPlan(supabase, userId, plan, {
           onHistoryError: (error) => console.warn("Historie plánu se neuložila:", error),
-        }),
+        })
+        if (!cancelled) savePlanCopy(browserStorage(), userId, plan)
+      },
       (state, error) => {
         if (error) console.error("Chyba při ukládání plánu:", error)
         if (!cancelled) setPlanStatus({ state, message: error?.message })
@@ -498,6 +579,8 @@ function App() {
         const plan = await loadWeeklyPlan(supabase, userId)
         if (cancelled) return
         setWeeklyPlan(plan)
+        setPlanFromCopy(false)
+        savePlanCopy(browserStorage(), userId, plan)
         setPlanStatus({ state: "idle" })
       } catch (err) {
         console.error("Chyba při načítání plánu:", err)
@@ -511,7 +594,9 @@ function App() {
       try {
         await requireSession(supabase, userId)
         const history = await loadPlanHistory(supabase, userId)
-        if (!cancelled) setPlanHistory(history)
+        if (cancelled) return
+        setPlanHistory(history)
+        saveHistoryCopy(browserStorage(), userId, history)
       } catch (err) {
         console.warn("Historii plánu se nepovedlo načíst:", err)
       }
@@ -889,7 +974,10 @@ function App() {
     .map(([items, text]) => text(items.length))
     .join(" ")
   // While offline the load may take a while to give up, so say it straight away.
-  const loadMessage = loadError || (loading && !online ? OFFLINE_LIST : "")
+  const loadProblem = loadError || (loading && !online ? OFFLINE_LIST : "")
+  const hasCopy = account.workouts.at !== null
+  const loadMessage = loadProblem && hasCopy ? copyText(account.workouts, loadProblem) : loadProblem
+  const records = standingRecords(workouts)
   // Reloading loses the form and the rest timer, so not during a workout.
   const updateNote = appUpdate.ready && !workout.active && (
     <div className="alert load-error app-update" role="status">
@@ -926,7 +1014,7 @@ function App() {
     />
   )
 
-  const emptyText = loadMessage
+  const emptyText = loadMessage && !hasCopy
     ? "Tréninky se nenačetly."
     : filtersActive
       ? "Filtru neodpovídá žádný trénink."
@@ -935,7 +1023,7 @@ function App() {
   const workoutList = (
     <>
       {loadMessage && (
-        <div className={`alert load-error${loadMessage === OFFLINE_LIST ? "" : " alert-error"}`} role="alert">
+        <div className={`alert load-error${loadProblem === OFFLINE_LIST ? "" : " alert-error"}`} role="alert">
           <span>{loadMessage}</span>
           <button
             className="btn btn-secondary btn-small"
@@ -965,6 +1053,7 @@ function App() {
       <WorkoutList
         key={JSON.stringify(filters)} // a new filter starts from the first page again
         workouts={listItems}
+        records={records}
         units={units}
         onEdit={handleEditWorkout}
         onDelete={handleDeleteWorkout}
@@ -979,7 +1068,7 @@ function App() {
   )
 
   const chart = <ProgressChart workouts={statsWorkouts} units={units} />
-  const records = <PersonalRecords workouts={statsWorkouts} units={units} />
+  const recordsTable = <PersonalRecords workouts={statsWorkouts} units={units} />
   // Always the whole log: a week is a week, whatever the history filter shows.
   const muscles = (
     <MuscleVolume
@@ -997,6 +1086,7 @@ function App() {
         onDayClick={handlePlanDayClick}
         activeType={filters.type}
         status={planStatus}
+        fromCopy={planFromCopy}
       />
     </>
   )
@@ -1009,6 +1099,7 @@ function App() {
       onLogout={handleLogout}
       loggingOut={loggingOut}
       workouts={workouts}
+      workoutsFrom={loadProblem && hasCopy ? { time: dayTimeText(new Date(account.workouts.at)), partial: account.workouts.partial } : null}
       onImport={handleImport}
       lastImport={lastImport && lastImportIds.length ? { fileName: lastImport.fileName, at: lastImport.at, count: lastImportIds.length } : null}
       onUndoImport={handleUndoImport}
@@ -1105,6 +1196,7 @@ function App() {
               <TodayCard
                 today={today}
                 workouts={todaysWorkouts}
+                records={records}
                 units={units}
                 onEdit={handleEditWorkout}
                 onStart={handleNewWorkout}
@@ -1148,7 +1240,7 @@ function App() {
               </section>
               <section className="card">
                 <h2 className="card-title">Osobní rekordy</h2>
-                {records}
+                {recordsTable}
               </section>
             </>
           )}
@@ -1289,7 +1381,7 @@ function App() {
                   id={`tabpanel-${sideTab}`}
                   aria-labelledby={`tab-${sideTab}`}
                 >
-                  {sideTab === "records" ? records : sideTab === "muscles" ? muscles : plan}
+                  {sideTab === "records" ? recordsTable : sideTab === "muscles" ? muscles : plan}
                 </div>
               </section>
             </div>

@@ -148,6 +148,7 @@ function Settings({
   onLogout,
   loggingOut = false,
   workouts = [],
+  workoutsFrom = null,
   onImport,
   lastImport = null,
   onUndoImport,
@@ -275,7 +276,7 @@ function Settings({
                 {loggingOut ? "Odhlašuji…" : "Odhlásit se"}
               </button>
             </SettingRow>
-            <SettingRow title="Export tréninků" hint={exportHint(workouts.length)}>
+            <SettingRow title="Export tréninků" hint={exportHint(workouts.length, workoutsFrom)}>
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -768,10 +769,12 @@ function importHint(state) {
   return "CSV z „Stáhnout CSV“ (i po úpravě v Excelu), ze Strongu nebo z Hevy. Tréninky, které už máš, se přeskočí."
 }
 
-function exportHint(count) {
+// from: { time, partial } when the account couldn't be loaded and these are the browser's copy.
+function exportHint(count, from) {
   if (count === 0) return "Zatím není co exportovat."
   const noun = count === 1 ? "trénink" : count < 5 ? "tréninky" : "tréninků"
-  return `${count} ${noun} jako tabulka pro Excel nebo Google Sheets. Váhy jsou v kg.`
+  const source = from ? ` Jen to, co je uložené v zařízení z ${from.time}${from.partial ? ", bez nejstarších tréninků" : ""}.` : ""
+  return `${count} ${noun} jako tabulka pro Excel nebo Google Sheets. Váhy jsou v kg.${source}`
 }
 
 // Saves the CSV through a temporary link, so no server is involved. The URL is

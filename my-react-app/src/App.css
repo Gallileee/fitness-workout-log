@@ -1142,6 +1142,24 @@ textarea.input {
   overflow-wrap: anywhere;
 }
 
+/* An exercise that holds a personal record: in the history, Dnes and the open form. */
+.record-mark {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The typed numbers beat the record, under "Rekord:" in the form. */
+.record-beaten {
+  display: block;
+  font-weight: 600;
+}
+
 .exercise-sets {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;

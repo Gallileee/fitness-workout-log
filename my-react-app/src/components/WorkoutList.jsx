@@ -5,6 +5,7 @@ import { workoutVolume } from "../lib/stats"
 import { formatWeight } from "../lib/preferences"
 import { formatWorkoutDate } from "../lib/format"
 import { workoutTypeLabel } from "../lib/workoutTypes"
+import RecordMark from "./RecordMark"
 import { queueMark } from "../lib/pendingChanges"
 import { findTemplate, templateNameError, MAX_TEMPLATE_NAME } from "../lib/templates"
 
@@ -17,6 +18,7 @@ import { findTemplate, templateNameError, MAX_TEMPLATE_NAME } from "../lib/templ
 // onResolve(id, "mine" | "theirs"): which of two versions to keep.
 // `pageSize`: how many workouts to show at first; *Zobrazit další* adds as many again,
 // so the page stays short without a scroll area inside the card.
+// records: which entries hold a personal record (standingRecords in lib/records.js).
 // onSaveTemplate(workout, name): when given, a bookmark button saves the workout as a
 // template; it may return a promise (an error stays in the card). templates: the saved
 // ones, to say when a name replaces one.
@@ -76,12 +78,15 @@ function TemplateForm({ form, replaces, onName, onSubmit, onCancel }) {
   )
 }
 
-function ExerciseList({ workout, weight }) {
+function ExerciseList({ workout, weight, records }) {
   return (
     <ul className="exercise-list">
       {(workout.exercises || []).map((ex, i) => (
         <li key={ex.id ?? i}>
-          <span className="exercise-name">{ex.name}</span>
+          <span className="exercise-name">
+            {ex.name}
+            <RecordMark kind={records?.get(i)} />
+          </span>
           <span className="exercise-sets">
             {ex.sets}×{ex.reps}
             {Number(ex.weight) > 0 && <> · {weight(ex.weight)}</>}
@@ -142,6 +147,7 @@ const EMPTY = Symbol("empty")
 
 function WorkoutList({
   workouts,
+  records,
   units,
   onEdit,
   onDelete,
@@ -416,7 +422,7 @@ function WorkoutList({
               </p>
             )}
 
-            <ExerciseList workout={w} weight={weight} />
+            <ExerciseList workout={w} weight={weight} records={records?.get(w.id)} />
 
             <div className="workout-foot">
               {w.note ? <p className="workout-note">{w.note}</p> : <span />}
