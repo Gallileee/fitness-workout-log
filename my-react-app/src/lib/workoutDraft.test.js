@@ -33,6 +33,18 @@ describe("workoutDraft", () => {
     expect(draftKey("u1")).not.toBe(draftKey("u2"))
   })
 
+  test("keeps how many sets are ticked off, only for its exercises and up to their sets", () => {
+    const row = { id: 2, name: "Dip", sets: 3, reps: 8, weight: 0 }
+    const read = (done) => sanitizeDraft({ ...values, exercises: [bench, row], done })?.done
+    expect(read({ 1: 4, 2: 1 })).toEqual({ 1: 4, 2: 1 })
+    expect(read({ 1: 5, 2: 0, 9: 1 })).toBeUndefined()
+    expect(read({ 1: "2", 2: 1.5 })).toBeUndefined()
+    for (const broken of [null, "x", [], 3]) expect(read(broken)).toBeUndefined()
+    const storage = memoryStorage()
+    saveDraft(storage, "u1", { ...values, done: { 1: 2 } }, { at: AT })
+    expect(loadDraft(storage, "u1").done).toEqual({ 1: 2 })
+  })
+
   test("save and load round trip", () => {
     const storage = memoryStorage()
     const saved = saveDraft(storage, "u1", values, { at: AT })

@@ -47,6 +47,17 @@ function sanitizeExercises(list) {
   return out
 }
 
+// How many sets of each exercise are ticked off: { [exercise id]: 1..sets }. Exercises without any are left out.
+function sanitizeDone(value, exercises) {
+  const done = {}
+  if (!value || typeof value !== "object") return done
+  for (const ex of exercises) {
+    const n = Object.hasOwn(value, ex.id) ? value[ex.id] : 0
+    if (wholeInRange(n, 1, ex.sets)) done[ex.id] = n
+  }
+  return done
+}
+
 // { date, type, exercises, note, savedAt } or null when the value isn't a draft worth keeping
 // (no exercise and no note).
 export function sanitizeDraft(value) {
@@ -61,6 +72,9 @@ export function sanitizeDraft(value) {
     note,
     savedAt: typeof value.savedAt === "string" && !Number.isNaN(Date.parse(value.savedAt)) ? value.savedAt : null,
   }
+  // Only the draft has it: a saved workout doesn't say which sets were ticked off.
+  const done = sanitizeDone(value.done, exercises)
+  if (Object.keys(done).length) draft.done = done
   // The id it is saved under. Kept with it, so a workout sent just before a reload isn't saved twice.
   if (typeof value.id === "string" && UUID.test(value.id)) draft.id = value.id
   return draft
@@ -76,8 +90,8 @@ export function loadDraft(storage, userId) {
 }
 
 // Stores the form's values; an empty form removes the draft. Returns what was stored, or null.
-export function saveDraft(storage, userId, { date, type, exercises, note, id }, { at = new Date().toISOString() } = {}) {
-  const draft = sanitizeDraft({ date, type, exercises, note, id, savedAt: at })
+export function saveDraft(storage, userId, { date, type, exercises, note, done, id }, { at = new Date().toISOString() } = {}) {
+  const draft = sanitizeDraft({ date, type, exercises, note, done, id, savedAt: at })
   try {
     if (draft) storage?.setItem(draftKey(userId), JSON.stringify(draft))
     else storage?.removeItem(draftKey(userId))

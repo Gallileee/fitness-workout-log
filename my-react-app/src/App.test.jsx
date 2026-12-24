@@ -885,6 +885,53 @@ describe("an unsaved new workout (draft)", () => {
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
   })
 
+  test("ticked off sets come back after a reload, start the rest, and aren't saved with the workout", async () => {
+    let user = await renderApp()
+    const form = await startDraft(user)
+    await user.click(form.getByRole("button", { name: "Zastavit pauzu" })) // the one from adding the exercise
+    await user.click(form.getByRole("button", { name: /^Série 1 hotová/ }))
+    expect(form.getByRole("timer")).toBeTruthy()
+
+    cleanup()
+    const insert = vi.spyOn(Storage.prototype, "setItem")
+    user = await renderApp()
+    await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+    await user.click(screen.getByRole("button", { name: /^Série 2 hotová/ }))
+    await user.click(screen.getByRole("button", { name: "Uložit trénink" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
+    const copies = insert.mock.calls.filter(([key]) => key.startsWith("fitness.deviceCopy."))
+    insert.mockRestore()
+    expect(copies.some(([, value]) => value.includes("tab dropped"))).toBe(true)
+    expect(copies.some(([, value]) => value.includes('"done"'))).toBe(false)
+  })
+
+  test("turning the phone into the other layout keeps the open form as it is", async () => {
+    let narrow = true
+    const listeners = new Set()
+    const matchMedia = vi.spyOn(window, "matchMedia").mockImplementation(() => ({
+      get matches() {
+        return narrow
+      },
+      addEventListener: (_type, fn) => listeners.add(fn),
+      removeEventListener: (_type, fn) => listeners.delete(fn),
+    }))
+    try {
+      const user = await renderAppMobile()
+      await startDraft(user)
+      await user.click(screen.getByRole("button", { name: /^Série 1 hotová/ }))
+      act(() => {
+        narrow = false
+        listeners.forEach((fn) => fn())
+      })
+      expect(document.querySelector(".app-shell").dataset.layout).toBe("desktop")
+      expect(screen.getByLabelText("Poznámka").value).toBe("tab dropped")
+      expect(screen.getByRole("button", { name: /^Série 2 hotová/ })).toBeTruthy()
+    } finally {
+      matchMedia.mockRestore()
+    }
+  })
+
   test("survives closing the dialog, and Zahodit starts today's workout again", async () => {
     const user = await renderApp()
     let form = await startDraft(user)

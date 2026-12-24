@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react"
 import { exercises as exercisesDb } from "../data/exercises.js"
 import DatePicker from "./DatePicker.jsx"
 import NumberStepper from "./NumberStepper"
+import SetTracker from "./SetTracker"
 import RestTimer from "./RestTimer"
 import Icon from "./Icon"
 import PlateLoad from "./PlateLoad"
@@ -61,7 +62,9 @@ function exerciseError({ name, sets, reps, weight, unit }) {
 // bar, plates: for the plate calculator under the weight of plate-loaded exercises (plates in the display unit).
 // plateLoading: per-exercise loading chosen by the user ({ "leg press": "barbell" }); onPlateLoadingChange(name, loading)
 // saves a new choice (without it, the loading follows the exercise's name and can't be changed).
-// onDraftChange({ date, type, exercises, note }): called after each change of those values (not on mount),
+// initialDone: how many sets of each exercise are ticked off ({ [exercise id]: n }), from a restored draft.
+// Ticking is for a new workout only; it is reported to onDraftChange, never to onSave.
+// onDraftChange({ date, type, exercises, note, done }): called after each change of those values (not on mount),
 // so the parent can keep an unsaved new workout (lib/workoutDraft.js). restoredDraft ({ savedAt }): the
 // initial values came from such a draft; the form says so and offers onDiscardDraft.
 // focusOnMount: focus the dialog when it mounts (the form after Zahodit).
@@ -70,6 +73,7 @@ function WorkoutForm({
   initialType,
   initialExercises,
   initialNote,
+  initialDone,
   units = "metric",
   onSave,
   onCancel,
@@ -106,6 +110,11 @@ function WorkoutForm({
   const [type, setType] = useState(initialType || "push")
   const [exercises, setExercises] = useState(initialExercises || [])
 
+  const [done, setDone] = useState(initialDone || {})
+  const [doneMessage, setDoneMessage] = useState("")
+  // Decided on mount: a new workout that was saved with newer changes left goes on as an edit in the same form.
+  const [tracksSets] = useState(!isEditing)
+
   const [exerciseName, setExerciseName] = useState("")
   const [sets, setSets] = useState(3)
   const [reps, setReps] = useState(10)
@@ -122,14 +131,14 @@ function WorkoutForm({
   // Reports the values only when they differ from the last reported ones, starting from the
   // initial ones: opening the form (or a re-run of the effect) writes nothing.
   const lastReported = useRef(null)
-  if (lastReported.current === null) lastReported.current = JSON.stringify([date, type, exercises, note])
+  if (lastReported.current === null) lastReported.current = JSON.stringify([date, type, exercises, note, done])
   useEffect(() => {
     if (!onDraftChange) return
-    const current = JSON.stringify([date, type, exercises, note])
+    const current = JSON.stringify([date, type, exercises, note, done])
     if (current === lastReported.current) return
     lastReported.current = current
-    onDraftChange({ date, type, exercises, note })
-  }, [date, type, exercises, note, onDraftChange])
+    onDraftChange({ date, type, exercises, note, done })
+  }, [date, type, exercises, note, done, onDraftChange])
 
   const latest = useRef(null)
   useEffect(() => {
@@ -214,6 +223,13 @@ function WorkoutForm({
 
   const handleRemoveExercise = (exerciseId) => {
     setExercises((prev) => prev.filter((ex) => ex.id !== exerciseId))
+  }
+
+  const handleDoneChange = (ex, count) => {
+    const added = count > (done[ex.id] ?? 0)
+    setDone((prev) => ({ ...prev, [ex.id]: count }))
+    setDoneMessage(`${ex.name}: hotové série ${count} z celkem ${ex.sets}`)
+    if (added && restTimer && restSeconds) restTimer.start(restSeconds)
   }
 
   const handleSubmit = (e) => {
@@ -533,10 +549,21 @@ function WorkoutForm({
                   >
                     <Icon name="trash" size={18} />
                   </button>
+                  {tracksSets && (
+                    <SetTracker
+                      name={ex.name}
+                      sets={ex.sets}
+                      done={done[ex.id] ?? 0}
+                      onChange={(count) => handleDoneChange(ex, count)}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
           )}
+          <p className="visually-hidden" aria-live="polite">
+            {doneMessage}
+          </p>
         </section>
 
         <div className="field">

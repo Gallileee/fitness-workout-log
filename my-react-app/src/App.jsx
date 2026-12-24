@@ -1105,14 +1105,17 @@ function App() {
     />
   )
 
+  // The key keeps the open form when the layout changes (a turned phone): the two layouts render
+  // it after a different number of siblings, and without it the form would start again.
   const dialog = dialogOpen && (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && closeForm()}>
+    <div key="dialog" className="overlay" onMouseDown={(e) => e.target === e.currentTarget && closeForm()}>
       <WorkoutForm
         key={formRound}
         initialDate={restoredDraft?.date || currentDate}
         initialType={restoredDraft?.type ?? currentType}
         initialExercises={restoredDraft?.exercises ?? currentExercises}
         initialNote={restoredDraft?.note ?? currentNote}
+        initialDone={restoredDraft?.done}
         onDraftChange={editingId === null ? handleDraftChange : undefined}
         restoredDraft={restoredDraft}
         onDiscardDraft={handleDiscardDraft}
