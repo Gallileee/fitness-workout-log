@@ -32,6 +32,11 @@ describe("standingRecords", () => {
     expect(plain(standingRecords([workout("b", "2026-12-08", ["Bench", 3, 5, 85]), first]))).toEqual({})
   })
 
+  test("two sets of one day over an earlier day: the heavier one is the record", () => {
+    const log = [workout("b", "2026-12-08", ["Bench", 3, 5, 85], ["Bench", 3, 5, 90]), workout("a", "2026-12-01", ["Bench", 3, 5, 80])]
+    expect(plain(standingRecords(log))).toEqual({ b: { 1: "weight" } })
+  })
+
   test("more than ten reps give no estimate, but the weight counts", () => {
     const log = [workout("a", "2026-12-01", ["Bench", 3, 5, 80]), workout("b", "2026-12-02", ["Bench", 3, 12, 82])]
     expect(plain(standingRecords(log))).toEqual({ b: { 0: "weight" } })

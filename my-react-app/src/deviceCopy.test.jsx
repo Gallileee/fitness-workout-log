@@ -109,6 +109,29 @@ test("a deleted workout leaves the copy as well", async () => {
   await waitFor(() => expect(copy().workouts).toHaveLength(before - 1))
 })
 
+test("when only loading fails, a change that reaches the account is kept in the copy too", async () => {
+  await open()
+  await waitFor(() => expect(copies()).toHaveLength(4))
+  const { at, workouts } = copy()
+  cleanup()
+  const original = supabase.from
+  let failed = false
+  vi.spyOn(supabase, "from").mockImplementation((table) => {
+    const real = original(table)
+    if (table !== "workouts" || failed) return real
+    failed = true
+    real.then = (resolve) => resolve({ data: null, error: { message: "boom" }, status: 500 })
+    return real
+  })
+  const user = await open()
+  const alert = await screen.findByText(/^Nepovedlo se načíst tréninky: boom\. Vidíš tréninky uložené v zařízení z /)
+  expect(alert.closest("[role=alert]").className).toMatch(/alert-error/)
+  await user.click(screen.getAllByRole("button", { name: /^Smazat trénink/ })[0])
+  await user.click(screen.getByRole("button", { name: "Smazat" }))
+  await waitFor(() => expect(copy().workouts).toHaveLength(workouts.length - 1))
+  expect(copy().at).toBe(at)
+})
+
 test("a workout saved after a failed first load doesn't pass for the whole history", async () => {
   const original = supabase.from
   vi.spyOn(supabase, "from").mockImplementation((table) => {

@@ -1,5 +1,23 @@
 # Progress log
 
+## 2026-12-24 (45th run): the history works with no signal, and records are marked
+
+Chosen from next step 5. Plan: `docs/plans/2026-12-24-device-copy-and-records.md`.
+
+- `lib/deviceCopy.js`: the workouts, plan, plan history and templates of the last visit in `localStorage`, per user.
+  `App` keeps the workouts and templates in one state keyed by user, so a late answer can't reach another user's copy.
+  *Minule*, *Návrh*, *Dnes*, templates, records and the plan work offline; an edit made from the copy goes through the
+  existing queue and its conflict check.
+- Decision about shared devices: signing out (or an ended session) removes every copy. The queue and the draft stay,
+  because they are the only version of what they hold.
+- `lib/records.js`, `RecordMark`: the entry that holds the heaviest weight or the best estimated 1RM is marked in the
+  history, *Dnes* and the form, and the form shows what to beat. A repeated record now keeps its first day in the
+  records table too (it had the last one). Weights rounded by the form (61.25 -> 61.3 kg, 100 kg -> 220.5 lb) don't count.
+- Mutation check: 14/16 killed at first; both survivors were missing tests, now added.
+- Checked in Edge with a production build, the real service worker and a fake Supabase server, the browser offline: reload,
+  history, plan, a new workout from last time's numbers, reconnecting, signing out; no page errors, no horizontal scroll at
+  1440, 375 and 320 px. Not checked: a real phone, Safari, Firefox, the live project.
+
 ## 2026-12-22 (44th run): installable, edits and deletions with no signal, all muscles' trend
 
 Chosen from next steps 3 and 5. Plan: `docs/plans/2026-12-22-install-and-edits.md`.
@@ -1379,5 +1397,4 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
    to the select.
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.
-5. Offline follow-ups: the last workouts kept on the device per user, so *Minule* and
-   the history work offline (needs a decision about shared devices).
+5. Editing an exercise already added in the workout form (now it has to be removed and added again).

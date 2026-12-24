@@ -155,6 +155,7 @@ What the frontend tests cover:
 - `src/lib/workoutSync.test.js`: sending offline changes to the demo client as the server: conflicts, lost answers, edits made while the last one is on its way, two tabs, signing out in the middle.
 - `src/serviceWorker.test.js`: the real service worker on a fake cache and network: opening offline, updates, half-finished deploys, and what it must leave alone.
 - `src/components/*.test.jsx`: components as a user sees them: found by their labels and roles, driven with `user-event` (typing, clicking, choosing options). Includes the workout form's validation.
+- `src/deviceCopy.test.jsx`: the whole app opened with no connection after a visit online: history, plan and templates from the copy, edits sent later, signing out.
 - `src/App.test.jsx`: the whole app on top of the in-memory demo client: adding a workout, importing a CSV file twice, saving the plan, and what happens when the server fails (the form stays open with the error and the entered data).
 
 `src/test/setup.js` adds stand-ins for browser APIs that jsdom lacks (`matchMedia`, `ResizeObserver`) and cleans up after each test.
