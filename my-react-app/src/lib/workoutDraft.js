@@ -95,12 +95,16 @@ export function clearDraft(storage, userId) {
   }
 }
 
-// "Neuložený trénink z 13. 12. ve 14:05 je zpátky." (Czech "ve" before 2–4, 12–14 and 20–23 hours: "ve 14:05", "v 9:30").
+// "13. 12. ve 14:05" (Czech "ve" before 2–4, 12–14 and 20–23 hours: "ve 14:05", "v 9:30").
+export function dayTimeText(at) {
+  const h = at.getHours()
+  const prep = [2, 3, 4, 12, 13, 14, 20, 21, 22, 23].includes(h) ? "ve" : "v"
+  return `${at.getDate()}. ${at.getMonth() + 1}. ${prep} ${h}:${String(at.getMinutes()).padStart(2, "0")}`
+}
+
+// "Neuložený trénink z 13. 12. ve 14:05 je zpátky."
 export function draftRestoredText(savedAt) {
   const at = savedAt ? new Date(savedAt) : null
   if (!at || Number.isNaN(at.getTime())) return "Neuložený trénink je zpátky."
-  const h = at.getHours()
-  const time = `${h}:${String(at.getMinutes()).padStart(2, "0")}`
-  const prep = [2, 3, 4, 12, 13, 14, 20, 21, 22, 23].includes(h) ? "ve" : "v"
-  return `Neuložený trénink z ${at.getDate()}. ${at.getMonth() + 1}. ${prep} ${time} je zpátky.`
+  return `Neuložený trénink z ${dayTimeText(at)} je zpátky.`
 }

@@ -133,6 +133,12 @@ describe("personalRecords", () => {
     ])
   })
 
+  test("a record repeated later keeps its first day, whatever the order of the list", () => {
+    const days = ["2026-01-08", "2026-01-01", "2026-01-15"].map((date) => ({ date, exercises: [bench(3, 5, 80)] }))
+    const [record] = personalRecords(days)
+    assert.deepEqual([record.bestWeightDate, record.bestE1rmDate], ["2026-01-01", "2026-01-01"])
+  })
+
   test("skips bodyweight exercises and merges names case-insensitively", () => {
     const records = personalRecords([
       { date: "2026-01-01", exercises: [{ name: "Squat", sets: 3, reps: 12, weight: 100 }] },

@@ -9,6 +9,9 @@ import PlateLoad from "./PlateLoad"
 import { WORKOUT_TYPES } from "../lib/workoutTypes"
 import { OPTIONS, formatWeight, fromDisplayWeight, repRangeFor, toDisplayWeight, weightUnit } from "../lib/preferences"
 import { lastPerformance } from "../lib/history"
+import { beats, bestLifts, standingRecords } from "../lib/records"
+import { estimateOneRepMax } from "../lib/stats"
+import RecordMark from "./RecordMark"
 import { parseRepRange, suggestProgression, WEIGHT_STEP } from "../lib/progression"
 import { DEFAULT_REST_SECONDS } from "../lib/restTimer"
 import { formatWorkoutDate } from "../lib/format"
@@ -149,6 +152,13 @@ function WorkoutForm({
   const findLast = (name) => lastPerformance(history, name, { onOrBefore: date })
   const currentName = useCustomExercise ? customExerciseName.trim() : exerciseName
   const last = findLast(currentName)
+  // The record to beat: from earlier workouts and what is already in this one.
+  const soFar = [{ id: "form", date, exercises }, ...history.filter((w) => !date || w.date <= date)]
+  const best = last ? bestLifts(soFar, currentName) : null
+  const typed = { weight: fromDisplayWeight(weight, units), reps: Number(reps) }
+  const beaten = beats(typed, best)
+  const formRecords = standingRecords(soFar).get("form")
+  const formatKg = (kg) => formatWeight(kg, units, { locale: "cs-CZ" })
   // The plate calculator shows for exercises loaded with plates; one hidden by the user keeps
   // its picker, so it can be shown again.
   const loading = loadingFor(currentName, plateLoading)
@@ -411,6 +421,28 @@ function WorkoutForm({
                   </button>
                 </p>
               )}
+              {best && (
+                <p className="last-time-row">
+                  {/* Always one line, so the fields below don't move while numbers are typed. */}
+                  {beaten === "e1rm" ? (
+                    <span>
+                      <span className="last-time-label">Rekord 1RM:</span> {formatKg(best.e1rm)},{" "}
+                      <strong>nově {formatKg(estimateOneRepMax(typed.weight, typed.reps))}</strong>
+                    </span>
+                  ) : (
+                    <span>
+                      <span className="last-time-label">Rekord:</span> {formatKg(best.weight)}
+                      {beaten ? (
+                        <>
+                          , <strong>nově {formatKg(typed.weight)}</strong>
+                        </>
+                      ) : (
+                        best.e1rm !== null && <span className="muted"> (odhad 1RM {formatKg(best.e1rm)})</span>
+                      )}
+                    </span>
+                  )}
+                </p>
+              )}
               {suggestion && (
                 <p className="last-time-row">
                   <span>
@@ -481,10 +513,13 @@ function WorkoutForm({
             <p className="empty">Zatím žádný cvik.</p>
           ) : (
             <ul className="form-exercises">
-              {exercises.map((ex) => (
+              {exercises.map((ex, i) => (
                 <li key={ex.id}>
                   <div>
-                    <div className="exercise-name">{ex.name}</div>
+                    <div className="exercise-name">
+                      {ex.name}
+                      <RecordMark kind={formRecords?.get(i)} />
+                    </div>
                     <div className="muted small">
                       {ex.sets}×{ex.reps}
                       {Number(ex.weight) > 0 && ` · ${formatWeight(ex.weight, units, { locale: "cs-CZ" })}`}

@@ -92,10 +92,12 @@ export function estimateOneRepMax(weight, reps) {
 }
 
 // Best lifts per exercise across all workouts. Exercise names are matched
-// case-insensitively; bodyweight entries (weight 0) are skipped.
+// case-insensitively; bodyweight entries (weight 0) are skipped. The date is the
+// first day the record was reached; repeating it later doesn't move it.
 // Returns [{ name, bestWeight, bestWeightDate, bestE1rm, bestE1rmDate }] sorted by name.
 export function personalRecords(workouts) {
   const records = new Map()
+  const earlier = (date, than) => Boolean(date) && (!than || date < than)
 
   for (const w of workouts || []) {
     for (const ex of w.exercises || []) {
@@ -111,12 +113,15 @@ export function personalRecords(workouts) {
         bestE1rm: null,
         bestE1rmDate: null,
       }
-      if (weight > rec.bestWeight) {
+      if (weight > rec.bestWeight || (weight === rec.bestWeight && earlier(w.date, rec.bestWeightDate))) {
         rec.bestWeight = weight
         rec.bestWeightDate = w.date || null
       }
       const e1rm = estimateOneRepMax(weight, ex.reps)
-      if (e1rm !== null && (rec.bestE1rm === null || e1rm > rec.bestE1rm)) {
+      if (
+        e1rm !== null &&
+        (rec.bestE1rm === null || e1rm > rec.bestE1rm || (e1rm === rec.bestE1rm && earlier(w.date, rec.bestE1rmDate)))
+      ) {
         rec.bestE1rm = e1rm
         rec.bestE1rmDate = w.date || null
       }

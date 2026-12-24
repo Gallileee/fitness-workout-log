@@ -3,7 +3,7 @@ import { WORKOUT_TYPES } from "../lib/workoutTypes"
 
 const OPTIONS = [{ value: "off", label: "Volno" }, ...WORKOUT_TYPES]
 
-function statusText({ state, message }) {
+function statusText({ state, message }, fromCopy) {
   switch (state) {
     case "loading":
       return "Načítám plán…"
@@ -14,6 +14,7 @@ function statusText({ state, message }) {
     case "error":
       return `Plán se nepovedlo uložit (${message}). Změny platí jen do obnovení stránky.`
     case "load-error":
+      if (fromCopy) return `Plán se nepovedlo načíst z účtu (${message}). Vidíš ten uložený v zařízení, měnit ho půjde po načtení.`
       return `Uložený plán se nepovedlo načíst (${message}). Zobrazuji výchozí plán, měnit ho půjde po načtení.`
     default:
       return ""
@@ -21,8 +22,9 @@ function statusText({ state, message }) {
 }
 
 // Each day: a button that filters the history by that day's type, and a select to change the plan.
-// The plan is saved by the parent; `status` says how that is going.
-function WeeklyPlan({ plan, onChange, onDayClick, activeType, status = { state: "idle" } }) {
+// The plan is saved by the parent; `status` says how that is going. fromCopy: until it loads, this is
+// the browser's copy of it, not the default plan.
+function WeeklyPlan({ plan, onChange, onDayClick, activeType, status = { state: "idle" }, fromCopy = false }) {
   const list = Array.isArray(plan) ? plan : Object.values(plan || {})
 
   const handleTypeChange = (index, newType) => {
@@ -51,7 +53,7 @@ function WeeklyPlan({ plan, onChange, onDayClick, activeType, status = { state: 
                 className="input input-select plan-select"
                 value={day.type}
                 aria-label={`Plán na ${day.day}`}
-                // After a failed load this is the default plan, and saving it would replace the real one.
+                // After a failed load this is the default plan or an old copy, and saving it would replace the real one.
                 disabled={status.state === "loading" || status.state === "load-error"}
                 onChange={(e) => handleTypeChange(index, e.target.value)}
               >
@@ -66,7 +68,7 @@ function WeeklyPlan({ plan, onChange, onDayClick, activeType, status = { state: 
         })}
       </ul>
       <p className={`small plan-status ${isError ? "plan-status-error" : "muted"}`} role="status">
-        {statusText(status)}
+        {statusText(status, fromCopy)}
       </p>
     </>
   )
