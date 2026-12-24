@@ -1154,12 +1154,6 @@ textarea.input {
   white-space: nowrap;
 }
 
-/* The typed numbers beat the record, under "Rekord:" in the form. */
-.record-beaten {
-  display: block;
-  font-weight: 600;
-}
-
 .exercise-sets {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;

@@ -64,6 +64,16 @@ describe("bestLifts and beats", () => {
     expect(beats({ weight: 80, reps: 5 }, { weight: 82, e1rm: null })).toBeNull()
   })
 
+  test("the same weight rounded by the form isn't a record", () => {
+    // 100 kg shows as 220.5 lb, which is saved as 100.02 kg; 61.25 kg shows as 61.3 kg.
+    for (const [kg, again] of [[100, 100.02], [61.25, 61.3]]) {
+      const first = workout("a", "2026-12-01", ["Row", 3, 10, kg])
+      const second = workout("b", "2026-12-08", ["Row", 3, 10, again])
+      expect(beats(second.exercises[0], bestLifts([first], "Row"))).toBeNull()
+      expect(plain(standingRecords([second, first]))).toEqual({})
+    }
+  })
+
   test("labels", () => {
     expect([recordLabel("weight"), recordLabel("e1rm")]).toEqual(["Rekord", "Rekord 1RM"])
   })

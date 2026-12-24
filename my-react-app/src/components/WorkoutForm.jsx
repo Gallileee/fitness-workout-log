@@ -10,6 +10,7 @@ import { WORKOUT_TYPES } from "../lib/workoutTypes"
 import { OPTIONS, formatWeight, fromDisplayWeight, repRangeFor, toDisplayWeight, weightUnit } from "../lib/preferences"
 import { lastPerformance } from "../lib/history"
 import { beats, bestLifts, standingRecords } from "../lib/records"
+import { estimateOneRepMax } from "../lib/stats"
 import RecordMark from "./RecordMark"
 import { parseRepRange, suggestProgression, WEIGHT_STEP } from "../lib/progression"
 import { DEFAULT_REST_SECONDS } from "../lib/restTimer"
@@ -154,7 +155,8 @@ function WorkoutForm({
   // The record to beat: from earlier workouts and what is already in this one.
   const soFar = [{ id: "form", date, exercises }, ...history.filter((w) => !date || w.date <= date)]
   const best = last ? bestLifts(soFar, currentName) : null
-  const beaten = beats({ weight: fromDisplayWeight(weight, units), reps: Number(reps) }, best)
+  const typed = { weight: fromDisplayWeight(weight, units), reps: Number(reps) }
+  const beaten = beats(typed, best)
   const formRecords = standingRecords(soFar).get("form")
   const formatKg = (kg) => formatWeight(kg, units, { locale: "cs-CZ" })
   // The plate calculator shows for exercises loaded with plates; one hidden by the user keeps
@@ -421,15 +423,24 @@ function WorkoutForm({
               )}
               {best && (
                 <p className="last-time-row">
-                  <span>
-                    <span className="last-time-label">Rekord:</span> {formatKg(best.weight)}
-                    {best.e1rm !== null && <span className="muted"> (odhad 1RM {formatKg(best.e1rm)})</span>}
-                    {beaten && (
-                      <strong className="record-beaten">
-                        {beaten === "weight" ? "Tohle je nová nejvyšší váha." : "Tohle je nový nejlepší odhad 1RM."}
-                      </strong>
-                    )}
-                  </span>
+                  {/* Always one line, so the fields below don't move while numbers are typed. */}
+                  {beaten === "e1rm" ? (
+                    <span>
+                      <span className="last-time-label">Rekord 1RM:</span> {formatKg(best.e1rm)},{" "}
+                      <strong>nově {formatKg(estimateOneRepMax(typed.weight, typed.reps))}</strong>
+                    </span>
+                  ) : (
+                    <span>
+                      <span className="last-time-label">Rekord:</span> {formatKg(best.weight)}
+                      {beaten ? (
+                        <>
+                          , <strong>nově {formatKg(typed.weight)}</strong>
+                        </>
+                      ) : (
+                        best.e1rm !== null && <span className="muted"> (odhad 1RM {formatKg(best.e1rm)})</span>
+                      )}
+                    </span>
+                  )}
                 </p>
               )}
               {suggestion && (

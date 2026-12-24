@@ -4,6 +4,11 @@
 // Pure functions, tested with Vitest.
 import { estimateOneRepMax, parseLocalDate } from "./stats.js"
 
+// How much more (kg) counts as more. The form shows weights rounded to 0.1 kg or lb, so last time's
+// 61.25 kg is saved again as 61.3 kg, and that isn't a record.
+const MARGIN = { weight: 0.06, e1rm: 0.2 }
+const isMore = (kind, value, than) => value - than > MARGIN[kind]
+
 const keyOf = (name) => String(name ?? "").trim().toLowerCase()
 
 function marks(entry) {
@@ -37,8 +42,8 @@ export function bestLifts(workouts, exerciseName, { onOrBefore } = {}) {
 export function beats(entry, best) {
   const lift = marks(entry)
   if (!lift || !best) return null
-  if (lift.weight > best.weight) return "weight"
-  return lift.e1rm !== null && best.e1rm !== null && lift.e1rm > best.e1rm ? "e1rm" : null
+  if (isMore("weight", lift.weight, best.weight)) return "weight"
+  return lift.e1rm !== null && best.e1rm !== null && isMore("e1rm", lift.e1rm, best.e1rm) ? "e1rm" : null
 }
 
 // The entries that hold a record now: Map of workout id -> Map of the entry's position -> "weight" |
@@ -55,7 +60,7 @@ export function standingRecords(workouts) {
       const held = holders.get(key) ?? {}
       for (const kind of ["weight", "e1rm"]) {
         const old = held[kind]
-        if (lift[kind] === null || (old && lift[kind] <= old.value)) continue
+        if (lift[kind] === null || (old && !isMore(kind, lift[kind], old.value))) continue
         held[kind] = { value: lift[kind], id, index, date, beaten: Boolean(old) && (old.beaten || old.date < date) }
       }
       holders.set(key, held)
