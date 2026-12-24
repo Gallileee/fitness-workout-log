@@ -45,10 +45,32 @@ async function reopenOffline() {
   return { user: await open(), goOnline }
 }
 
+// Reading the workouts fails on the server, writing them works.
+function failLoads() {
+  const original = supabase.from
+  vi.spyOn(supabase, "from").mockImplementation((table) => {
+    const real = original(table)
+    if (table !== "workouts") return real
+    let writing = false
+    for (const method of ["insert", "upsert", "update", "delete"]) {
+      const write = real[method]
+      real[method] = (...args) => ((writing = true), write.apply(real, args))
+    }
+    const select = real.select
+    real.select = (...args) => {
+      select.apply(real, args)
+      if (!writing) real.then = (resolve) => resolve({ data: null, error: { message: "boom" }, status: 500 })
+      return real
+    }
+    return real
+  })
+}
+
 beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => {})
   vi.spyOn(console, "warn").mockImplementation(() => {})
-  await supabase.auth.signInWithPassword?.({ email: "demo@example.com", password: "demo" })
+  // One test signs out.
+  await supabase.auth.signInWithPassword({ email: "demo@example.com", password: "demo" })
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -112,17 +134,9 @@ test("a deleted workout leaves the copy as well", async () => {
 test("when only loading fails, a change that reaches the account is kept in the copy too", async () => {
   await open()
   await waitFor(() => expect(copies()).toHaveLength(4))
-  const { at, workouts } = copy()
   cleanup()
-  const original = supabase.from
-  let failed = false
-  vi.spyOn(supabase, "from").mockImplementation((table) => {
-    const real = original(table)
-    if (table !== "workouts" || failed) return real
-    failed = true
-    real.then = (resolve) => resolve({ data: null, error: { message: "boom" }, status: 500 })
-    return real
-  })
+  const { at, workouts } = copy()
+  failLoads()
   const user = await open()
   const alert = await screen.findByText(/^Nepovedlo se načíst tréninky: boom\. Vidíš tréninky uložené v zařízení z /)
   expect(alert.closest("[role=alert]").className).toMatch(/alert-error/)
@@ -133,24 +147,7 @@ test("when only loading fails, a change that reaches the account is kept in the 
 })
 
 test("a workout saved after a failed first load doesn't pass for the whole history", async () => {
-  const original = supabase.from
-  vi.spyOn(supabase, "from").mockImplementation((table) => {
-    const real = original(table)
-    if (table !== "workouts") return real
-    const select = real.select
-    // Loading fails, the write (upsert/insert, then select) works.
-    let writing = false
-    for (const method of ["insert", "upsert"]) {
-      const write = real[method]
-      if (write) real[method] = (...args) => ((writing = true), write.apply(real, args))
-    }
-    real.select = (...args) => {
-      select.apply(real, args)
-      if (!writing) real.then = (resolve) => resolve({ data: null, error: { message: "boom" }, status: 500 })
-      return real
-    }
-    return real
-  })
+  failLoads()
   render(<App />)
   const user = userEvent.setup()
   await screen.findByText("Nepovedlo se načíst tréninky: boom")
