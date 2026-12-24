@@ -62,6 +62,18 @@ export function saveWorkoutsCopy(storage, userId, { workouts, at, partial = fals
   return write(storage, userId, "workouts", `{"at":${JSON.stringify(at)},"partial":${left},"workouts":[${rows.join(",")}]}`)
 }
 
+// Applies a change that reached the account to the stored copy, not to this tab's list: another tab
+// may have stored a newer one. Without a copy there is nothing to change.
+export function changeWorkoutsCopy(storage, userId, update) {
+  const copy = loadWorkoutsCopy(storage, userId)
+  if (copy) saveWorkoutsCopy(storage, userId, { ...copy, workouts: update(copy.workouts) })
+}
+
+export function changeTemplatesCopy(storage, userId, update) {
+  const templates = loadTemplatesCopy(storage, userId)
+  if (templates) saveTemplatesCopy(storage, userId, update(templates))
+}
+
 // { workouts, at, partial } or null. partial: the oldest workouts didn't fit.
 export function loadWorkoutsCopy(storage, userId) {
   const copy = read(storage, userId, "workouts")

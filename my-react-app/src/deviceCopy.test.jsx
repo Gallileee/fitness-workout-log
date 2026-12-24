@@ -74,6 +74,30 @@ beforeEach(async () => {
 })
 afterEach(() => vi.restoreAllMocks())
 
+// First: the tests below delete workouts from the demo account.
+test("records: marked in the history once, and the form says what beats them", async () => {
+  const user = await open()
+  await waitFor(() => expect(document.querySelectorAll(".loading-dot")).toHaveLength(0))
+  const squats = screen.getAllByText("Squat (Barbell Back)", { selector: ".exercise-list .exercise-name" })
+  expect(squats.map((el) => el.textContent.includes("Rekord"))).toEqual([true, ...squats.slice(1).map(() => false)])
+
+  await user.click(screen.getByRole("button", { name: "Nový trénink" }))
+  const form = within(screen.getByRole("dialog"))
+  await user.selectOptions(form.getByLabelText("Typ tréninku"), "legs")
+  await user.selectOptions(form.getByLabelText("Cvik"), "Squat (Barbell Back)")
+  expect(form.getByText("Rekord:").parentElement.textContent).toBe("Rekord: 107,5 kg (odhad 1RM 125,4 kg)")
+  await user.clear(form.getByLabelText("Váha (kg)"))
+  await user.type(form.getByLabelText("Váha (kg)"), "110")
+  expect(form.getByText("Rekord:").parentElement.textContent).toBe("Rekord: 107,5 kg, nově 110 kg")
+  await user.clear(form.getByLabelText("Váha (kg)"))
+  await user.type(form.getByLabelText("Váha (kg)"), "107.5")
+  await user.clear(form.getByLabelText("Opakování"))
+  await user.type(form.getByLabelText("Opakování"), "6")
+  expect(form.getByText("Rekord 1RM:").parentElement.textContent).toBe("Rekord 1RM: 125,4 kg, nově 129 kg")
+  await user.click(form.getByRole("button", { name: "Přidat cvik" }))
+  expect(form.getByText("Rekord 1RM", { selector: ".record-mark" })).toBeTruthy()
+})
+
 describe("opening with no signal after a visit online", () => {
   test("the history, Minule, templates and the lifter's own plan are there", async () => {
     let user = await open()
@@ -120,6 +144,47 @@ describe("opening with no signal after a visit online", () => {
     await waitFor(() => expect(copy().workouts.find((w) => w.id === data[0].id).note).toBe("mine edited"))
     expect(screen.queryByText(/^Nejde se připojit/)).toBeNull()
   })
+})
+
+test("an older tab changes only its own workout in a copy another tab has updated", async () => {
+  const user = await open()
+  await waitFor(() => expect(copies()).toHaveLength(4))
+  await screen.findByText("Bench felt strong, last set at RPE 9.")
+  // The other tab loaded later, then edited one workout and saved a template.
+  const newer = copy()
+  const edited = newer.workouts.at(-1)
+  edited.note = "from tab B"
+  newer.at = new Date(Date.now() + 60_000).toISOString()
+  localStorage.setItem(COPY_KEY, JSON.stringify(newer))
+  const templatesKey = "fitness.deviceCopy.demo-user.templates"
+  const template = { id: "b", name: "Tab B", type: "legs", exercises: [{ name: "Squat", sets: 3, reps: 5, weight: 80 }] }
+  localStorage.setItem(templatesKey, JSON.stringify([...JSON.parse(localStorage.getItem(templatesKey)), template]))
+
+  await user.click(screen.getAllByRole("button", { name: /^Smazat trénink/ })[0])
+  await user.click(screen.getByRole("button", { name: "Smazat" }))
+  await waitFor(() => expect(copy().workouts).toHaveLength(newer.workouts.length - 1))
+  expect(copy().workouts.find((w) => w.id === edited.id).note).toBe("from tab B")
+  expect(copy().at).toBe(newer.at)
+
+  await user.click(screen.getAllByRole("button", { name: /jako šablonu$/ })[0])
+  await user.clear(screen.getByLabelText("Název šablony"))
+  await user.type(screen.getByLabelText("Název šablony"), "Tab A")
+  await user.click(screen.getByRole("button", { name: "Uložit" }))
+  await waitFor(() => expect(localStorage.getItem(templatesKey)).toContain("Tab A"))
+  expect(localStorage.getItem(templatesKey)).toContain("Tab B")
+})
+
+test("the phone's overview says that it shows the copy", async () => {
+  await open()
+  await waitFor(() => expect(copies()).toHaveLength(4))
+  cleanup()
+  localStorage.setItem("preferences", JSON.stringify({ ...JSON.parse(localStorage.getItem("preferences")), layout: "mobile" }))
+  const goOnline = goOffline()
+  render(<App />)
+  expect(await screen.findByRole("heading", { name: "Dnes" })).toBeTruthy()
+  expect(await screen.findByText(/^Nejde se připojit\. Vidíš tréninky uložené v zařízení z /)).toBeTruthy()
+  goOnline()
+  await waitFor(() => expect(screen.queryByText(/^Nejde se připojit/)).toBeNull(), { timeout: 5000 })
 })
 
 test("a deleted workout leaves the copy as well", async () => {
@@ -174,27 +239,4 @@ test("another user sees nothing of the copy, and signing out removes all of them
   await user.click(screen.getByRole("button", { name: /Odhlásit/ }))
   await screen.findByLabelText("Heslo")
   expect(copies()).toEqual([])
-})
-
-test("records: marked in the history once, and the form says what beats them", async () => {
-  const user = await open()
-  await waitFor(() => expect(document.querySelectorAll(".loading-dot")).toHaveLength(0))
-  const squats = screen.getAllByText("Squat (Barbell Back)", { selector: ".exercise-list .exercise-name" })
-  expect(squats.map((el) => el.textContent.includes("Rekord"))).toEqual([true, ...squats.slice(1).map(() => false)])
-
-  await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-  const form = within(screen.getByRole("dialog"))
-  await user.selectOptions(form.getByLabelText("Typ tréninku"), "legs")
-  await user.selectOptions(form.getByLabelText("Cvik"), "Squat (Barbell Back)")
-  expect(form.getByText("Rekord:").parentElement.textContent).toBe("Rekord: 107,5 kg (odhad 1RM 125,4 kg)")
-  await user.clear(form.getByLabelText("Váha (kg)"))
-  await user.type(form.getByLabelText("Váha (kg)"), "110")
-  expect(form.getByText("Rekord:").parentElement.textContent).toBe("Rekord: 107,5 kg, nově 110 kg")
-  await user.clear(form.getByLabelText("Váha (kg)"))
-  await user.type(form.getByLabelText("Váha (kg)"), "107.5")
-  await user.clear(form.getByLabelText("Opakování"))
-  await user.type(form.getByLabelText("Opakování"), "6")
-  expect(form.getByText("Rekord 1RM:").parentElement.textContent).toBe("Rekord 1RM: 125,4 kg, nově 129 kg")
-  await user.click(form.getByRole("button", { name: "Přidat cvik" }))
-  expect(form.getByText("Rekord 1RM", { selector: ".record-mark" })).toBeTruthy()
 })

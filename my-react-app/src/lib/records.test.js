@@ -53,8 +53,8 @@ describe("bestLifts and beats", () => {
   const log = [workout("a", "2026-12-01", ["Bench", 3, 5, 80], ["Bench", 1, 12, 82.5]), workout("b", "2026-12-08", ["bench", 3, 5, 90])]
 
   test("the best up to a date", () => {
-    expect(bestLifts(log, " BENCH ", { onOrBefore: "2026-12-07" })).toEqual({ weight: 82.5, e1rm: 93.3 })
-    expect(bestLifts(log, "Bench")).toEqual({ weight: 90, e1rm: 105 })
+    expect(bestLifts(log, " BENCH ", { onOrBefore: "2026-12-07" })).toEqual({ weight: 82.5, e1rm: 93.3, e1rmWeight: 80 })
+    expect(bestLifts(log, "Bench")).toEqual({ weight: 90, e1rm: 105, e1rmWeight: 90 })
     expect(bestLifts(log, "Row")).toBeNull()
     expect(bestLifts(log, "")).toBeNull()
   })
@@ -76,6 +76,15 @@ describe("bestLifts and beats", () => {
       const second = workout("b", "2026-12-08", ["Row", 3, 10, again])
       expect(beats(second.exercises[0], bestLifts([first], "Row"))).toBeNull()
       expect(plain(standingRecords([second, first]))).toEqual({})
+    }
+  })
+
+  test("one more repetition with a light weight is a record too", () => {
+    for (const [kg, again] of [[4, 4], [61.25, 61.3]]) {
+      const first = workout("a", "2026-12-01", ["Raise", 3, 8, kg])
+      const second = workout("b", "2026-12-08", ["Raise", 3, 9, again])
+      expect(beats(second.exercises[0], bestLifts([first], "Raise"))).toBe("e1rm")
+      expect(plain(standingRecords([second, first]))).toEqual({ b: { 0: "e1rm" } })
     }
   })
 

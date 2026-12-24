@@ -39,6 +39,8 @@ import { browserCopyIsFromAccount, createSerialQueue, saveExerciseMuscle, syncEx
 import { exerciseKey } from "./lib/plates"
 import { loadDraft, saveDraft, clearDraft, sanitizeDraft, dayTimeText } from "./lib/workoutDraft"
 import {
+  changeTemplatesCopy,
+  changeWorkoutsCopy,
   clearCopies,
   loadHistoryCopy,
   loadPlanCopy,
@@ -103,14 +105,13 @@ function copyText({ at, partial }, reason) {
 }
 
 // What is known about a user's account before it answers: the copy from the last visit. `workouts` is
-// { rows, at, partial, changed }: at null means they were never loaded, changed that the copy is behind.
+// { rows, at, partial }: at null means they were never loaded.
 function openAccount(userId) {
   const copy = userId ? loadWorkoutsCopy(browserStorage(), userId) : null
-  const templates = userId ? loadTemplatesCopy(browserStorage(), userId) : null
   return {
     userId,
-    workouts: { rows: copy?.workouts ?? [], at: copy?.at ?? null, partial: copy?.partial ?? false, changed: false },
-    templates: { list: templates ?? [], loaded: templates !== null, changed: false },
+    workouts: { rows: copy?.workouts ?? [], at: copy?.at ?? null, partial: copy?.partial ?? false },
+    templates: (userId && loadTemplatesCopy(browserStorage(), userId)) || [],
   }
 }
 
@@ -265,38 +266,25 @@ function App() {
     setPlanHistory(queueUserId ? loadHistoryCopy(browserStorage(), queueUserId) : [])
   }
   const { rows } = account.workouts
-  const templates = account.templates.list
-  // An answer that comes after another user signed in changes nothing.
+  const { templates } = account
+  // Changes that reached the account go into the state (unless another user has signed in since)
+  // and into the browser's copy.
   const setRows = useCallback(
-    (update) =>
+    (update) => {
       setAccount((prev) =>
-        prev.userId === queueUserId
-          ? { ...prev, workouts: { ...prev.workouts, rows: update(prev.workouts.rows), changed: true } }
-          : prev,
-      ),
+        prev.userId === queueUserId ? { ...prev, workouts: { ...prev.workouts, rows: update(prev.workouts.rows) } } : prev,
+      )
+      changeWorkoutsCopy(browserStorage(), queueUserId, update)
+    },
     [queueUserId],
   )
   const setTemplates = useCallback(
-    (update, loaded) =>
-      setAccount((prev) =>
-        prev.userId === queueUserId
-          ? {
-              ...prev,
-              templates: { list: update(prev.templates.list), loaded: loaded || prev.templates.loaded, changed: true },
-            }
-          : prev,
-      ),
+    (update) => {
+      setAccount((prev) => (prev.userId === queueUserId ? { ...prev, templates: update(prev.templates) } : prev))
+      changeTemplatesCopy(browserStorage(), queueUserId, update)
+    },
     [queueUserId],
   )
-  // Keeps the copy up with the account. Never from a list that wasn't loaded: it isn't the whole one.
-  useEffect(() => {
-    const { userId, workouts } = account
-    if (userId && workouts.changed && workouts.at) saveWorkoutsCopy(browserStorage(), userId, { ...workouts, workouts: workouts.rows })
-  }, [account])
-  useEffect(() => {
-    const { userId, templates } = account
-    if (userId && templates.changed && templates.loaded) saveTemplatesCopy(browserStorage(), userId, templates.list)
-  }, [account])
   const listed = withQueue(rows, queue, queueUserId)
   // One waiting to be deleted is only in the list, so it can be taken back.
   const workouts = listed.filter((w) => w.change !== "delete")
@@ -449,7 +437,8 @@ function App() {
           if (error) throw error
           if (!cancelled && writes === writesRef.current) {
             const at = new Date().toISOString()
-            const loaded = { rows: data || [], at, partial: false, changed: true }
+            const loaded = { rows: data || [], at, partial: false }
+            saveWorkoutsCopy(browserStorage(), user.userId, { workouts: loaded.rows, at })
             setAccount((prev) => (prev.userId === user.userId ? { ...prev, workouts: loaded } : prev))
           }
         }
@@ -476,7 +465,8 @@ function App() {
       .then(() => loadTemplates(supabase, user.userId))
       .then((list) => {
         if (cancelled) return
-        setTemplates(() => list, true)
+        setAccount((prev) => (prev.userId === user.userId ? { ...prev, templates: list } : prev))
+        saveTemplatesCopy(browserStorage(), user.userId, list)
         setTemplatesError("")
       })
       .catch((err) => {
@@ -486,7 +476,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [user, templatesAttempt, setTemplates])
+  }, [user, templatesAttempt])
 
   // LOAD ASSIGNED MUSCLES from the account. The first load on this device uploads the
   // browser's earlier choices (the account wins on a name it already has). Without the
@@ -1201,6 +1191,11 @@ function App() {
                 onEdit={handleEditWorkout}
                 onStart={handleNewWorkout}
               />
+              {loadProblem && hasCopy && (
+                <p className="muted small" role="status">
+                  {loadMessage}
+                </p>
+              )}
               {installOffer}
             </>
           )}
