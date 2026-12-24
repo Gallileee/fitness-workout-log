@@ -1,5 +1,18 @@
 # Progress log
 
+## 2026-12-24 (46th run): ticking off sets while training
+
+The rest timer and the sets per muscle against last week were already there; counting sets during a workout wasn't.
+Plan: `docs/plans/2026-12-24-tick-off-sets.md`.
+
+- `SetTracker`: one button per exercise for the next set, which also starts the rest, and one to take a set back. The
+  count is a separate `done` in the draft (`lib/workoutDraft.js`), so it can't get into a saved workout, the queue or
+  the comparison of versions.
+- Fixed on the way (an older bug): crossing 760 px, e.g. turning a large phone, moved the form to the other layout as
+  a new one, so everything added since it was opened disappeared from it, and the next change overwrote the draft. The
+  dialog now has a key and stays the same.
+- Checked in Edge with a demo build at 1440, 375 and 320 px. Not checked: a real phone, a screen reader, the live project.
+
 ## 2026-12-24 (45th run): the history works with no signal, and records are marked
 
 Chosen from next step 5. Plan: `docs/plans/2026-12-24-device-copy-and-records.md`.
@@ -1397,4 +1410,5 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
    to the select.
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.
-5. Editing an exercise already added in the workout form (now it has to be removed and added again).
+5. Keep a running rest over a reload (the time it ends is all it needs), without beeping for one that ended long ago.
+6. Editing an exercise already added in the workout form (now it has to be removed and added again).
