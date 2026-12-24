@@ -17,6 +17,8 @@ const PATHS = {
   filter: "M4 6h16M7 12h10M10 18h4",
   chevronLeft: "M14.5 6 8.5 12l6 6",
   chevronRight: "M9.5 6l6 6-6 6",
+  check: "M5 12.5 10 17.5 19.5 7",
+  undo: "M8.5 6 4 10.5 8.5 15M4 10.5h11a4.5 4.5 0 0 1 0 9h-4",
   timer: "M10 2.5h4M12 2.5v3M4 13.5a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 9.5v4l2.5 2",
 }
 

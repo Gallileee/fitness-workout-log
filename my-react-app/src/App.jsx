@@ -1113,6 +1113,7 @@ function App() {
         initialType={restoredDraft?.type ?? currentType}
         initialExercises={restoredDraft?.exercises ?? currentExercises}
         initialNote={restoredDraft?.note ?? currentNote}
+        initialDone={restoredDraft?.done}
         onDraftChange={editingId === null ? handleDraftChange : undefined}
         restoredDraft={restoredDraft}
         onDiscardDraft={handleDiscardDraft}

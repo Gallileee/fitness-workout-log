@@ -500,3 +500,75 @@ describe("WorkoutForm: templates", () => {
     expect(screen.getByLabelText("Váha (kg)").value).toBe("100")
   })
 })
+
+describe("ticking off sets", () => {
+  const bench = { id: 1, name: "Bench Press (Barbell)", sets: 3, reps: 8, weight: 80 }
+  const fakeTimer = () => ({ running: false, finished: false, remaining: 0, start: vi.fn(), addTime: vi.fn(), stop: vi.fn(), dismiss: vi.fn() })
+  const next = () => screen.getByRole("button", { name: /hotov.*, Bench Press/ })
+  const undo = () => screen.getByRole("button", { name: /^Vrátit sérii/ })
+
+  test("each tap counts a set, starts the rest and is announced once", async () => {
+    const restTimer = fakeTimer()
+    const { user } = setup({ initialExercises: [bench], restTimer, restSeconds: 90 })
+    expect(next().textContent).toBe("Série 1 hotová")
+    await user.click(next())
+    expect(next().textContent).toBe("Série 2 hotová")
+    expect(screen.getByText("1/3")).toBeTruthy()
+    expect(restTimer.start.mock.calls).toEqual([[90]])
+    const message = screen.getByText("Bench Press (Barbell): hotové série 1 z celkem 3")
+    expect(message.getAttribute("aria-live")).toBe("polite")
+  })
+
+  test("after the last set the button keeps the focus and does nothing", async () => {
+    const restTimer = fakeTimer()
+    const { user } = setup({ initialExercises: [bench], initialDone: { 1: 2 }, restTimer, restSeconds: 90 })
+    await user.click(next())
+    expect(next().textContent).toBe("Všechny série hotové")
+    expect(document.activeElement).toBe(next())
+    await user.keyboard("{Enter}")
+    expect(screen.getByText("3/3")).toBeTruthy()
+    expect(restTimer.start).toHaveBeenCalledOnce()
+  })
+
+  test("a set can be taken back, not below zero and without a rest", async () => {
+    const restTimer = fakeTimer()
+    const { user } = setup({ initialExercises: [bench], initialDone: { 1: 1 }, restTimer, restSeconds: 90 })
+    await user.click(undo())
+    expect(screen.getByText("0/3")).toBeTruthy()
+    await user.click(undo())
+    expect(screen.getByText("0/3")).toBeTruthy()
+    expect(restTimer.start).not.toHaveBeenCalled()
+  })
+
+  test("with the rest off in Settings, a tap only counts", async () => {
+    const restTimer = fakeTimer()
+    const { user } = setup({ initialExercises: [bench], restTimer, restSeconds: null })
+    await user.click(next())
+    expect(screen.getByText("1/3")).toBeTruthy()
+    expect(restTimer.start).not.toHaveBeenCalled()
+  })
+
+  test("the same exercise added twice is counted separately", async () => {
+    const { user } = setup({ initialExercises: [bench, { ...bench, id: 2 }] })
+    await user.click(screen.getAllByRole("button", { name: /^Série 1 hotová/ })[1])
+    expect(screen.getByText("0/3")).toBeTruthy()
+    expect(screen.getByText("1/3")).toBeTruthy()
+  })
+
+  test("the count goes to the draft, not to the saved workout", async () => {
+    const onDraftChange = vi.fn()
+    const { user, onSave } = setup({ initialDate: "2026-12-24", initialExercises: [bench], onDraftChange })
+    await user.click(next())
+    expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({ done: { 1: 1 } }))
+    await user.click(screen.getByRole("button", { name: "Uložit trénink" }))
+    expect(onSave.mock.calls[0][0]).toEqual({ date: "2026-12-24", type: "push", exercises: [bench], note: "" })
+    // A set ticked while the save is on its way isn't a change to save again.
+    await user.click(next())
+    expect(onSave.mock.calls[0][1]()).toBe(false)
+  })
+
+  test("isn't offered when editing a saved workout", () => {
+    setup({ isEditing: true, initialExercises: [bench] })
+    expect(screen.queryByRole("button", { name: /hotová/ })).toBeNull()
+  })
+})
