@@ -1,5 +1,18 @@
 # Progress log
 
+## 2026-12-27 (47th run): 14% less JavaScript to download
+
+- Measured first: about a third of the code (before minifying) is supabase-js, and about 40% of that is its Realtime, Storage and
+  Edge Functions clients, which the app never calls but supabase-js always creates. A Vite alias now puts
+  `src/lib/unusedSupabase.js` in their place: the main file went from 590 to 501 kB (174.2 to 150.4 kB gzipped). Using one of
+  them throws an error that says where to turn it back on.
+- Checked in Edge with production builds of both versions against a fake Supabase server: sign-in, loading, offline reload
+  and sign-out give the same requests, tokens and text. Start-up script time (CPU slowed 4x, 12 rounds each) had a median of 186 ms
+  before and 175 ms after, but the ranges overlap.
+- Left alone: the rest timer re-renders the whole app each second, but with 491 workouts that costs 12 ms a second.
+  Typing in the form doesn't re-render the app.
+- Not checked: the live project.
+
 ## 2026-12-24 (46th run): ticking off sets while training
 
 The rest timer and the sets per muscle against last week were already there; counting sets during a workout wasn't.
