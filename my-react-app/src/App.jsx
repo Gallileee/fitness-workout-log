@@ -24,7 +24,7 @@ import {
   saveWeeklyPlan,
   createLatestSaver,
 } from "./lib/weeklyPlanStore"
-import { toIsoDate } from "./lib/adherence"
+import { useToday } from "./lib/useToday"
 import { todaysWorkout } from "./lib/todaysWorkout"
 import { useRestTimer, restSecondsFromPreference, signalRestDone, DEFAULT_REST_SECONDS } from "./lib/restTimer"
 import { loadFontTheme } from "./lib/fonts"
@@ -297,7 +297,7 @@ function App() {
 
   const statsWorkouts = statsSource === "all" ? workouts : filteredWorkouts
   // As a day, so that at midnight the cards change too.
-  const todayIso = toIsoDate(new Date())
+  const todayIso = useToday()
   const todayDate = useMemo(() => parseLocalDate(todayIso), [todayIso])
   const today = useMemo(() => todaysWorkout(weeklyPlan, workouts, todayDate), [weeklyPlan, workouts, todayDate])
   const todaysWorkouts = workouts.filter((w) => w.date === today.date)
