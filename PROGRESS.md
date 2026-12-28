@@ -1,5 +1,23 @@
 # Progress log
 
+## 2026-12-28 (48th run): a long history no longer slows the app down
+
+A flame graph with 2,000 workouts (Edge, CPU slowed 4x) showed where the time went: making a date or number formatter
+again for every value, and doing all the statistics again on every render of `App`, which the rest timer caused each second.
+
+- `lib/format.js` makes each formatter once. Dates are formatted in UTC, so a change of time zone while the app is open
+  can't show another day.
+- The rest timer's seconds live in `RestClock`, not in `App`: a tick redraws only the clock.
+- `App` goes through the log only when the log, the filter or the day changes; the cards of the dashboard are memoized,
+  and the form keeps what it read from the log while the note or the numbers are typed.
+- Script time, medians of 12 rounds, 2,000 workouts (500 in brackets): a second of the rest timer 513 -> 6 ms (196 -> 6), saving a workout
+  1612 -> 125 ms (560 -> 74), opening the form 893 -> 62 ms (292 -> 45), a reload up to the list 1660 -> 253 ms (694 -> 188).
+  With layout and painting the gain is smaller: the reload 2220 -> 601 ms, saving 2033 -> 364 ms.
+- The HTML of 69 screens (three time zones, both layouts, damaged rows too) is the same as before. `renders.test.jsx` counts the
+  passes through the log.
+- Looked at and left: loading *Nastavení* and the imports only when opened would take under 4% off the main file.
+- Not checked: a real phone, the live project.
+
 ## 2026-12-27 (47th run): 14% less JavaScript to download
 
 - Measured first: about a third of the code (before minifying) is supabase-js, and about 40% of that is its Realtime, Storage and
@@ -9,7 +27,7 @@
 - Checked in Edge with production builds of both versions against a fake Supabase server: sign-in, loading, offline reload
   and sign-out give the same requests, tokens and text. Start-up script time (CPU slowed 4x, 12 rounds each) had a median of 186 ms
   before and 175 ms after, but the ranges overlap.
-- Left alone: the rest timer re-renders the whole app each second, but with 491 workouts that costs 12 ms a second.
+- Left alone (until the 48th run): the rest timer re-renders the whole app each second, but with 491 workouts that costs 12 ms a second.
   Typing in the form doesn't re-render the app.
 - Not checked: the live project.
 

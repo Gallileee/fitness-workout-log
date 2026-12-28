@@ -1,5 +1,5 @@
 // src/App.jsx
-import { useState, useEffect, useEffectEvent, useRef, useCallback } from "react"
+import { useState, useEffect, useEffectEvent, useMemo, useRef, useCallback } from "react"
 import "./App.css"
 import WorkoutForm from "./components/WorkoutForm"
 import WorkoutList from "./components/WorkoutList"
@@ -24,11 +24,12 @@ import {
   saveWeeklyPlan,
   createLatestSaver,
 } from "./lib/weeklyPlanStore"
+import { useToday } from "./lib/useToday"
 import { todaysWorkout } from "./lib/todaysWorkout"
 import { useRestTimer, restSecondsFromPreference, signalRestDone, DEFAULT_REST_SECONDS } from "./lib/restTimer"
 import { loadFontTheme } from "./lib/fonts"
 import { supabase } from "./supabaseClient"
-import { filterWorkouts, EMPTY_FILTERS } from "./lib/stats"
+import { filterWorkouts, parseLocalDate, EMPTY_FILTERS } from "./lib/stats"
 import { browserStorage, loadPreferences, savePreferences, resolveLayout, platesKey, withExerciseMuscle, withExerciseRepRange, withPlateLoading } from "./lib/preferences"
 import { useWakeLock } from "./lib/wakeLock"
 import { useWorkoutInProgress } from "./lib/workoutSession"
@@ -285,16 +286,23 @@ function App() {
     },
     [queueUserId],
   )
-  const listed = withQueue(rows, queue, queueUserId)
+  // Everything below goes through the whole log, so it is done again only when that changes: the cards
+  // are memoized, and rendering App (the timer, the form, a tab) must give them the same props.
+  const listed = useMemo(() => withQueue(rows, queue, queueUserId), [rows, queue, queueUserId])
   // One waiting to be deleted is only in the list, so it can be taken back.
-  const workouts = listed.filter((w) => w.change !== "delete")
+  const workouts = useMemo(() => listed.filter((w) => w.change !== "delete"), [listed])
 
-  const filteredWorkouts = filterWorkouts(workouts, filters)
+  const filteredWorkouts = useMemo(() => filterWorkouts(workouts, filters), [workouts, filters])
   const filtersActive = filters.type !== "all" || Boolean(filters.from || filters.to)
 
   const statsWorkouts = statsSource === "all" ? workouts : filteredWorkouts
-  const today = todaysWorkout(weeklyPlan, workouts)
+  // As a day, so that at midnight the cards change too.
+  const todayIso = useToday()
+  const todayDate = useMemo(() => parseLocalDate(todayIso), [todayIso])
+  const today = useMemo(() => todaysWorkout(weeklyPlan, workouts, todayDate), [weeklyPlan, workouts, todayDate])
   const todaysWorkouts = workouts.filter((w) => w.date === today.date)
+  const records = useMemo(() => standingRecords(workouts), [workouts])
+  const formHistory = useMemo(() => workouts.filter((w) => w.id !== editingId), [workouts, editingId])
 
   useEffect(() => {
     savePreferences(browserStorage(), preferences)
@@ -515,7 +523,7 @@ function App() {
 
   // A muscle chosen in the card ("" undoes it): kept in the browser at once and saved to
   // the account in order; if the account couldn't be loaded, once it is.
-  const handleAssignMuscle = (name, muscle) => {
+  const handleAssignMuscle = useCallback((name, muscle) => {
     setPreferences((p) => ({ ...p, exerciseMuscles: withExerciseMuscle(p.exerciseMuscles, name, muscle) }))
     const sync = musclesSyncRef.current
     if (!user || !sync) return
@@ -525,7 +533,7 @@ function App() {
     sync
       .enqueue(() => saveExerciseMuscle(supabase, userId, name, muscle))
       .catch((err) => console.warn("Přiřazení partie se do účtu neuložilo:", err))
-  }
+  }, [user])
 
   // Saves a workout as a template under `name` (replacing one with that name).
   // Throws on failure; the list card shows the error.
@@ -967,7 +975,6 @@ function App() {
   const loadProblem = loadError || (loading && !online ? OFFLINE_LIST : "")
   const hasCopy = account.workouts.at !== null
   const loadMessage = loadProblem && hasCopy ? copyText(account.workouts, loadProblem) : loadProblem
-  const records = standingRecords(workouts)
   // Reloading loses the form and the rest timer, so not during a workout.
   const updateNote = appUpdate.ready && !workout.active && (
     <div className="alert load-error app-update" role="status">
@@ -997,6 +1004,7 @@ function App() {
   const statsSummary = (
     <StatsSummary
       workouts={statsWorkouts}
+      today={todayDate}
       units={units}
       source={statsSource}
       onSourceChange={setStatsSource}
@@ -1063,13 +1071,14 @@ function App() {
   const muscles = (
     <MuscleVolume
       workouts={workouts}
+      today={todayDate}
       assigned={preferences.exerciseMuscles}
       onAssign={handleAssignMuscle}
     />
   )
   const plan = (
     <>
-      <PlanAdherence plan={weeklyPlan} workouts={workouts} history={planHistory} />
+      <PlanAdherence plan={weeklyPlan} workouts={workouts} today={todayDate} history={planHistory} />
       <WeeklyPlan
         plan={weeklyPlan}
         onChange={handlePlanChange}
@@ -1124,7 +1133,7 @@ function App() {
         saving={saving}
         saveError={saveError}
         saveNote={saveNote}
-        history={workouts.filter((w) => w.id !== editingId)}
+        history={formHistory}
         repRange={preferences.repRange}
         exerciseRepRanges={preferences.exerciseRepRanges}
         onRepRangeChange={(name, range) =>

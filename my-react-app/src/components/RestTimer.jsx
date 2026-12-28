@@ -3,6 +3,7 @@
 // "Pauza skončila" when it ends, and (unless compact) a button to start one.
 // compact: the small version for the top bar / app bar, hidden while idle.
 import Icon from "./Icon"
+import RestClock from "./RestClock"
 import { formatClock } from "../lib/restTimer"
 
 function RestTimer({ timer, defaultSeconds, compact = false }) {
@@ -22,9 +23,7 @@ function RestTimer({ timer, defaultSeconds, compact = false }) {
     return (
       <div className="rest-timer is-running">
         <Icon name="timer" size={18} />
-        <span className="rest-timer-clock" role="timer" aria-label="Zbývající pauza">
-          {formatClock(timer.remaining)}
-        </span>
+        <RestClock className="rest-timer-clock" endsAt={timer.endsAt} />
         <button
           type="button"
           className="btn btn-ghost btn-small rest-timer-extend"

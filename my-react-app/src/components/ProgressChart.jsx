@@ -1,9 +1,9 @@
 // src/components/ProgressChart.jsx
-import { useId, useState } from "react"
+import { memo, useId, useState } from "react"
 import { personalRecords, oneRepMaxHistory } from "../lib/stats"
 import { scaleSeries } from "../lib/chart"
 import { toDisplayWeight, weightUnit } from "../lib/preferences"
-import { formatWorkoutDate } from "../lib/format"
+import { formatNumber, formatWorkoutDate } from "../lib/format"
 import { useElementSize } from "../lib/useElementSize"
 
 // The SVG is drawn in real pixels of its box (measured), so it always fills
@@ -13,7 +13,7 @@ const PADDING = 12
 // Left gutter for the axis labels (the highest and lowest value), in pixels.
 const AXIS_WIDTH = 40
 
-const axisNumber = (value) => value.toLocaleString("cs-CZ", { maximumFractionDigits: 1 })
+const axisNumber = (value) => formatNumber(value, 1, "cs-CZ")
 
 function ProgressChart({ workouts, units }) {
   const gradientId = useId()
@@ -136,4 +136,4 @@ function workoutsWord(n) {
   return "tréninků"
 }
 
-export default ProgressChart
+export default memo(ProgressChart)

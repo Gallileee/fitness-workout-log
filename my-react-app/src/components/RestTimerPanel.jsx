@@ -2,6 +2,7 @@
 // The big rest timer on the mobile overview, made to be used between sets:
 // a large clock, and buttons big enough to hit with a thumb without looking twice.
 // `timer` comes from useRestTimer() in App, so it is the same timer as everywhere else.
+import RestClock from "./RestClock"
 import { formatClock, DEFAULT_REST_SECONDS } from "../lib/restTimer"
 
 const PRESETS = [60, 90, 120, 180]
@@ -15,9 +16,7 @@ function RestTimerPanel({ timer, restSeconds, primary = true }) {
     return (
       <section className="card card-featured rest-panel is-running" aria-label="Pauza">
         <div className="rest-panel-label">Pauza</div>
-        <div className="rest-panel-clock" role="timer" aria-label="Zbývající pauza">
-          {formatClock(timer.remaining)}
-        </div>
+        <RestClock className="rest-panel-clock" endsAt={timer.endsAt} />
         <div className="rest-panel-actions">
           <button type="button" className="btn btn-secondary rest-panel-btn" onClick={() => timer.addTime(30)}>
             +30 s

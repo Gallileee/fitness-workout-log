@@ -1,10 +1,11 @@
 // src/components/StatsSummary.jsx
+import { memo } from "react"
 import { summarize } from "../lib/stats"
 import { formatWeight } from "../lib/preferences"
 
-function StatsSummary({ workouts, units, source, onSourceChange, filtersActive }) {
+function StatsSummary({ workouts, today, units, source, onSourceChange, filtersActive }) {
   const hint = source === "filtered" && !filtersActive ? "Žádný filtr není nastavený, počítá se ze všech tréninků." : ""
-  const { totalWorkouts, totalVolume, volumeLast7Days, avgVolumePerWorkout } = summarize(workouts)
+  const { totalWorkouts, totalVolume, volumeLast7Days, avgVolumePerWorkout } = summarize(workouts, today)
   const weight = (kg) => formatWeight(kg, units, { decimals: 0, locale: "cs-CZ" })
 
   const tiles = [
@@ -51,4 +52,4 @@ function StatsSummary({ workouts, units, source, onSourceChange, filtersActive }
   )
 }
 
-export default StatsSummary
+export default memo(StatsSummary)
