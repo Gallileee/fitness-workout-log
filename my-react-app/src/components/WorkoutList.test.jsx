@@ -29,6 +29,17 @@ function LiveList({ initial }) {
   return <WorkoutList workouts={workouts} units="metric" onEdit={() => {}} onDelete={onDelete} />
 }
 
+describe("sets that differ", () => {
+  test("are one exercise in the card", () => {
+    const row = { name: "Seated Cable Row", weight: 60 }
+    const exercises = [{ ...row, id: 1, sets: 1, reps: 10 }, { ...row, id: 2, sets: 2, reps: 8 }, { ...row, id: 3, sets: 1, reps: 8, weight: 55 }]
+    setup({ workouts: [{ id: 5, date: "2026-11-02", type: "pull", exercises }] })
+    const items = within(card("2026-11-02")).getAllByText(/Seated Cable Row/)
+    expect(items).toHaveLength(1)
+    expect(screen.getByText("10, 8, 8 · 60 kg + 1×8 · 55 kg")).toBeTruthy()
+  })
+})
+
 describe("WorkoutList labels and focus after deleting", () => {
   test("the edit and delete buttons name the workout by its Czech date", () => {
     setup()

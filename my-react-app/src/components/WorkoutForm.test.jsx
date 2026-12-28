@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import WorkoutForm from "./WorkoutForm"
 
@@ -154,7 +154,7 @@ describe("WorkoutForm: last time", () => {
     await user.selectOptions(screen.getByLabelText("Cvik"), "Bench Press (Barbell)")
 
     // The workout on 5 Nov is after this one's date, so 27 Oct is "last time".
-    expect(screen.getByText(/Minule/).parentElement.textContent).toMatch(/4×6 · 82,5 kg, 1×3 · 90 kg/)
+    expect(screen.getByText(/Minule/).parentElement.textContent).toMatch(/4×6\s·\s82,5\skg \+ 1×3\s·\s90\skg/)
     expect(screen.getByLabelText("Série").value).toBe("4")
     expect(screen.getByLabelText("Opakování").value).toBe("6")
     expect(screen.getByLabelText("Váha (kg)").value).toBe("82.5")
@@ -548,11 +548,13 @@ describe("ticking off sets", () => {
     expect(restTimer.start).not.toHaveBeenCalled()
   })
 
-  test("the same exercise added twice is counted separately", async () => {
-    const { user } = setup({ initialExercises: [bench, { ...bench, id: 2 }] })
-    await user.click(screen.getAllByRole("button", { name: /^Série 1 hotová/ })[1])
-    expect(screen.getByText("0/3")).toBeTruthy()
+  test("the same exercise after another one is counted separately, right after itself it goes on", async () => {
+    const row = { id: 3, name: "Seated Cable Row", sets: 2, reps: 8, weight: 60 }
+    const { user } = setup({ initialExercises: [bench, { ...bench, id: 2 }, row, { ...bench, id: 4 }] })
+    await user.click(screen.getAllByRole("button", { name: "Série 1 hotová, Bench Press (Barbell)" })[1])
+    expect(screen.getByText("0/6")).toBeTruthy()
     expect(screen.getByText("1/3")).toBeTruthy()
+    expect(screen.getByText("Cviky v tréninku (3)")).toBeTruthy()
   })
 
   test("the count goes to the draft, not to the saved workout", async () => {
@@ -570,5 +572,159 @@ describe("ticking off sets", () => {
   test("isn't offered when editing a saved workout", () => {
     setup({ isEditing: true, initialExercises: [bench] })
     expect(screen.queryByRole("button", { name: /hotová/ })).toBeNull()
+  })
+})
+
+describe("sets as they were done", () => {
+  const bench = { id: 1, name: "Bench Press (Barbell)", sets: 4, reps: 8, weight: 80 }
+  const set = (n) => screen.getByRole("button", { name: new RegExp(`^Série ${n}, Bench`) })
+  const editor = (n) => within(screen.getByRole("group", { name: new RegExp(`^Série ${n}, Bench`) }))
+  const save = async (user, onSave) => {
+    await user.click(screen.getByRole("button", { name: /^Uložit/ }))
+    return onSave.mock.calls.at(-1)[0].exercises.map(({ sets, reps, weight }) => [sets, reps, weight])
+  }
+  const open = (props = {}) => setup({ initialDate: "2026-12-28", initialExercises: [bench], ...props })
+
+  test("one set with fewer repetitions, and the last one lighter", async () => {
+    const { user, onSave } = open()
+    await user.click(set(3))
+    expect(set(3).getAttribute("aria-expanded")).toBe("true")
+    await user.click(editor(3).getByRole("button", { name: "Opakování: ubrat 1" }))
+    await user.click(set(4))
+    const weight = editor(4).getByLabelText("Váha (kg)")
+    await user.clear(weight)
+    await user.type(weight, "75")
+    expect(screen.getByText("8, 8, 7 · 80 kg + 1×8 · 75 kg")).toBeTruthy()
+    expect(await save(user, onSave)).toEqual([[2, 8, 80], [1, 7, 80], [1, 8, 75]])
+  })
+
+  test("the rest of the sets like this one", async () => {
+    const { user, onSave } = open()
+    await user.click(set(2))
+    await user.click(editor(2).getByRole("button", { name: "Váha (kg): ubrat 2,5" }))
+    await user.click(editor(2).getByRole("button", { name: "Stejně i další série" }))
+    expect(await save(user, onSave)).toEqual([[1, 8, 80], [3, 8, 77.5]])
+  })
+
+  test("adding and removing sets; the focus stays in the row", async () => {
+    const { user, onSave } = open()
+    await user.click(screen.getByRole("button", { name: "Přidat sérii, Bench Press (Barbell)" }))
+    expect(set(5)).toBeTruthy()
+    await user.click(set(5))
+    await user.click(editor(5).getByRole("button", { name: "Odebrat sérii" }))
+    expect(document.activeElement).toBe(set(4))
+    expect(await save(user, onSave)).toEqual([[4, 8, 80]])
+  })
+
+  test("an empty field goes back when it is left", async () => {
+    const { user, onSave } = open()
+    await user.click(set(1))
+    const reps = editor(1).getByLabelText("Opakování")
+    await user.clear(reps)
+    await user.tab()
+    expect(reps.value).toBe("8")
+    expect(await save(user, onSave)).toEqual([[4, 8, 80]])
+  })
+
+  test("changing repetitions leaves a weight alone that the display rounds", async () => {
+    const { user, onSave } = open({ initialExercises: [{ ...bench, weight: 61.25 }], units: "imperial" })
+    await user.click(set(1))
+    await user.click(editor(1).getByRole("button", { name: "Opakování: přidat 1" }))
+    expect(await save(user, onSave)).toEqual([[1, 9, 61.25], [3, 8, 61.25]])
+  })
+
+  test("a saved workout opens with its sets as one exercise, without ticking off", async () => {
+    const saved = [{ ...bench, sets: 2 }, { ...bench, id: 2, sets: 1, reps: 7 }]
+    const { user, onSave } = open({ isEditing: true, initialExercises: saved })
+    expect(screen.getByText("Cviky v tréninku (1)")).toBeTruthy()
+    expect(set(3).getAttribute("aria-label")).toBe("Série 3, Bench Press (Barbell): 7 opakování, 80 kg")
+    await user.click(set(3))
+    await user.click(editor(3).getByRole("button", { name: "Opakování: přidat 1" }))
+    expect(await save(user, onSave)).toEqual([[3, 8, 80]])
+    await user.click(screen.getByRole("button", { name: "Odebrat Bench Press (Barbell)" }))
+    expect(screen.getByText("Zatím žádný cvik.")).toBeTruthy()
+  })
+
+  test("deleting a number digit by digit doesn't leave a part of it", async () => {
+    const { user, onSave } = open({ initialExercises: [{ ...bench, reps: 12, weight: 40 }] })
+    await user.click(set(1))
+    await user.type(editor(1).getByLabelText("Opakování"), "{Backspace}{Backspace}")
+    await user.type(editor(1).getByLabelText("Váha (kg)"), "{Backspace}{Backspace}")
+    await user.click(screen.getByLabelText("Poznámka"))
+    expect(editor(1).getByLabelText("Opakování").value).toBe("12")
+    expect(await save(user, onSave)).toEqual([[4, 12, 40]])
+  })
+
+  test("a value over the limit is said and not saved, not even a part of it", async () => {
+    const { user, onSave } = open()
+    await user.click(set(1))
+    const reps = editor(1).getByLabelText("Opakování")
+    await user.clear(reps)
+    await user.type(reps, "101")
+    expect(screen.getByRole("alert").textContent).toBe("Opakování musí být celé číslo od 1 do 100.")
+    expect(set(1).getAttribute("aria-label")).toMatch(/: 8 opakování/)
+    await user.click(screen.getByRole("button", { name: "Uložit trénink" }))
+    expect(onSave).not.toHaveBeenCalled()
+    await user.clear(reps)
+    await user.type(reps, "9")
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(await save(user, onSave)).toEqual([[1, 9, 80], [3, 8, 80]])
+  })
+
+  test("closing the set forgets a value that can't be saved", async () => {
+    const { user, onSave } = open()
+    await user.click(set(1))
+    await user.type(editor(1).getByLabelText("Váha (kg)"), "0000")
+    await user.click(set(1))
+    expect(await save(user, onSave)).toEqual([[4, 8, 80]])
+  })
+
+  test("Enter in a set's field doesn't save the workout", async () => {
+    const { user, onSave } = open()
+    await user.click(set(1))
+    await user.type(editor(1).getByLabelText("Opakování"), "{Enter}")
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  test("a weight between two steps doesn't stop the save", async () => {
+    // The browser would refuse a number that isn't a multiple of the step, with a bubble of its own.
+    const { user, onSave } = open({ initialExercises: [{ ...bench, weight: 48.8 }] })
+    await user.click(set(1))
+    expect(await save(user, onSave)).toEqual([[4, 8, 48.8]])
+  })
+
+  test("the button for one more set stays at the limit, so the focus does too", async () => {
+    const { user } = open({ initialExercises: [{ ...bench, sets: 49 }] })
+    const add = screen.getByRole("button", { name: /^Přidat sérii/ })
+    await user.click(add)
+    await user.click(add)
+    expect(screen.getAllByRole("button", { name: /^Série \d+, Bench/ })).toHaveLength(50)
+    expect(document.activeElement).toBe(add)
+    expect(add.getAttribute("aria-disabled")).toBe("true")
+  })
+
+  test("ticked-off sets are kept while sets change", async () => {
+    const { user } = open({ initialDone: { 1: 3 } })
+    await user.click(set(1))
+    await user.click(editor(1).getByRole("button", { name: "Opakování: přidat 1" }))
+    expect(screen.getByText("3/4")).toBeTruthy()
+    expect(set(3).getAttribute("aria-label")).toMatch(/, hotová$/)
+    await user.click(editor(1).getByRole("button", { name: "Odebrat sérii" }))
+    expect(screen.getByText("2/3")).toBeTruthy()
+    await user.click(set(3))
+    await user.click(editor(3).getByRole("button", { name: "Odebrat sérii" }))
+    expect(screen.getByText("2/2")).toBeTruthy()
+  })
+
+  test("last time's sets that differ give the working sets, not a reason to add weight", async () => {
+    const history = [
+      { id: 9, date: "2026-12-20", exercises: [{ ...bench, sets: 2, reps: 10 }, { ...bench, sets: 1, reps: 9 }, { ...bench, sets: 1, reps: 8, weight: 75 }] },
+    ]
+    const { user } = setup({ initialDate: "2026-12-28", history })
+    await user.selectOptions(screen.getByLabelText("Cvik"), "Bench Press (Barbell)")
+    expect(screen.getByText(/^Minule/).parentElement.textContent).toMatch(/: 10, 10, 9\s·\s80\skg \+ 1×8\s·\s75\skg$/)
+    expect(screen.getByLabelText("Série").value).toBe("4")
+    expect(screen.getByLabelText("Opakování").value).toBe("9")
+    expect(screen.getByText("Návrh:").parentElement.textContent).toMatch(/4×10 · 80 kg/)
   })
 })

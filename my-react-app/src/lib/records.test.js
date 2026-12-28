@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest"
-import { beats, bestLifts, recordLabel, standingRecords } from "./records"
+import { beats, bestLifts, groupRecord, recordLabel, standingRecords } from "./records"
 
 const workout = (id, date, ...exercises) => ({
   id,
@@ -90,5 +90,14 @@ describe("bestLifts and beats", () => {
 
   test("labels", () => {
     expect([recordLabel("weight"), recordLabel("e1rm")]).toEqual(["Rekord", "Rekord 1RM"])
+  })
+})
+
+describe("groupRecord", () => {
+  test("a record of any entry of the exercise, a weight before an estimate", () => {
+    const group = { start: 2, entries: [{}, {}, {}] }
+    expect(groupRecord(new Map([[2, "e1rm"], [4, "weight"]]), group)).toBe("weight")
+    expect(groupRecord(new Map([[3, "e1rm"], [5, "weight"]]), group)).toBe("e1rm")
+    expect(groupRecord(undefined, group)).toBeUndefined()
   })
 })

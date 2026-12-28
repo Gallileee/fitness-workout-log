@@ -1154,10 +1154,13 @@ textarea.input {
   white-space: nowrap;
 }
 
+/* Sets that differ can be a long text: it takes up to two thirds of the row and wraps between weights. */
 .exercise-sets {
+  flex: 0 0 auto;
+  max-width: 66%;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  text-align: right;
 }
 
 .workout-foot {
@@ -2095,7 +2098,9 @@ textarea.input {
 }
 
 .today-exercise-sets {
-  white-space: nowrap;
+  flex: 0 0 auto;
+  max-width: 66%;
+  text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -2362,6 +2367,90 @@ textarea.input {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* One button per set, and the open set under them. */
+.set-list {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+.form-exercises li:has(.set-list) {
+  flex-wrap: wrap;
+}
+
+.form-exercises li:has(.set-list) > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.set-list-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.set-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.set-chip-weight {
+  color: var(--text-muted);
+}
+
+.set-chip.is-done .set-chip-weight {
+  color: inherit;
+}
+
+.set-chip-add {
+  gap: var(--space-1);
+  border-style: dashed;
+  background: none;
+  color: var(--text-muted);
+}
+
+.set-chip-add[aria-disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.set-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+/* Side by side where a weight like 102,5 still fits between the buttons. */
+.set-editor-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+}
+
+.set-editor-title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.set-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.set-editor-actions .btn {
+  min-height: 44px;
 }
 
 .set-tracker {

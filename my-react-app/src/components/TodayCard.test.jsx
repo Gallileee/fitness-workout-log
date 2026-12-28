@@ -35,6 +35,16 @@ describe("TodayCard", () => {
     expect(screen.queryByRole("button", { name: /^Začít/ })).toBeNull()
   })
 
+  test("sets that differ are one line, with the record of any of them", () => {
+    const bench = { name: "Bench Press (Barbell)", weight: 80 }
+    const exercises = [{ ...bench, id: 1, sets: 2, reps: 8 }, { ...bench, id: 2, sets: 1, reps: 6 }]
+    const records = new Map([[1, new Map([[1, "weight"]])]])
+    render(<TodayCard today={today} workouts={[{ id: 1, date: "2026-11-02", type: "push", exercises }]} records={records} units="metric" onEdit={() => {}} />)
+    expect(screen.getAllByRole("listitem")).toHaveLength(1)
+    expect(screen.getByText("8, 8, 6 · 80 kg")).toBeTruthy()
+    expect(screen.getByText("Rekord")).toBeTruthy()
+  })
+
   test("a workout waiting for a connection says so and can be edited", () => {
     const workouts = [{ id: "q1", pending: true, date: "2026-11-02", type: "push", exercises: [{ id: 1, name: "Dips", sets: 3, reps: 10 }] }]
     render(<TodayCard today={today} workouts={workouts} units="metric" onEdit={() => {}} onStart={() => {}} />)

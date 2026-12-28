@@ -6,6 +6,8 @@ import { formatWeight } from "../lib/preferences"
 import { formatWorkoutDate } from "../lib/format"
 import { workoutTypeLabel } from "../lib/workoutTypes"
 import RecordMark from "./RecordMark"
+import { groupRecord } from "../lib/records"
+import { formatSets, groupExercises } from "../lib/setLog"
 import { queueMark } from "../lib/pendingChanges"
 import { findTemplate, templateNameError, MAX_TEMPLATE_NAME } from "../lib/templates"
 
@@ -78,19 +80,16 @@ function TemplateForm({ form, replaces, onName, onSubmit, onCancel }) {
   )
 }
 
-function ExerciseList({ workout, weight, records }) {
+function ExerciseList({ workout, units, records }) {
   return (
     <ul className="exercise-list">
-      {(workout.exercises || []).map((ex, i) => (
-        <li key={ex.id ?? i}>
+      {groupExercises(workout.exercises).map((group) => (
+        <li key={group.entries[0].id ?? group.start}>
           <span className="exercise-name">
-            {ex.name}
-            <RecordMark kind={records?.get(i)} />
+            {group.name}
+            <RecordMark kind={groupRecord(records, group)} />
           </span>
-          <span className="exercise-sets">
-            {ex.sets}×{ex.reps}
-            {Number(ex.weight) > 0 && <> · {weight(ex.weight)}</>}
-          </span>
+          <span className="exercise-sets">{formatSets(group.entries, units)}</span>
         </li>
       ))}
     </ul>
@@ -99,7 +98,7 @@ function ExerciseList({ workout, weight, records }) {
 
 // The workout changed somewhere else while this change waited: both versions, and a choice.
 // The card itself shows this device's version.
-function Conflict({ workout, weight, onResolve }) {
+function Conflict({ workout, units, onResolve }) {
   const { theirs, local } = workout.conflict
   const deleting = workout.change === "delete"
   const where = local ? "v jiné záložce" : "jinde"
@@ -126,7 +125,7 @@ function Conflict({ workout, weight, onResolve }) {
             <span className="workout-date">{formatWorkoutDate(theirs.date)}</span>
             <span className={`pill pill-${theirs.type || "other"}`}>{workoutTypeLabel(theirs.type)}</span>
           </div>
-          <ExerciseList workout={theirs} weight={weight} />
+          <ExerciseList workout={theirs} units={units} />
           {theirs.note && <p className="workout-note">{theirs.note}</p>}
         </div>
       )}
@@ -362,7 +361,7 @@ function WorkoutList({
             </div>
 
             {w.refusal && !w.conflict && <p className="alert alert-error workout-error">Důvod: {w.refusal}</p>}
-            {w.conflict && <Conflict workout={w} weight={weight} onResolve={(keep) => settle(w.id, onResolve(w.id, keep))} />}
+            {w.conflict && <Conflict workout={w} units={units} onResolve={(keep) => settle(w.id, onResolve(w.id, keep))} />}
 
             {asking && (
               <div
@@ -422,7 +421,7 @@ function WorkoutList({
               </p>
             )}
 
-            <ExerciseList workout={w} weight={weight} records={records?.get(w.id)} />
+            <ExerciseList workout={w} units={units} records={records?.get(w.id)} />
 
             <div className="workout-foot">
               {w.note ? <p className="workout-note">{w.note}</p> : <span />}

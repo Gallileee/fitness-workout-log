@@ -30,7 +30,10 @@ function sampleWorkouts() {
       note: week === 0 ? "Bench felt strong, last set at RPE 9." : "",
       exercises: [
         ex("Bench Press (Barbell)", 4, 6, 70 + add),
-        ex("Overhead Press (Barbell)", 3, 8, 40 + add / 2),
+        // The last weeks' sets didn't all go the same way.
+        ...(week < 2
+          ? [ex("Overhead Press (Barbell)", 2, 8, 40 + add / 2), ex("Overhead Press (Barbell)", 1, 7, 40 + add / 2), ex("Overhead Press (Barbell)", 1, 8, 37.5 + add / 2)]
+          : [ex("Overhead Press (Barbell)", 3, 8, 40 + add / 2)]),
         ex("Triceps Pushdown (Cable)", 3, 12, 25),
       ],
     })

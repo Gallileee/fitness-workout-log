@@ -3,9 +3,11 @@
 // a phone dropping the background tab or an accidental close doesn't lose it.
 // One draft per user; edits of saved workouts never use it. Pure functions that take
 // the storage, so they can be tested; a storage that throws (full, blocked) is ignored.
+import { groupExercises, setCount } from "./setLog"
 import { WORKOUT_TYPES } from "./workoutTypes"
 
-export const MAX_DRAFT_EXERCISES = 50
+// Entries of equal sets: an exercise whose sets all differ takes one for each.
+export const MAX_DRAFT_EXERCISES = 200
 const MAX_NAME = 100
 const MAX_NOTE = 2000
 const MAX_SETS_REPS = 100
@@ -47,13 +49,15 @@ function sanitizeExercises(list) {
   return out
 }
 
-// How many sets of each exercise are ticked off: { [exercise id]: 1..sets }. Exercises without any are left out.
+// How many sets of each exercise are ticked off: { [id of its first entry]: 1..sets of all its entries }.
+// Exercises without any are left out.
 function sanitizeDone(value, exercises) {
   const done = {}
   if (!value || typeof value !== "object") return done
-  for (const ex of exercises) {
-    const n = Object.hasOwn(value, ex.id) ? value[ex.id] : 0
-    if (wholeInRange(n, 1, ex.sets)) done[ex.id] = n
+  for (const { entries } of groupExercises(exercises)) {
+    const { id } = entries[0]
+    const n = entries.reduce((sum, ex) => sum + (Object.hasOwn(value, ex.id) ? value[ex.id] : 0), 0)
+    if (wholeInRange(n, 1, setCount(entries))) done[id] = n
   }
   return done
 }

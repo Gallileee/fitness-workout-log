@@ -87,4 +87,10 @@ export function standingRecords(workouts) {
   return result
 }
 
+// The record held by any entry of an exercise (groupExercises in lib/setLog.js), a weight before an estimate.
+export function groupRecord(kinds, group) {
+  const held = group.entries.map((_, i) => kinds?.get(group.start + i))
+  return held.includes("weight") ? "weight" : held.find(Boolean)
+}
+
 export const recordLabel = (kind) => (kind === "weight" ? "Rekord" : "Rekord 1RM")
