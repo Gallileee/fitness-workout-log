@@ -52,6 +52,13 @@ describe("suggestProgression (double progression)", () => {
     })
   })
 
+  test("after sets with less weight: every set with the working weight first", () => {
+    const last = { sets: 4, reps: 10, weight: 80, lighter: 1 }
+    expect(suggestProgression(last)).toEqual({ sets: 4, reps: 10, weight: 80, reason: "sets" })
+    expect(suggestProgression({ ...last, reps: 12 })).toMatchObject({ reps: 10, reason: "sets" })
+    expect(suggestProgression({ ...last, reps: 8 })).toMatchObject({ reps: 9, weight: 80, reason: "reps" })
+  })
+
   test("odd weights snap up to the next plate step", () => {
     expect(suggestProgression({ sets: 3, reps: 10, weight: 83 }).weight).toBe(85)
     expect(suggestProgression({ sets: 3, reps: 10, weight: 85 }).weight).toBe(87.5)

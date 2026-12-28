@@ -101,6 +101,14 @@ describe("templateFromWorkout", () => {
     expect(templateFromWorkout(workout, "Push A")).toEqual({ id: null, name: "Push A", type: "push", exercises: [bench] })
     expect(templateFromWorkout({ type: "push", exercises: [] }, "Push A")).toBeNull()
   })
+
+  test("an exercise whose sets differ gets one target", () => {
+    const workout = { type: "push", exercises: [bench, { ...bench, sets: 1, reps: 5 }, { ...bench, name: "Dips", weight: 0 }] }
+    expect(templateFromWorkout(workout, "Push A").exercises).toEqual([
+      { ...bench, sets: 5, reps: 5 },
+      { ...bench, name: "Dips", weight: 0 },
+    ])
+  })
 })
 
 describe("the database calls", () => {

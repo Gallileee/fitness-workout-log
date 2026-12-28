@@ -112,6 +112,13 @@ describe("workoutDraft", () => {
     expect(new Set(draft.exercises.map((e) => e.id)).size).toBe(3)
   })
 
+  test("ticked-off sets count through all entries of an exercise", () => {
+    const exercises = [{ ...bench, id: 1, sets: 2 }, { ...bench, id: 2, sets: 1, reps: 5 }, { ...bench, id: 3, name: "Dips", sets: 2 }]
+    expect(sanitizeDraft({ ...values, exercises, done: { 1: 3, 3: 1 } }).done).toEqual({ 1: 3, 3: 1 })
+    expect(sanitizeDraft({ ...values, exercises, done: { 1: 2, 2: 1 } }).done).toEqual({ 1: 3 })
+    expect(sanitizeDraft({ ...values, exercises, done: { 1: 4 } }).done).toBeUndefined()
+  })
+
   test("long names and notes are cut, and too many exercises capped", () => {
     const many = Array.from({ length: MAX_DRAFT_EXERCISES + 5 }, (_, i) => ({ ...bench, id: i }))
     const draft = sanitizeDraft({ ...values, note: "x".repeat(5000), exercises: [{ ...bench, name: "y".repeat(500) }, ...many] })
