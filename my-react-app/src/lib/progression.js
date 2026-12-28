@@ -21,10 +21,12 @@ function nextStep(weight, step) {
   return (Math.floor(weight / step + 1e-9) + 1) * step
 }
 
-// last: { sets, reps, weight } from the last session (weight in kg).
+// last: { sets, reps, weight, lighter } from the last session (weight in kg): workingSets in lib/setLog.js.
+// lighter: how many of the sets were done with a little less than `weight`.
 // Returns { sets, reps, weight (kg), reason } or null when there is nothing to build on.
 // reason: "reps"       same weight, one more rep
 //         "weight"     top of the range reached: heavier, back to the bottom of the range
+//         "sets"       top of the range reached, but not by every set with this weight: all of them first
 //         "bodyweight" no weight logged: one more rep
 export function suggestProgression(last, { repRange = "6-10", units = "metric" } = {}) {
   const sets = Math.trunc(Number(last?.sets))
@@ -35,6 +37,8 @@ export function suggestProgression(last, { repRange = "6-10", units = "metric" }
   const [min, max] = parseRepRange(repRange)
   if (weight === 0) return { sets, reps: reps + 1, weight: 0, reason: "bodyweight" }
   if (reps < max) return { sets, reps: reps + 1, weight, reason: "reps" }
+
+  if (last.lighter > 0) return { sets, reps: max, weight, reason: "sets" }
 
   const step = WEIGHT_STEP[units] ?? WEIGHT_STEP.metric
   const heavier = nextStep(toDisplayWeight(weight, units), step)

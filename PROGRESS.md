@@ -1,5 +1,31 @@
 # Progress log
 
+## 2026-12-28 (49th run): every set as it was done
+
+An exercise was one line, 4×8 · 80 kg, whatever really happened, so the volume, *Minule* and the suggestion were wrong whenever a
+set went differently. Plan: `docs/plans/2026-12-28-set-by-set.md`. It also closes next step 6 (editing an exercise already added).
+
+- `lib/setLog.js`: entries of one exercise next to each other are one exercise whose sets differ. The import from Strong and
+  Hevy already stored them so, which is why there is no migration, and why drafts, the offline queue, the export and the
+  version before keep working.
+- `SetList`: a button per set and an editor for the open one, in new and in saved workouts.
+- *Minule → Použít* and *Návrh* start from the working sets (`workingSets`): the weight most sets were done with, the fewest
+  repetitions with it, and the sets at that weight or up to 10% less. Before, they took the first entry only.
+- A template saved from such a workout has one target per exercise.
+- Fixed on the way (an older bug): a weight that isn't a multiple of 2.5 kg left in a field, such as 61, stopped the whole save
+  with the browser's own message.
+
+After an independent test (1,232 random steps in the browser against its own model of the sets, 4,000 random sequences through the
+CSV export and import, 40 random histories in the old and the new version), fixed:
+- Deleting "12" digit by digit saved 1 repetition, and typing 101 saved 10. A value that isn't possible now puts back the one from
+  before the change, says what is wrong and stops the save. Enter in such a field no longer saves the workout.
+- After 3×10 at 80 kg and one set at 75 kg the suggestion was 82.5 kg. Now it is every set at 80 kg first.
+- A thousand different sets are written as `900×8, 100×7`.
+
+Left: when an exercise between two blocks of the same one is removed, the blocks join, and the ticked-off sets count from the first.
+Going back to the version before keeps the exercises of a draft, but not all of its ticked-off sets. Not checked: a real phone,
+Safari, Firefox, a screen reader, the live project.
+
 ## 2026-12-28 (48th run): a long history no longer slows the app down
 
 A flame graph with 2,000 workouts (Edge, CPU slowed 4x) showed where the time went: making a date or number formatter
@@ -1442,4 +1468,4 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.
 5. Keep a running rest over a reload (the time it ends is all it needs), without beeping for one that ended long ago.
-6. Editing an exercise already added in the workout form (now it has to be removed and added again).
+6. Warm-up sets: marked and left out of volume, records and sets per muscle (the import skips them now).

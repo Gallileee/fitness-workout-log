@@ -4,6 +4,7 @@
 // (see supabase/migrations). Saved from a workout in the history, used to start
 // a new workout. The client is passed in, so the functions can be tested with a
 // fake instead of a real Supabase project.
+import { groupExercises, workingSets } from "./setLog.js"
 import { WORKOUT_TYPES } from "./workoutTypes.js"
 
 export const TEMPLATES_TABLE = "workout_templates"
@@ -46,9 +47,13 @@ export function templateNameError(name) {
 }
 
 // The template a workout would be saved as: its type and exercises (without
-// the app's ids), in order. Null when it has no exercises.
+// the app's ids), in order. Null when it has no exercises. A template has one target per
+// exercise: for sets that differ, the working sets.
 export function templateFromWorkout(workout, name) {
-  return normalizeTemplate({ name, type: workout?.type, exercises: workout?.exercises })
+  const exercises = groupExercises(workout?.exercises).map(({ name, entries }) =>
+    entries.length === 1 ? entries[0] : { name, ...workingSets(entries) },
+  )
+  return normalizeTemplate({ name, type: workout?.type, exercises })
 }
 
 // The template with this name (any case), if there is one.
