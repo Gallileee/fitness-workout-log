@@ -2,7 +2,7 @@
 // Rest timer between sets / exercises. The timer stores when it ends rather
 // than counting ticks, so it stays correct when the browser slows down
 // intervals (background tabs, a locked phone screen).
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 
 export const DEFAULT_REST_SECONDS = 90
 
@@ -51,13 +51,20 @@ export function signalRestDone() {
   }
 }
 
-// { running, finished, remaining, start(seconds), addTime(seconds), stop(), dismiss() }
+const FOUR_TIMES_A_SECOND = (onChange) => {
+  const id = setInterval(onChange, 250)
+  return () => clearInterval(id)
+}
+
+// The seconds left until `endsAt`. Only the component that shows them calls this: the hook below lives
+// in App, where a new number each second would render the whole app again.
+export const useRemainingSeconds = (endsAt) =>
+  useSyncExternalStore(FOUR_TIMES_A_SECOND, () => remainingSeconds(endsAt, Date.now()))
+
+// { running, finished, endsAt, start(seconds), addTime(seconds), stop(), dismiss() }
 // `finished` stays true after the countdown ends until dismissed or restarted.
-// The interval checks 4× a second, but state (and so a re-render) only
-// changes when the displayed number of seconds does.
 export function useRestTimer({ onDone } = {}) {
   const [endsAt, setEndsAt] = useState(null)
-  const [remaining, setRemaining] = useState(0)
   const [finished, setFinished] = useState(false)
   const onDoneRef = useRef(onDone)
 
@@ -70,9 +77,7 @@ export function useRestTimer({ onDone } = {}) {
     let done = false
     const check = () => {
       if (done) return
-      const left = remainingSeconds(endsAt, Date.now())
-      setRemaining(left)
-      if (left === 0) {
+      if (remainingSeconds(endsAt, Date.now()) === 0) {
         done = true
         setEndsAt(null)
         setFinished(true)
@@ -92,7 +97,6 @@ export function useRestTimer({ onDone } = {}) {
 
   const start = useCallback((seconds) => {
     setFinished(false)
-    setRemaining(seconds)
     setEndsAt(Date.now() + seconds * 1000)
   }, [])
 
@@ -100,18 +104,16 @@ export function useRestTimer({ onDone } = {}) {
     (seconds) => {
       if (endsAt === null) return
       setEndsAt(endsAt + seconds * 1000)
-      setRemaining((prev) => prev + seconds)
     },
     [endsAt]
   )
 
   const stop = useCallback(() => {
     setEndsAt(null)
-    setRemaining(0)
     setFinished(false)
   }, [])
 
   const dismiss = useCallback(() => setFinished(false), [])
 
-  return { running: endsAt !== null, finished, remaining, start, addTime, stop, dismiss }
+  return { running: endsAt !== null, finished, endsAt, start, addTime, stop, dismiss }
 }

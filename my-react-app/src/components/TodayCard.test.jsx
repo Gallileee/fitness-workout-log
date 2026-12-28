@@ -85,7 +85,7 @@ describe("RestTimerPanel", () => {
   const timer = (state = {}) => ({
     running: false,
     finished: false,
-    remaining: 0,
+    endsAt: null,
     start: vi.fn(),
     addTime: vi.fn(),
     stop: vi.fn(),
@@ -118,7 +118,7 @@ describe("RestTimerPanel", () => {
   })
 
   test("running: a big clock with +30 s and stop", async () => {
-    const t = timer({ running: true, remaining: 75 })
+    const t = timer({ running: true, endsAt: Date.now() + 75_000 })
     render(<RestTimerPanel timer={t} restSeconds={90} />)
     expect(screen.getByRole("timer").textContent).toBe("1:15")
     const user = userEvent.setup()
