@@ -72,7 +72,7 @@ import {
 import { applyChange, sendQueue } from "./lib/workoutSync"
 import { isSessionUnreachable, requireSession, signOut } from "./lib/session"
 import { useAppUpdate } from "./lib/appUpdate"
-import { formatWeight } from "./lib/preferences"
+import { formatSets, groupExercises } from "./lib/setLog"
 import { formatWorkoutDate } from "./lib/format"
 import { workoutTypeLabel } from "./lib/workoutTypes"
 import { useOnline } from "./lib/useOnline"
@@ -134,9 +134,7 @@ const QUEUE_ERRORS = {
 function unkeptConflictText(theirs, units) {
   const advice = "Obě verze nejde nechat vedle sebe, úložiště prohlížeče je plné nebo vypnuté"
   if (!theirs) return `trénink mezitím někdo jinde smazal, proto se nic neuložilo. ${advice}.`
-  const exercises = (theirs.exercises ?? []).map(
-    (ex) => `${ex.name} ${ex.sets}×${ex.reps}` + (Number(ex.weight) > 0 ? ` · ${formatWeight(ex.weight, units, { locale: "cs-CZ" })}` : ""),
-  )
+  const exercises = groupExercises(theirs.exercises).map((group) => `${group.name} ${formatSets(group.entries, units)}`)
   const version = [formatWorkoutDate(theirs.date), workoutTypeLabel(theirs.type), ...exercises, theirs.note].filter(Boolean).join(", ")
   return `trénink se mezitím jinde změnil, proto se nic nepřepsalo. V účtu je: ${version}. ${advice}. Seznam už ukazuje verzi z účtu, změny udělej v ní.`
 }

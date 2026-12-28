@@ -4,13 +4,15 @@ import { exercises as exercisesDb } from "../data/exercises.js"
 import DatePicker from "./DatePicker.jsx"
 import NumberStepper from "./NumberStepper"
 import SetTracker from "./SetTracker"
+import SetList from "./SetList"
 import RestTimer from "./RestTimer"
 import Icon from "./Icon"
 import PlateLoad from "./PlateLoad"
 import { WORKOUT_TYPES } from "../lib/workoutTypes"
 import { OPTIONS, formatWeight, fromDisplayWeight, repRangeFor, toDisplayWeight, weightUnit } from "../lib/preferences"
 import { lastPerformance } from "../lib/history"
-import { beats, bestLifts, standingRecords } from "../lib/records"
+import { addSet, changeSet, formatSets, groupExercises, removeSet, repeatSet, setCount, setsOf, workingSets } from "../lib/setLog"
+import { beats, bestLifts, groupRecord, standingRecords } from "../lib/records"
 import { estimateOneRepMax } from "../lib/stats"
 import RecordMark from "./RecordMark"
 import { parseRepRange, suggestProgression, WEIGHT_STEP } from "../lib/progression"
@@ -25,6 +27,11 @@ const DEFAULT_WEIGHT = { metric: 60, imperial: 135 }
 const rangeLabel = (range) => parseRepRange(range).join("–")
 const MAX_SETS_REPS = 100
 const MAX_WEIGHT = 1000
+// An imported exercise with more sets than this gets no button for each of them.
+const MAX_SET_BUTTONS = 50
+const SET_LIMITS = { sets: MAX_SET_BUTTONS, reps: MAX_SETS_REPS, weight: MAX_WEIGHT }
+
+const newId = () => Date.now() + Math.random()
 
 const isWholeNumberInRange = (value, min, max) => {
   const n = Number(value)
@@ -154,8 +161,7 @@ function WorkoutForm({
     setWeight(DEFAULT_WEIGHT[units] ?? 60)
   }
 
-  const formatEntry = (entry) =>
-    `${entry.sets}×${entry.reps}` + (entry.weight > 0 ? ` · ${formatWeight(entry.weight, units, { locale: "cs-CZ" })}` : "")
+  const formatEntry = (entry) => formatSets([entry], units)
 
   // Last time's numbers for the chosen exercise; workouts after this one's date don't count.
   const findLast = (name) => lastPerformance(history, name, { onOrBefore: date })
@@ -177,10 +183,10 @@ function WorkoutForm({
   const loading = loadingFor(currentName, plateLoading)
   const showPlates = Boolean(currentName) && (loading !== "none" || defaultLoading(currentName) !== "none")
 
-  // Next step from the first entry of last time (usually the working sets), in this exercise's rep range.
+  // Next step from last time's working sets, in this exercise's rep range.
   const exerciseRange = repRangeFor(currentName, exerciseRepRanges, repRange)
   const ownRange = exerciseRepRanges[exerciseKey(currentName)] ?? ""
-  const suggestion = last ? suggestProgression(last.entries[0], { repRange: exerciseRange, units }) : null
+  const suggestion = last ? suggestProgression(workingSets(last.entries), { repRange: exerciseRange, units }) : null
   const suggestionReason = {
     reps: "+1 opakování",
     weight: `horní hranice ${rangeLabel(exerciseRange)} → přidej váhu`,
@@ -193,8 +199,8 @@ function WorkoutForm({
     setWeight(toDisplayWeight(entry.weight, units))
   }
 
-  // Fills in the first entry from last time (usually the working sets).
-  const applyLast = (performance) => fillIn(performance.entries[0])
+  // Fills in last time's working sets.
+  const applyLast = (performance) => fillIn(workingSets(performance.entries) ?? performance.entries[0])
 
   // Last time's numbers when there are some, else the template's target.
   const handleExerciseSelect = (name) => {
@@ -213,7 +219,7 @@ function WorkoutForm({
     if (message) return
 
     const newExercise = {
-      id: Date.now() + Math.random(),
+      id: newId(),
       name: finalName,
       sets: Number(sets),
       reps: Number(reps),
@@ -225,14 +231,36 @@ function WorkoutForm({
     if (restTimer && restSeconds) restTimer.start(restSeconds)
   }
 
-  const handleRemoveExercise = (exerciseId) => {
-    setExercises((prev) => prev.filter((ex) => ex.id !== exerciseId))
+  // Entries of one exercise next to each other are one exercise with sets that differ (lib/setLog.js).
+  const groups = groupExercises(exercises)
+  const doneOf = (group) =>
+    Math.min(
+      setCount(group.entries),
+      group.entries.reduce((sum, ex) => sum + (done[ex.id] ?? 0), 0),
+    )
+  // Kept under the exercise's first entry, whose id stays when its sets change.
+  const setDoneOf = (group, count) =>
+    setDone((prev) => {
+      const rest = { ...prev }
+      for (const ex of group.entries) delete rest[ex.id]
+      return count > 0 ? { ...rest, [group.entries[0].id]: count } : rest
+    })
+
+  const handleRemoveExercise = (group) => {
+    setExercises((prev) => prev.filter((ex) => !group.entries.includes(ex)))
   }
 
-  const handleDoneChange = (ex, count) => {
-    const added = count > (done[ex.id] ?? 0)
-    setDone((prev) => ({ ...prev, [ex.id]: count }))
-    setDoneMessage(`${ex.name}: hotové série ${count} z celkem ${ex.sets}`)
+  // change: one of the functions of lib/setLog.js that change an exercise's sets.
+  const updateSets = (group, change, ...args) => {
+    setExercises((prev) => change(prev, group.start, ...args, newId))
+    const count = doneOf(group)
+    if (count) setDoneOf(group, change === removeSet && args[0] < count ? count - 1 : count)
+  }
+
+  const handleDoneChange = (group, count) => {
+    const added = count > doneOf(group)
+    setDoneOf(group, count)
+    setDoneMessage(`${group.name}: hotové série ${count} z celkem ${setCount(group.entries)}`)
     if (added && restTimer && restSeconds) restTimer.start(restSeconds)
   }
 
@@ -254,7 +282,7 @@ function WorkoutForm({
   const templateEntryFor = (name) =>
     template?.exercises.find((ex) => ex.name.toLowerCase() === String(name).toLowerCase()) ?? null
   const templateEntry = currentName ? templateEntryFor(currentName) : null
-  const chipNames = template ? template.exercises.map((ex) => ex.name) : plannedExercises
+  const chipNames = template ? [...new Set(template.exercises.map((ex) => ex.name))] : plannedExercises
 
   const pickTemplate = (value) => {
     setTemplateId(value)
@@ -291,7 +319,8 @@ function WorkoutForm({
         </button>
       </header>
 
-      <form id={`${id}-form`} className="dialog-body form" onSubmit={handleSubmit}>
+      {/* noValidate: handleSubmit says what is missing; the browser would also refuse 61 kg for its step of 2.5. */}
+      <form id={`${id}-form`} className="dialog-body form" noValidate onSubmit={handleSubmit}>
         {restoredDraft && (
           <div className="alert draft-note">
             <p role="status">{draftRestoredText(restoredDraft.savedAt)}</p>
@@ -434,7 +463,7 @@ function WorkoutForm({
                 <p className="last-time-row">
                   <span>
                     <span className="last-time-label">Minule ({formatWorkoutDate(last.date)}):</span>{" "}
-                    {last.entries.map(formatEntry).join(", ")}
+                    {formatSets(last.entries, units)}
                   </span>
                   <button type="button" className="btn btn-ghost btn-small" onClick={() => applyLast(last)}>
                     Použít
@@ -528,37 +557,49 @@ function WorkoutForm({
         </fieldset>
 
         <section aria-label="Cviky v tréninku">
-          <h3 className="subcard-title">Cviky v tréninku ({exercises.length})</h3>
+          <h3 className="subcard-title">Cviky v tréninku ({groups.length})</h3>
           {exercises.length === 0 ? (
             <p className="empty">Zatím žádný cvik.</p>
           ) : (
             <ul className="form-exercises">
-              {exercises.map((ex, i) => (
-                <li key={ex.id}>
+              {groups.map((group) => (
+                <li key={group.entries[0].id}>
                   <div>
                     <div className="exercise-name">
-                      {ex.name}
-                      <RecordMark kind={formRecords?.get(i)} />
+                      {group.name}
+                      <RecordMark kind={groupRecord(formRecords, group)} />
                     </div>
-                    <div className="muted small">
-                      {ex.sets}×{ex.reps}
-                      {Number(ex.weight) > 0 && ` · ${formatWeight(ex.weight, units, { locale: "cs-CZ" })}`}
-                    </div>
+                    <div className="muted small">{formatSets(group.entries, units)}</div>
                   </div>
                   <button
                     type="button"
                     className="icon-btn icon-btn-danger"
-                    onClick={() => handleRemoveExercise(ex.id)}
-                    aria-label={`Odebrat ${ex.name}`}
+                    onClick={() => handleRemoveExercise(group)}
+                    aria-label={`Odebrat ${group.name}`}
                   >
                     <Icon name="trash" size={18} />
                   </button>
+                  {setCount(group.entries) <= MAX_SET_BUTTONS && (
+                    <SetList
+                      name={group.name}
+                      sets={setsOf(group.entries)}
+                      done={tracksSets ? doneOf(group) : null}
+                      units={units}
+                      unit={unit}
+                      weightStep={WEIGHT_STEP[units] ?? 2.5}
+                      limits={SET_LIMITS}
+                      onChange={(i, values) => updateSets(group, changeSet, i, values)}
+                      onRepeat={(i) => updateSets(group, repeatSet, i)}
+                      onAdd={() => updateSets(group, addSet)}
+                      onRemove={(i) => updateSets(group, removeSet, i)}
+                    />
+                  )}
                   {tracksSets && (
                     <SetTracker
-                      name={ex.name}
-                      sets={ex.sets}
-                      done={done[ex.id] ?? 0}
-                      onChange={(count) => handleDoneChange(ex, count)}
+                      name={group.name}
+                      sets={setCount(group.entries)}
+                      done={doneOf(group)}
+                      onChange={(count) => handleDoneChange(group, count)}
                     />
                   )}
                 </li>
