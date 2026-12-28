@@ -7,12 +7,12 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { MUSCLES, TARGET_SETS, assignedIn, firstWeek, muscleTrend, muscleTrends, targetZone, weeklyMuscleSets } from "../lib/muscles"
 import { startOfWeek, toIsoDate } from "../lib/adherence"
-import { formatWorkoutDate } from "../lib/format"
+import { formatNumber, formatWorkoutDate } from "../lib/format"
 import Icon from "./Icon"
 
 const ZONE_TEXT = { below: "pod pásmem", within: "v pásmu", above: "nad pásmem" }
 
-const number = (n) => n.toLocaleString("cs-CZ", { maximumFractionDigits: 1 })
+const number = (n) => formatNumber(n, 1, "cs-CZ")
 
 // Czech plural for "série" (1 série, 2–4 série, 5 sérií, 1,5 série).
 function setsWord(n) {

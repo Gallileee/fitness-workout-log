@@ -83,7 +83,7 @@ export function weeklyAdherence(plan, workouts, { weeks = 8, today = new Date(),
     const plannedByType = countBy(weekDays.filter((t) => t !== "off"))
     const planned = sum(plannedByType.values())
     const loggedByType = countBy(
-      (workouts || []).filter((w) => parseLocalDate(w?.date) && w.date >= from && w.date <= to).map((w) => w.type)
+      (workouts || []).filter((w) => w?.date >= from && w.date <= to && parseLocalDate(w.date)).map((w) => w.type)
     )
     let completed = 0
     for (const [type, count] of plannedByType) completed += Math.min(count, loggedByType.get(type) ?? 0)

@@ -5,6 +5,7 @@
 
 import { DEFAULT_PLATES, LOADINGS, PLATES, defaultLoading, exerciseKey } from "./plates.js"
 import { MUSCLE_CHOICES } from "./muscles.js"
+import { formatNumber } from "./format.js"
 
 export const STORAGE_KEY = "preferences"
 
@@ -229,6 +230,5 @@ export function fromDisplayWeight(value, units) {
 // 1234.5 -> "1 234,5 kg" style output, using the browser's number formatting.
 export function formatWeight(kg, units, { decimals = 1, locale } = {}) {
   const value = toDisplayWeight(kg, units)
-  const text = value.toLocaleString(locale, { maximumFractionDigits: decimals })
-  return `${text} ${weightUnit(units)}`
+  return `${formatNumber(value, decimals, locale)} ${weightUnit(units)}`
 }

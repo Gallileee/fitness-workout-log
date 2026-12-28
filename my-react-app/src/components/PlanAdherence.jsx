@@ -1,7 +1,7 @@
 // src/components/PlanAdherence.jsx
 import { useState } from "react"
 import { currentWeekStatus, weeklyAdherence, completedWeekStreak, toIsoDate } from "../lib/adherence"
-import { parseLocalDate } from "../lib/stats"
+import { formatShortDate } from "../lib/format"
 import { workoutTypeLabel } from "../lib/workoutTypes"
 import { planSummary } from "../lib/weeklyPlan"
 
@@ -23,14 +23,10 @@ function weeksLabel(n) {
   return `${n} týdnů`
 }
 
-function shortDate(iso) {
-  return parseLocalDate(iso).toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric" })
-}
-
 function dayTitle(d) {
   const planned = d.planned === "off" ? "volno" : workoutTypeLabel(d.planned)
   const logged = d.logged.length ? `, zapsáno: ${d.logged.map(workoutTypeLabel).join(", ")}` : ""
-  return `${d.day} ${shortDate(d.date)}: ${STATUS[d.status].label} (plán: ${planned}${logged})`
+  return `${d.day} ${formatShortDate(d.date)}: ${STATUS[d.status].label} (plán: ${planned}${logged})`
 }
 
 // This week day by day, the last weeks as bars, and the streak of complete weeks.
@@ -108,7 +104,7 @@ function PlanAdherence({ plan, workouts, history = [], today = new Date() }) {
                 <span className="adherence-bar" style={{ height: `${Math.round((w.ratio ?? 0) * 100)}%` }} />
               </span>
               <span className="adherence-week-label" aria-hidden="true">
-                {shortDate(w.weekStart)}
+                {formatShortDate(w.weekStart)}
               </span>
               <span className="visually-hidden">{weekTitle(w)}</span>
             </button>
@@ -142,7 +138,7 @@ function weekResult(w) {
 }
 
 function weekTitle(w) {
-  return `${w.current ? "Tento týden" : "Týden"} od ${shortDate(w.weekStart)}: ${weekResult(w)}`
+  return `${w.current ? "Tento týden" : "Týden"} od ${formatShortDate(w.weekStart)}: ${weekResult(w)}`
 }
 
 // The week's result with the plan it was measured by: "Týden od 9. 11.: 3 z 3 · plán Po Push ·
