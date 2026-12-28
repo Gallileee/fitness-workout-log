@@ -1,5 +1,5 @@
 // src/components/WorkoutForm.jsx
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { exercises as exercisesDb } from "../data/exercises.js"
 import DatePicker from "./DatePicker.jsx"
 import NumberStepper from "./NumberStepper"
@@ -160,13 +160,17 @@ function WorkoutForm({
   // Last time's numbers for the chosen exercise; workouts after this one's date don't count.
   const findLast = (name) => lastPerformance(history, name, { onOrBefore: date })
   const currentName = useCustomExercise ? customExerciseName.trim() : exerciseName
-  const last = findLast(currentName)
+  // These read the whole log, and the note or a weight typed in the form doesn't change them.
+  const last = useMemo(() => lastPerformance(history, currentName, { onOrBefore: date }), [history, currentName, date])
   // The record to beat: from earlier workouts and what is already in this one.
-  const soFar = [{ id: "form", date, exercises }, ...history.filter((w) => !date || w.date <= date)]
-  const best = last ? bestLifts(soFar, currentName) : null
+  const soFar = useMemo(
+    () => [{ id: "form", date, exercises }, ...history.filter((w) => !date || w.date <= date)],
+    [history, date, exercises],
+  )
+  const best = useMemo(() => (last ? bestLifts(soFar, currentName) : null), [last, soFar, currentName])
   const typed = { weight: fromDisplayWeight(weight, units), reps: Number(reps) }
   const beaten = beats(typed, best)
-  const formRecords = standingRecords(soFar).get("form")
+  const formRecords = useMemo(() => standingRecords(soFar).get("form"), [soFar])
   const formatKg = (kg) => formatWeight(kg, units, { locale: "cs-CZ" })
   // The plate calculator shows for exercises loaded with plates; one hidden by the user keeps
   // its picker, so it can be shown again.

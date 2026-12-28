@@ -4,7 +4,7 @@
 // Older weeks can be picked, each shown against the week before it. Under the
 // rows, one muscle's last eight weeks (ending with the shown week) as small bars, and all
 // the muscles' as a table.
-import { useEffect, useId, useRef, useState } from "react"
+import { memo, useEffect, useId, useRef, useState } from "react"
 import { MUSCLES, TARGET_SETS, assignedIn, firstWeek, muscleTrend, muscleTrends, targetZone, weeklyMuscleSets } from "../lib/muscles"
 import { startOfWeek, toIsoDate } from "../lib/adherence"
 import { formatNumber, formatWorkoutDate } from "../lib/format"
@@ -403,4 +403,4 @@ function AllTrends({ workouts, today, assigned }) {
   )
 }
 
-export default MuscleVolume
+export default memo(MuscleVolume)

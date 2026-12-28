@@ -1,4 +1,5 @@
 // src/components/PersonalRecords.jsx
+import { memo } from "react"
 import { personalRecords, MAX_REPS_FOR_1RM } from "../lib/stats"
 import { formatWeight } from "../lib/preferences"
 
@@ -39,4 +40,4 @@ function PersonalRecords({ workouts, units }) {
   )
 }
 
-export default PersonalRecords
+export default memo(PersonalRecords)

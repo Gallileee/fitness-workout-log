@@ -1,5 +1,5 @@
 // src/components/ProgressChart.jsx
-import { useId, useState } from "react"
+import { memo, useId, useState } from "react"
 import { personalRecords, oneRepMaxHistory } from "../lib/stats"
 import { scaleSeries } from "../lib/chart"
 import { toDisplayWeight, weightUnit } from "../lib/preferences"
@@ -136,4 +136,4 @@ function workoutsWord(n) {
   return "tréninků"
 }
 
-export default ProgressChart
+export default memo(ProgressChart)

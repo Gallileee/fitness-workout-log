@@ -1,5 +1,5 @@
 // src/components/PlanAdherence.jsx
-import { useState } from "react"
+import { memo, useState } from "react"
 import { currentWeekStatus, weeklyAdherence, completedWeekStreak, toIsoDate } from "../lib/adherence"
 import { formatShortDate } from "../lib/format"
 import { workoutTypeLabel } from "../lib/workoutTypes"
@@ -150,4 +150,4 @@ function weekDetail(w) {
   return `${weekTitle(w)} · plán ${planSummary(w.plan)}${changed}`
 }
 
-export default PlanAdherence
+export default memo(PlanAdherence)
