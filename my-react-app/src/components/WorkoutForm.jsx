@@ -31,6 +31,9 @@ const MAX_WEIGHT = 1000
 const MAX_SET_BUTTONS = 50
 const SET_LIMITS = { sets: MAX_SET_BUTTONS, reps: MAX_SETS_REPS, weight: MAX_WEIGHT }
 
+// Damaged entries without a number of sets have none to show, and changing the others would drop them.
+const hasSetButtons = (entries) => entries.every((ex) => Number(ex.sets) >= 1) && setCount(entries) <= MAX_SET_BUTTONS
+
 const newId = () => Date.now() + Math.random()
 
 const isWholeNumberInRange = (value, min, max) => {
@@ -38,15 +41,18 @@ const isWholeNumberInRange = (value, min, max) => {
   return value !== "" && Number.isInteger(n) && n >= min && n <= max
 }
 
+const REPS_ERROR = `Opakování musí být celé číslo od 1 do ${MAX_SETS_REPS}.`
+const weightError = (unit) => `Váha musí být číslo od 0 do ${MAX_WEIGHT} ${unit} (0 = vlastní váha).`
+
 // Returns an error message for the "add exercise" fields, or "" when they are valid.
 // The inputs' min/step attributes aren't enforced, because "Přidat cvik" isn't a submit button.
 function exerciseError({ name, sets, reps, weight, unit }) {
   if (!name) return "Vyber nebo zadej název cviku."
   if (!isWholeNumberInRange(sets, 1, MAX_SETS_REPS)) return `Série musí být celé číslo od 1 do ${MAX_SETS_REPS}.`
-  if (!isWholeNumberInRange(reps, 1, MAX_SETS_REPS)) return `Opakování musí být celé číslo od 1 do ${MAX_SETS_REPS}.`
+  if (!isWholeNumberInRange(reps, 1, MAX_SETS_REPS)) return REPS_ERROR
   const w = Number(weight)
   if (weight === "" || !Number.isFinite(w) || w < 0 || w > MAX_WEIGHT) {
-    return `Váha musí být číslo od 0 do ${MAX_WEIGHT} ${unit} (0 = vlastní váha).`
+    return weightError(unit)
   }
   return ""
 }
@@ -132,6 +138,8 @@ function WorkoutForm({
 
   const [note, setNote] = useState(initialNote || "")
   const [error, setError] = useState("")
+  // What is wrong in the open set of an exercise: { [id of the first entry]: message }.
+  const [setErrors, setSetErrors] = useState({})
   const [templateId, setTemplateId] = useState("")
   const template = templates.find((t) => String(t.id) === templateId) ?? null
 
@@ -190,6 +198,7 @@ function WorkoutForm({
   const suggestionReason = {
     reps: "+1 opakování",
     weight: `horní hranice ${rangeLabel(exerciseRange)} → přidej váhu`,
+    sets: "nejdřív všechny série s touhle váhou",
     bodyweight: "+1 opakování",
   }[suggestion?.reason]
 
@@ -257,6 +266,12 @@ function WorkoutForm({
     if (count) setDoneOf(group, change === removeSet && args[0] < count ? count - 1 : count)
   }
 
+  const handleSetError = (group, message) => {
+    setSetErrors((prev) => ({ ...prev, [group.entries[0].id]: message }))
+    // The same message from an attempt to save goes with it.
+    if (!message) setError((prev) => (prev === REPS_ERROR || prev === weightError(unit) ? "" : prev))
+  }
+
   const handleDoneChange = (group, count) => {
     const added = count > doneOf(group)
     setDoneOf(group, count)
@@ -268,7 +283,8 @@ function WorkoutForm({
     e.preventDefault()
     if (saving) return
 
-    const message = !date ? "Vyber datum tréninku." : exercises.length === 0 ? "Přidej aspoň jeden cvik." : ""
+    const badSet = groups.map((group) => setErrors[group.entries[0].id]).find(Boolean)
+    const message = !date ? "Vyber datum tréninku." : exercises.length === 0 ? "Přidej aspoň jeden cvik." : (badSet ?? "")
     setError(message)
     if (message) return
 
@@ -579,7 +595,7 @@ function WorkoutForm({
                   >
                     <Icon name="trash" size={18} />
                   </button>
-                  {setCount(group.entries) <= MAX_SET_BUTTONS && (
+                  {hasSetButtons(group.entries) && (
                     <SetList
                       name={group.name}
                       sets={setsOf(group.entries)}
@@ -588,6 +604,8 @@ function WorkoutForm({
                       unit={unit}
                       weightStep={WEIGHT_STEP[units] ?? 2.5}
                       limits={SET_LIMITS}
+                      errors={{ reps: REPS_ERROR, weight: weightError(unit) }}
+                      onError={(message) => handleSetError(group, message)}
                       onChange={(i, values) => updateSets(group, changeSet, i, values)}
                       onRepeat={(i) => updateSets(group, repeatSet, i)}
                       onAdd={() => updateSets(group, addSet)}

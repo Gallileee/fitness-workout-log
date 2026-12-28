@@ -71,6 +71,10 @@ describe("changing sets", () => {
 describe("formatSets", () => {
   const text = (entries, units = "metric") => formatSets(entries, units).replaceAll("\u00a0", " ")
 
+  test("a long list is shortened to equal neighbours", () => {
+    expect(text([e(1, "B", 900, 8, 80), e(2, "B", 100, 7, 80)])).toBe("900×8, 100×7 · 80 kg")
+  })
+
   test("equal sets look as they always did", () => {
     expect(formatSets([e(1, "Bench", 4, 8, 80)], "metric")).toBe("4×8 · 80 kg")
     expect(formatSets([e(1, "Pull-up", 3, 8, 0)], "metric")).toBe("3×8")
@@ -89,7 +93,7 @@ describe("workingSets: what to do again", () => {
   })
 
   test("the weight with the most sets, the fewest repetitions done with it, and the sets close to it", () => {
-    expect(workingSets([e(1, "B", 2, 8, 80), e(2, "B", 1, 7, 80), e(3, "B", 1, 6, 75)])).toEqual({ sets: 4, reps: 7, weight: 80 })
+    expect(workingSets([e(1, "B", 2, 8, 80), e(2, "B", 1, 7, 80), e(3, "B", 1, 6, 75)])).toEqual({ sets: 4, reps: 7, weight: 80, lighter: 1 })
   })
 
   test("lighter warm-up sets from an import don't count", () => {

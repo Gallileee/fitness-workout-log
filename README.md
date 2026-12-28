@@ -200,6 +200,7 @@ cd .. && npm audit
 - **Overload suggestion** (double progression, `src/lib/progression.js`), built from the working sets of last time:
   - The rep range is the exercise's own one if it has one (preference `exerciseRepRanges`, keyed by the trimmed, lower-case name, at most 200 entries), else the general one (default 6–10). An own range equal to the general one is kept, so it doesn't move when the general range changes; *Obecný* removes it.
   - Below the top of the rep range: same weight, one more rep.
+  - At the top, but some of the sets were done with less weight: the same weight for all of them first.
   - At or above the top: the next weight step (2.5 kg, or 5 lb in imperial mode), back to the bottom of the range. Odd weights snap up to the plate grid (83 → 85 kg).
   - Bodyweight entries (weight 0): one more rep.
   - It assumes every logged set was completed, because the app stores one row per exercise (e.g. 4×6), not each set.

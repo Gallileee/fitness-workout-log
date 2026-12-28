@@ -2416,6 +2416,11 @@ textarea.input {
   color: var(--text-muted);
 }
 
+.set-chip-add[aria-disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .set-editor {
   display: flex;
   flex-direction: column;

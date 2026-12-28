@@ -70,6 +70,9 @@ export function removeSet(list, start, index, newId) {
   return withSets(list, start, setsAt(list, start).filter((_, i) => i !== index), newId)
 }
 
+// More different sets than this are written as "4×8, 3×7" instead of one by one.
+const MAX_LISTED = 8
+
 // "4×8 · 80 kg", or for sets that differ "8, 8, 7 · 80 kg + 1×6 · 75 kg".
 export function formatSets(entries, units) {
   const weightText = (kg) => (Number(kg) > 0 ? ` · ${formatWeight(kg, units, { locale: "cs-CZ" })}` : "")
@@ -83,7 +86,11 @@ export function formatSets(entries, units) {
   return runs
     .map((run) => {
       const same = run.every((ex) => ex.reps === run[0].reps)
-      const reps = same ? `${setCount(run)}×${run[0].reps}` : setsOf(run).map((set) => set.reps).join(", ")
+      const reps = same
+        ? `${setCount(run)}×${run[0].reps}`
+        : setCount(run) > MAX_LISTED
+          ? run.map((ex) => `${ex.sets}×${ex.reps}`).join(", ")
+          : setsOf(run).map((set) => set.reps).join(", ")
       // The weight stays on one line with the last repetitions.
       return reps + weightText(run[0].weight).replaceAll(" ", "\u00a0")
     })
@@ -95,7 +102,7 @@ const CLOSE = 0.9
 
 // What to start from next time, { sets, reps, weight }: the weight most sets were done with (the heavier of
 // two), the fewest repetitions with it, and how many sets were done with it or a little less. A heavier single
-// isn't one of them. Null without sets.
+// isn't one of them. `lighter`: how many of the sets were done with less. Null without sets.
 export function workingSets(entries) {
   const byWeight = new Map()
   for (const set of setsOf(entries)) {
@@ -107,7 +114,7 @@ export function workingSets(entries) {
     if (!best || reps.length > best.reps.length || (reps.length === best.reps.length && weight > best.weight)) best = { weight, reps }
   }
   if (!best) return null
-  let sets = 0
-  for (const [weight, reps] of byWeight) if (weight >= best.weight * CLOSE && weight <= best.weight) sets += reps.length
-  return { sets, reps: Math.min(...best.reps), weight: best.weight }
+  let lighter = 0
+  for (const [weight, reps] of byWeight) if (weight >= best.weight * CLOSE && weight < best.weight) lighter += reps.length
+  return { sets: best.reps.length + lighter, reps: Math.min(...best.reps), weight: best.weight, ...(lighter && { lighter }) }
 }

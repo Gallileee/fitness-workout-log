@@ -616,15 +616,13 @@ describe("sets as they were done", () => {
     expect(await save(user, onSave)).toEqual([[4, 8, 80]])
   })
 
-  test("a value that can't be saved goes back when the field is left", async () => {
+  test("an empty field goes back when it is left", async () => {
     const { user, onSave } = open()
     await user.click(set(1))
     const reps = editor(1).getByLabelText("Opakování")
     await user.clear(reps)
     await user.tab()
     expect(reps.value).toBe("8")
-    await user.clear(reps)
-    await user.type(reps, "0")
     expect(await save(user, onSave)).toEqual([[4, 8, 80]])
   })
 
@@ -647,11 +645,62 @@ describe("sets as they were done", () => {
     expect(screen.getByText("Zatím žádný cvik.")).toBeTruthy()
   })
 
+  test("deleting a number digit by digit doesn't leave a part of it", async () => {
+    const { user, onSave } = open({ initialExercises: [{ ...bench, reps: 12, weight: 40 }] })
+    await user.click(set(1))
+    await user.type(editor(1).getByLabelText("Opakování"), "{Backspace}{Backspace}")
+    await user.type(editor(1).getByLabelText("Váha (kg)"), "{Backspace}{Backspace}")
+    await user.click(screen.getByLabelText("Poznámka"))
+    expect(editor(1).getByLabelText("Opakování").value).toBe("12")
+    expect(await save(user, onSave)).toEqual([[4, 12, 40]])
+  })
+
+  test("a value over the limit is said and not saved, not even a part of it", async () => {
+    const { user, onSave } = open()
+    await user.click(set(1))
+    const reps = editor(1).getByLabelText("Opakování")
+    await user.clear(reps)
+    await user.type(reps, "101")
+    expect(screen.getByRole("alert").textContent).toBe("Opakování musí být celé číslo od 1 do 100.")
+    expect(set(1).getAttribute("aria-label")).toMatch(/: 8 opakování/)
+    await user.click(screen.getByRole("button", { name: "Uložit trénink" }))
+    expect(onSave).not.toHaveBeenCalled()
+    await user.clear(reps)
+    await user.type(reps, "9")
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(await save(user, onSave)).toEqual([[1, 9, 80], [3, 8, 80]])
+  })
+
+  test("closing the set forgets a value that can't be saved", async () => {
+    const { user, onSave } = open()
+    await user.click(set(1))
+    await user.type(editor(1).getByLabelText("Váha (kg)"), "0000")
+    await user.click(set(1))
+    expect(await save(user, onSave)).toEqual([[4, 8, 80]])
+  })
+
+  test("Enter in a set's field doesn't save the workout", async () => {
+    const { user, onSave } = open()
+    await user.click(set(1))
+    await user.type(editor(1).getByLabelText("Opakování"), "{Enter}")
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
   test("a weight between two steps doesn't stop the save", async () => {
     // The browser would refuse a number that isn't a multiple of the step, with a bubble of its own.
     const { user, onSave } = open({ initialExercises: [{ ...bench, weight: 48.8 }] })
     await user.click(set(1))
     expect(await save(user, onSave)).toEqual([[4, 8, 48.8]])
+  })
+
+  test("the button for one more set stays at the limit, so the focus does too", async () => {
+    const { user } = open({ initialExercises: [{ ...bench, sets: 49 }] })
+    const add = screen.getByRole("button", { name: /^Přidat sérii/ })
+    await user.click(add)
+    await user.click(add)
+    expect(screen.getAllByRole("button", { name: /^Série \d+, Bench/ })).toHaveLength(50)
+    expect(document.activeElement).toBe(add)
+    expect(add.getAttribute("aria-disabled")).toBe("true")
   })
 
   test("ticked-off sets are kept while sets change", async () => {

@@ -15,6 +15,17 @@ set went differently. Plan: `docs/plans/2026-12-28-set-by-set.md`. It also close
 - Fixed on the way (an older bug): a weight that isn't a multiple of 2.5 kg left in a field, such as 61, stopped the whole save
   with the browser's own message.
 
+After an independent test (1,232 random steps in the browser against its own model of the sets, 4,000 random sequences through the
+CSV export and import, 40 random histories in the old and the new version), fixed:
+- Deleting "12" digit by digit saved 1 repetition, and typing 101 saved 10. A value that isn't possible now puts back the one from
+  before the change, says what is wrong and stops the save. Enter in such a field no longer saves the workout.
+- After 3×10 at 80 kg and one set at 75 kg the suggestion was 82.5 kg. Now it is every set at 80 kg first.
+- A thousand different sets are written as `900×8, 100×7`.
+
+Left: when an exercise between two blocks of the same one is removed, the blocks join, and the ticked-off sets count from the first.
+Going back to the version before keeps the exercises of a draft, but not all of its ticked-off sets. Not checked: a real phone,
+Safari, Firefox, a screen reader, the live project.
+
 ## 2026-12-28 (48th run): a long history no longer slows the app down
 
 A flame graph with 2,000 workouts (Edge, CPU slowed 4x) showed where the time went: making a date or number formatter

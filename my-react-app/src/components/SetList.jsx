@@ -1,14 +1,15 @@
 // src/components/SetList.jsx
 // The sets of one exercise in the form, one button each ("8×80"). A tap opens that set to write down
 // what was really done: other repetitions or another weight. The rest of the exercise stays as it is.
-import { useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import Icon from "./Icon"
 import NumberStepper from "./NumberStepper"
 import { formatWeight, fromDisplayWeight, toDisplayWeight } from "../lib/preferences"
 
 // sets: [{ reps, weight (kg) }]. done: how many are ticked off, or null when they aren't tracked.
-// limits: { reps, weight } maximums. onChange(index, { reps } | { weight }), onRepeat(index), onAdd(), onRemove(index).
-function SetList({ name, sets, done, units, unit, weightStep, limits, onChange, onRepeat, onAdd, onRemove }) {
+// limits: { sets, reps, weight } maximums; errors: { reps, weight } what to say when they aren't kept.
+// onError(message): the open set has a value that can't be saved ("" when it is gone). onChange(index, { reps } | { weight }), onRepeat(index), onAdd(), onRemove(index).
+function SetList({ name, sets, done, units, unit, weightStep, limits, errors, onError, onChange, onRepeat, onAdd, onRemove }) {
   const id = useId()
   const listRef = useRef(null)
   const [open, setOpen] = useState(null)
@@ -46,12 +47,17 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, onChange, 
             {set.weight > 0 && <span className="set-chip-weight">×{toDisplayWeight(set.weight, units).toLocaleString("cs-CZ")}</span>}
           </button>
         ))}
-        {sets.length < limits.sets && (
-          <button type="button" className="chip set-chip set-chip-add" aria-label={`Přidat sérii, ${name}`} onClick={onAdd}>
-            <Icon name="plus" size={16} />
-            série
-          </button>
-        )}
+        {/* aria-disabled, not gone: the focus stays on it. */}
+        <button
+          type="button"
+          className="chip set-chip set-chip-add"
+          aria-label={`Přidat sérii, ${name}`}
+          aria-disabled={sets.length >= limits.sets || undefined}
+          onClick={() => sets.length < limits.sets && onAdd()}
+        >
+          <Icon name="plus" size={16} />
+          série
+        </button>
       </div>
       {index !== null && (
         <SetEditor
@@ -64,6 +70,8 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, onChange, 
           unit={unit}
           weightStep={weightStep}
           limits={limits}
+          errors={errors}
+          onError={onError}
           onChange={(values) => onChange(index, values)}
           onRepeat={index < sets.length - 1 ? () => onRepeat(index) : null}
           onRemove={sets.length > 1 ? remove : null}
@@ -73,29 +81,51 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, onChange, 
   )
 }
 
-// A value is saved as soon as it is a possible one; what isn't goes back when the field is left.
-function SetEditor({ id, title, label, set, units, unit, weightStep, limits, onChange, onRepeat, onRemove }) {
+// A value is saved as soon as it is a possible one. While a number is typed or deleted, a part of it can be
+// possible too (the 1 of 12, or of 101), so what isn't possible puts back the value from before the change.
+function SetEditor({ id, title, label, set, units, unit, weightStep, limits, errors, onError, onChange, onRepeat, onRemove }) {
   const [reps, setReps] = useState(set.reps)
   const [weight, setWeight] = useState(() => toDisplayWeight(set.weight, units))
+  const [wrong, setWrong] = useState({ reps: false, weight: false })
+  // The set as it was when the focus came to the field.
+  const before = useRef(set)
 
+  const message = wrong.reps ? errors.reps : wrong.weight ? errors.weight : ""
+  const report = useRef(onError)
+  useEffect(() => {
+    report.current = onError
+  })
+  useEffect(() => {
+    report.current(message)
+  }, [message])
+  useEffect(() => () => report.current(""), [])
+
+  const change = (field, value, isPossible, stored) => {
+    onChange({ [field]: isPossible ? stored() : before.current[field] })
+    // An empty field is only on its way to another number.
+    setWrong((prev) => ({ ...prev, [field]: !isPossible && value !== "" }))
+  }
   const changeReps = (value) => {
     setReps(value)
     const n = Number(value)
-    if (value !== "" && Number.isInteger(n) && n >= 1 && n <= limits.reps) onChange({ reps: n })
+    change("reps", value, value !== "" && Number.isInteger(n) && n >= 1 && n <= limits.reps, () => n)
   }
   const changeWeight = (value) => {
     setWeight(value)
     const n = Number(value)
-    if (value !== "" && Number.isFinite(n) && n >= 0 && n <= limits.weight) onChange({ weight: fromDisplayWeight(n, units) })
+    change("weight", value, value !== "" && Number.isFinite(n) && n >= 0 && n <= limits.weight, () => fromDisplayWeight(n, units))
   }
-  const restore = () => {
-    if (Number(reps) !== set.reps) setReps(set.reps)
-    const shown = toDisplayWeight(set.weight, units)
-    if (weight === "" || Number(weight) !== shown) setWeight(shown)
+  const leave = () => {
+    if (reps === "") setReps(set.reps)
+    if (weight === "") setWeight(toDisplayWeight(set.weight, units))
+  }
+  // Enter would save the whole workout.
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault()
   }
 
   return (
-    <div id={id} className="set-editor" role="group" aria-label={label} onBlur={restore}>
+    <div id={id} className="set-editor" role="group" aria-label={label} onFocus={() => (before.current = set)} onBlur={leave} onKeyDown={handleKeyDown}>
       <div className="set-editor-title">{title}</div>
       <div className="form-row set-editor-fields">
         <NumberStepper id={`${id}-reps`} label="Opakování" value={reps} onChange={changeReps} min={1} />
@@ -108,6 +138,11 @@ function SetEditor({ id, title, label, set, units, unit, weightStep, limits, onC
           inputMode="decimal"
         />
       </div>
+      {message && (
+        <p className="alert alert-error" role="alert">
+          {message}
+        </p>
+      )}
       {(onRepeat || onRemove) && (
         <div className="set-editor-actions">
           {onRepeat && (
