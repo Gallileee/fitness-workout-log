@@ -11,6 +11,12 @@ const bench = (date, weight) => ({
 
 const axisLabels = (container) => [...container.querySelectorAll(".progress-axis text")].map((t) => t.textContent)
 
+test("starts with the strongest lift, not the first one in the alphabet", () => {
+  const row = { ...bench("2026-10-01", 80), exercises: [{ name: "Barbell Curl", sets: 1, reps: 1, weight: 30 }, { name: "Squat", sets: 1, reps: 1, weight: 120 }] }
+  render(<ProgressChart workouts={[row]} units="metric" />)
+  expect(screen.getByLabelText("Cvik pro graf").value).toBe("Squat")
+})
+
 describe("ProgressChart axis", () => {
   test("labels the highest value at the top and the lowest at the bottom", () => {
     const { container } = render(

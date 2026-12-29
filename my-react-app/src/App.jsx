@@ -7,6 +7,7 @@ import WorkoutFilters from "./components/WorkoutFilters"
 import StatsSummary from "./components/StatsSummary"
 import PersonalRecords from "./components/PersonalRecords"
 import MuscleVolume from "./components/MuscleVolume"
+import DemoNote from "./components/DemoNote"
 import ExerciseHistory from "./components/ExerciseHistory"
 import ProgressChart from "./components/ProgressChart"
 import WeeklyPlan from "./components/WeeklyPlan"
@@ -31,6 +32,7 @@ import { useRestTimer, restSecondsFromPreference, signalRestDone, DEFAULT_REST_S
 import { loadFontTheme } from "./lib/fonts"
 import { supabase } from "./supabaseClient"
 import { filterWorkouts, parseLocalDate, EMPTY_FILTERS } from "./lib/stats"
+import { DEMO_USER, isDemo } from "./lib/demoMode"
 import { browserStorage, loadPreferences, savePreferences, resolveLayout, platesKey, withExerciseMuscle, withExerciseRepRange, withPlateLoading } from "./lib/preferences"
 import { useWakeLock } from "./lib/wakeLock"
 import { useWorkoutInProgress } from "./lib/workoutSession"
@@ -120,7 +122,7 @@ function openAccount(userId) {
 
 // The user is gone from this device, and the copies of the account with them.
 function forgetUser() {
-  localStorage.removeItem("user")
+  browserStorage()?.removeItem("user")
   clearCopies(browserStorage())
 }
 const OFFLINE_FULL = "nejde se připojit a nevešel se ani do fronty v prohlížeči. Nech formulář otevřený a zkus to znovu, až se připojíš."
@@ -155,8 +157,9 @@ function withRow(rows, id, row) {
 // straight away. Read once when App mounts (not in an effect, which would render
 // the login screen first). Corrupt or blocked storage means "not signed in".
 function loadStoredUser() {
+  if (isDemo()) return DEMO_USER
   try {
-    const stored = localStorage.getItem("user")
+    const stored = browserStorage().getItem("user")
     return stored ? JSON.parse(stored) : null
   } catch {
     return null
@@ -329,7 +332,7 @@ function App() {
         const u = data.session.user
         const userInfo = { userId: u.id, email: u.email }
         setUser(userInfo)
-        localStorage.setItem("user", JSON.stringify(userInfo))
+        browserStorage()?.setItem("user", JSON.stringify(userInfo))
       } else if (!isSessionUnreachable(error)) {
         setUser(null)
         forgetUser()
@@ -342,7 +345,7 @@ function App() {
           const u = session.user
           const userInfo = { userId: u.id, email: u.email }
           setUser(userInfo)
-          localStorage.setItem("user", JSON.stringify(userInfo))
+          browserStorage()?.setItem("user", JSON.stringify(userInfo))
         } else if (event !== "INITIAL_SESSION") {
           // INITIAL_SESSION has no session also when an old one can't be renewed offline;
           // getSession above says which it is.
@@ -357,7 +360,7 @@ function App() {
 
   const handleLogin = (userInfo) => {
     setUser(userInfo)
-    localStorage.setItem("user", JSON.stringify(userInfo))
+    browserStorage()?.setItem("user", JSON.stringify(userInfo))
   }
 
   const handleLogout = async () => {
@@ -986,6 +989,7 @@ function App() {
   const loadProblem = loadError || (loading && !online ? OFFLINE_LIST : "")
   const hasCopy = account.workouts.at !== null
   const loadMessage = loadProblem && hasCopy ? copyText(account.workouts, loadProblem) : loadProblem
+  const demo = isDemo()
   // Reloading loses the form and the rest timer, so not during a workout.
   const updateNote = appUpdate.ready && !workout.active && (
     <div className="alert load-error app-update" role="status">
@@ -997,7 +1001,7 @@ function App() {
   )
   // Only to someone who uses the app, and when nothing else needs attention. On an iPhone the installed
   // app has its own storage, so a queue has to be sent from here first.
-  const installOffer = (install.way === "prompt" || install.way === "ios") &&
+  const installOffer = !demo && (install.way === "prompt" || install.way === "ios") &&
     !install.dismissed &&
     !workout.active &&
     !appUpdate.ready &&
@@ -1121,6 +1125,7 @@ function App() {
       workoutActive={workout.active}
       notifyStatus={restNotify.status}
       onEnableNotify={restNotify.enable}
+      demo={demo}
       installWay={install.way}
       onInstall={install.install}
     />
@@ -1189,6 +1194,7 @@ function App() {
         </header>
 
         <main className="m-main">
+          {demo && <DemoNote />}
           {updateNote}
           {/* Gym mode: only what you need between sets. Progress is under Tréninky → Pokrok. */}
           {current.page === "overview" && (
@@ -1353,11 +1359,13 @@ function App() {
 
       {desktopPage === "settings" ? (
         <main className="page page-scroll">
+          {demo && <DemoNote />}
           {updateNote}
           {settings}
         </main>
       ) : (
         <main className="page dashboard">
+          {demo && <DemoNote />}
           {updateNote}
           {installOffer}
           {statsSummary}

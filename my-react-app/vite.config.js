@@ -30,6 +30,7 @@ export default defineConfig(({ mode }) => ({
   // `npm test`: unit tests for src/lib and component tests, in a simulated browser (jsdom).
   test: {
     environment: 'jsdom',
+    include: ['src/**/*.test.{js,jsx}'], // e2e/ is for Playwright
     setupFiles: ['./src/test/setup.js'],
     restoreMocks: true,
     // Through Vite, so the tests get the same supabase-js as the build.

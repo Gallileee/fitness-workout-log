@@ -161,6 +161,7 @@ function Settings({
   workoutActive = false,
   notifyStatus = "off",
   onEnableNotify,
+  demo = false,
   installWay = null,
   onInstall,
 }) {
@@ -265,18 +266,24 @@ function Settings({
           </SettingsSection>
 
           <SettingsSection title="Účet" icon="settings">
-            <SettingRow title="Aplikace na ploše" hint={INSTALL_HINTS[installWay] ?? INSTALL_HINTS.none}>
+            {!demo && <SettingRow title="Aplikace na ploše" hint={INSTALL_HINTS[installWay] ?? INSTALL_HINTS.none}>
               {installWay === "prompt" && (
                 <button type="button" className="btn btn-secondary" onClick={onInstall}>
                   Nainstalovat
                 </button>
               )}
-            </SettingRow>
-            <SettingRow title="Přihlášen jako" hint={<strong className="text">{user.email}</strong>}>
-              <button type="button" className="btn btn-secondary" onClick={onLogout} disabled={loggingOut}>
-                <Icon name="logout" size={18} />
-                {loggingOut ? "Odhlašuji…" : "Odhlásit se"}
-              </button>
+            </SettingRow>}
+            <SettingRow title={demo ? "Ukázkový účet" : "Přihlášen jako"} hint={<strong className="text">{user.email}</strong>}>
+              {demo ? (
+                <a className="btn btn-secondary" href={import.meta.env.BASE_URL}>
+                  Ukončit ukázku
+                </a>
+              ) : (
+                <button type="button" className="btn btn-secondary" onClick={onLogout} disabled={loggingOut}>
+                  <Icon name="logout" size={18} />
+                  {loggingOut ? "Odhlašuji…" : "Odhlásit se"}
+                </button>
+              )}
             </SettingRow>
             <SettingRow title="Export tréninků" hint={exportHint(workouts.length, workoutsFrom)}>
               <button

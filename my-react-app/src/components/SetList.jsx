@@ -18,9 +18,10 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
   // Taking a set back or replacing the exercise can leave an open set that isn't there any more.
   const index = open !== null && open < sets.length ? open : null
 
+  // Has the text of the button in it ("8×80"), so that whoever controls the phone by voice can say what they see.
   const describe = (set, i) =>
-    `${setTitle(sets, i)}, ${name}: ${set.reps} opakování` +
-    (set.weight > 0 ? `, ${formatWeight(set.weight, units, { locale: "cs-CZ" })}` : "") +
+    `${setTitle(sets, i)}, ${name}: ${set.reps}` +
+    (set.weight > 0 ? `×${formatWeight(set.weight, units, { locale: "cs-CZ" })}` : " opakování") +
     (done !== null && i < done ? ", hotová" : "")
 
   const remove = () => {
@@ -46,22 +47,23 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
             key={i}
             type="button"
             data-set={i}
-            className={`chip set-chip ${done !== null && i < done ? "is-done" : ""} ${i === index ? "is-selected" : ""}`}
+            className={`chip set-chip ${set.warmup ? "is-warmup" : ""} ${done !== null && i < done ? "is-done" : ""} ${i === index ? "is-selected" : ""}`}
             aria-label={describe(set, i)}
             aria-expanded={i === index}
             aria-controls={i === index ? `${id}-edit` : undefined}
             onClick={() => setOpen(i === index ? null : i)}
           >
-            {set.warmup && <span className="set-chip-kind">R</span>}
-            {set.reps}
-            {set.weight > 0 && <span className="set-chip-weight">×{toDisplayWeight(set.weight, units).toLocaleString("cs-CZ")}</span>}
+            <span>
+              {set.reps}
+              {set.weight > 0 && <span className="set-chip-weight">×{toDisplayWeight(set.weight, units).toLocaleString("cs-CZ")}</span>}
+            </span>
           </button>
         ))}
         {/* aria-disabled, not gone: the focus stays on it. */}
         <button
           type="button"
           className="chip set-chip set-chip-add"
-          aria-label={`Přidat sérii, ${name}`}
+          aria-label={`Další série, ${name}`}
           aria-disabled={sets.length >= limits.sets || undefined}
           onClick={() => sets.length < limits.sets && onAdd()}
         >
@@ -69,7 +71,7 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
           série
         </button>
         {onWarmUp && (
-          <button type="button" className="chip set-chip set-chip-add" aria-label={`Přidat rozcvičku, ${name}`} onClick={warmUp}>
+          <button type="button" className="chip set-chip set-chip-add" aria-label={`Další rozcvička, ${name}`} onClick={warmUp}>
             <Icon name="plus" size={16} />
             rozcvička
           </button>

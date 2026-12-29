@@ -608,7 +608,7 @@ describe("sets as they were done", () => {
 
   test("adding and removing sets; the focus stays in the row", async () => {
     const { user, onSave } = open()
-    await user.click(screen.getByRole("button", { name: "Přidat sérii, Bench Press (Barbell)" }))
+    await user.click(screen.getByRole("button", { name: "Další série, Bench Press (Barbell)" }))
     expect(set(5)).toBeTruthy()
     await user.click(set(5))
     await user.click(editor(5).getByRole("button", { name: "Odebrat sérii" }))
@@ -637,7 +637,7 @@ describe("sets as they were done", () => {
     const saved = [{ ...bench, sets: 2 }, { ...bench, id: 2, sets: 1, reps: 7 }]
     const { user, onSave } = open({ isEditing: true, initialExercises: saved })
     expect(screen.getByText("Cviky v tréninku (1)")).toBeTruthy()
-    expect(set(3).getAttribute("aria-label")).toBe("Série 3, Bench Press (Barbell): 7 opakování, 80 kg")
+    expect(set(3).getAttribute("aria-label")).toBe("Série 3, Bench Press (Barbell): 7×80 kg")
     await user.click(set(3))
     await user.click(editor(3).getByRole("button", { name: "Opakování: přidat 1" }))
     expect(await save(user, onSave)).toEqual([[3, 8, 80]])
@@ -662,7 +662,7 @@ describe("sets as they were done", () => {
     await user.clear(reps)
     await user.type(reps, "101")
     expect(screen.getByRole("alert").textContent).toBe("Opakování musí být celé číslo od 1 do 100.")
-    expect(set(1).getAttribute("aria-label")).toMatch(/: 8 opakování/)
+    expect(set(1).getAttribute("aria-label")).toMatch(/: 8×80/)
     await user.click(screen.getByRole("button", { name: "Uložit trénink" }))
     expect(onSave).not.toHaveBeenCalled()
     await user.clear(reps)
@@ -695,7 +695,7 @@ describe("sets as they were done", () => {
 
   test("the button for one more set stays at the limit, so the focus does too", async () => {
     const { user } = open({ initialExercises: [{ ...bench, sets: 49 }] })
-    const add = screen.getByRole("button", { name: /^Přidat sérii/ })
+    const add = screen.getByRole("button", { name: /^Další série/ })
     await user.click(add)
     await user.click(add)
     expect(screen.getAllByRole("button", { name: /^Série \d+, Bench/ })).toHaveLength(50)

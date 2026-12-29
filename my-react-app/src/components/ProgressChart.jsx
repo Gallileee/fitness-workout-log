@@ -6,13 +6,13 @@ import { personalRecords, oneRepMaxHistory } from "../lib/stats"
 function ProgressChart({ workouts, units }) {
   const id = useId()
   // Only exercises that have at least one set usable for a 1RM estimate.
-  const options = personalRecords(workouts)
-    .filter((r) => r.bestE1rm !== null)
-    .map((r) => r.name)
+  const lifts = personalRecords(workouts).filter((r) => r.bestE1rm !== null)
+  const options = lifts.map((r) => r.name)
+  const strongest = lifts.reduce((best, r) => (best && best.bestE1rm >= r.bestE1rm ? best : r), null)
 
   const [selected, setSelected] = useState("")
-  // Fall back to the first option when nothing (or a no longer existing exercise) is selected.
-  const exercise = options.includes(selected) ? selected : options[0] || ""
+  // The strongest lift when nothing (or a no longer existing exercise) is selected.
+  const exercise = options.includes(selected) ? selected : (strongest?.name ?? "")
 
   if (options.length === 0) {
     return <p className="empty">Zatím žádné série, ze kterých jde odhadnout 1RM.</p>

@@ -1,5 +1,19 @@
 # Progress log
 
+## 2026-12-30 (52nd run): a demo without an account, and tests in real browsers
+
+The live app showed a visitor only a sign-in form, and everything the browser does itself was checked by hand in Edge. Plan:
+`docs/plans/2026-12-30-try-without-account.md`.
+
+- `/?demo` (`lib/demoMode.js`): `supabaseClient.js` loads the in-memory client with half a year of training (`demo/publicDemo.js`) in a chunk
+  of its own, which the service worker doesn't save in advance. A query and not a path, because Vercel has no rewrite for this app.
+- It runs on the same address as the real app, so `browserStorage()` gives the demo a storage in memory. **Use `browserStorage()`, never
+  `localStorage`**: `e2e/demo.spec.js` compares it before and after.
+- Playwright on the build (`e2e/`), Chromium and WebKit, with axe on every page. No retries.
+- axe found buttons whose spoken name didn't have the text on them (WCAG 2.5.3: someone controlling the phone by voice couldn't say what they
+  see): the set buttons, *série*, *rozcvička* and *+30 s*. Fixed.
+- The 1RM chart starts with the strongest lift instead of the first in the alphabet.
+
 ## 2026-12-30 (51st run): everything about one exercise
 
 "What is my best set of five on squats, and what have I done since autumn?" had no answer in the app. Plan: `docs/plans/2026-12-30-exercise-history.md`.
