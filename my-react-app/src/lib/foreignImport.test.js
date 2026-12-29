@@ -82,7 +82,7 @@ describe("Strong files", () => {
     const result = csvToWorkouts(file, { weightUnit: "kg" })
     assert.deepEqual(result.errors, [])
     assert.equal(result.format, "strong")
-    assert.deepEqual(result.skipped, { warmup: 1, noReps: 2, restTimer: 1, assisted: 1, workouts: 1 })
+    assert.deepEqual(result.skipped, { noReps: 2, restTimer: 1, assisted: 1, workouts: 1 })
     assert.deepEqual(result.workouts, [
       {
         date: "2025-11-22",
@@ -95,6 +95,7 @@ describe("Strong files", () => {
         type: "push",
         note: "Felt strong",
         exercises: [
+          { name: "Bench Press (Barbell)", sets: 0, warmupSets: 1, reps: 10, weight: 40 },
           { name: "Bench Press (Barbell)", sets: 2, reps: 6, weight: 80 },
           { name: "Bench Press (Barbell)", sets: 1, reps: 5, weight: 80 },
           { name: "Dips", sets: 1, reps: 12, weight: 0 },
@@ -110,7 +111,7 @@ describe("Strong files", () => {
 
   test("a Strong 'Set Type' column marks warm-ups too", () => {
     const header = `${STRONG_HEADER},"Set Type"`
-    const { workouts, skipped } = csvToWorkouts(
+    const { workouts } = csvToWorkouts(
       csv(
         header,
         '"2025-11-24 18:00:00","Legs","1h","Squat","1","60","8","","0","","","","Warm Up"',
@@ -118,12 +119,12 @@ describe("Strong files", () => {
         '"2025-11-24 18:00:00","Legs","1h","Squat","3","90","5","","0","","","","Drop Set"',
       ),
     )
-    assert.equal(skipped.warmup, 1)
     assert.deepEqual(
-      workouts[0].exercises.map((e) => [e.sets, e.reps, e.weight]),
+      workouts[0].exercises.map((e) => [e.sets, e.reps, e.weight, e.warmupSets ?? 0]),
       [
-        [1, 5, 100],
-        [1, 5, 90],
+        [0, 8, 60, 1],
+        [1, 5, 100, 0],
+        [1, 5, 90, 0],
       ],
     )
   })
@@ -166,13 +167,14 @@ describe("Hevy files", () => {
     )
     assert.deepEqual(result.errors, [])
     assert.equal(result.format, "hevy")
-    assert.deepEqual(result.skipped, { warmup: 1, noReps: 0, restTimer: 0, assisted: 0, workouts: 0 })
+    assert.deepEqual(result.skipped, { noReps: 0, restTimer: 0, assisted: 0, workouts: 0 })
     assert.deepEqual(result.workouts, [
       {
         date: "2025-06-30",
         type: "pull",
         note: "Good pump",
         exercises: [
+          { name: "Lat Pulldown (Cable)", sets: 0, warmupSets: 1, reps: 12, weight: 30 },
           { name: "Lat Pulldown (Cable)", sets: 2, reps: 10, weight: 60 },
           { name: "Bicep Curl (Dumbbell)", sets: 1, reps: 12, weight: 12.5 },
           { name: "Bicep Curl (Dumbbell)", sets: 1, reps: 12, weight: 10 },

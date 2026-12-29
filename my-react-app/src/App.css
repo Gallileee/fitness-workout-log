@@ -594,6 +594,10 @@ textarea.input {
   accent-color: var(--accent-solid);
 }
 
+.check-tall {
+  min-height: 44px;
+}
+
 /* Segmented control built from native radio buttons. */
 .segmented {
   display: inline-flex;
@@ -2076,6 +2080,32 @@ textarea.input {
   align-self: flex-end;
 }
 
+/* Warm-ups: a smaller line under what counts, as wide as the row. */
+.exercise-warmups {
+  display: block;
+  flex: 0 0 100%;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.exercise-list li,
+.today-exercises li {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.exercise-list .exercise-warmups,
+.today-exercises .exercise-warmups {
+  text-align: right;
+}
+
+/* The name and the sets share a row; a long name wraps in its part of it. */
+.exercise-list .exercise-name,
+.today-exercise-name {
+  flex: 1 1 0;
+}
+
 .today-exercises {
   list-style: none;
   margin: 0;
@@ -2401,10 +2431,19 @@ textarea.input {
   font-variant-numeric: tabular-nums;
 }
 
+/* A warm-up. */
+.set-chip-kind {
+  margin-right: var(--space-1);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 .set-chip-weight {
   color: var(--text-muted);
 }
 
+.set-chip.is-done .set-chip-kind,
 .set-chip.is-done .set-chip-weight {
   color: inherit;
 }

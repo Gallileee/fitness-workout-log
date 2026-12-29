@@ -12,6 +12,7 @@
 // only made when exactly one known name fits; anything else is left to the
 // owner in the import preview.
 import { exercises as builtIn } from "../data/exercises.js"
+import { isWarmup, setFields, setsIn } from "./warmups.js"
 
 const EQUIPMENT = new Set(["barbell", "dumbbell", "cable", "machine", "smith", "kettlebell", "band", "bodyweight", "ez"])
 
@@ -112,8 +113,8 @@ export function renameExercises(imported, map) {
     for (const ex of w.exercises) {
       const name = map[ex.name] || ex.name
       const last = exercises.at(-1)
-      if (last && last.name === name && last.reps === ex.reps && last.weight === ex.weight) {
-        last.sets += ex.sets
+      if (last && last.name === name && last.reps === ex.reps && last.weight === ex.weight && isWarmup(last) === isWarmup(ex)) {
+        Object.assign(last, setFields(setsIn(last) + setsIn(ex), isWarmup(ex)))
       } else {
         exercises.push({ ...ex, name })
       }

@@ -13,13 +13,15 @@
 // - Within a workout, the sets of one exercise are collected in file order,
 //   and consecutive sets with the same reps and weight become one entry
 //   (4 × 6 at 80 kg, then 1 × 5 at 80 kg = two entries), so volume is kept.
-// - Skipped, and counted for the preview: warm-up sets, sets without reps
+// - Warm-up sets are kept as warm-ups (warmups.js), which count for nothing.
+// - Skipped, and counted for the preview: sets without reps
 //   (cardio, planks and other timed sets), Strong's "Rest Timer" rows and sets
 //   with a negative weight (assisted exercises). A workout left with no
 //   exercises is skipped too.
 // - The workout type is guessed from its name (Push Day → push, Upper A →
 //   other); for "other", the name is kept in the note.
 import { fromDisplayWeight } from "./preferences.js"
+import { setFields } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 
 const COLUMNS = {
@@ -108,7 +110,7 @@ function number(value) {
   return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null
 }
 
-function isWarmup(setOrder, setType) {
+function isWarmupRow(setOrder, setType) {
   const type = setType.trim().toLowerCase()
   return setOrder.trim().toUpperCase() === "W" || ["warm up", "warm-up", "warmup", "2"].includes(type)
 }
@@ -121,7 +123,7 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
   const col = Object.fromEntries(Object.entries(COLUMNS[format]).map(([key, name]) => [key, header.indexOf(name)]))
   const get = (fields, key) => (col[key] >= 0 ? (fields[col[key]] ?? "") : "")
   const errors = []
-  const skipped = { warmup: 0, noReps: 0, restTimer: 0, assisted: 0, workouts: 0 }
+  const skipped = { noReps: 0, restTimer: 0, assisted: 0, workouts: 0 }
   const byKey = new Map()
 
   for (const { line, fields } of rows.slice(1)) {
@@ -170,21 +172,22 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
     const workout = byKey.get(key)
     if (!workout.sets.has(name)) workout.sets.set(name, [])
 
-    if (isWarmup(setOrder, get(fields, "setType"))) skipped.warmup++
-    else if (reps <= 0) skipped.noReps++
+    if (reps <= 0) skipped.noReps++
     else if (weight < 0) skipped.assisted++
-    else workout.sets.get(name).push({ reps, weight })
+    else workout.sets.get(name).push({ reps, weight, warmup: isWarmupRow(setOrder, get(fields, "setType")) })
   }
 
   const workouts = []
   for (const w of byKey.values()) {
     const exercises = []
     for (const [name, sets] of w.sets) {
-      let last = null
+      const runs = []
       for (const set of sets) {
-        if (last && last.reps === set.reps && last.weight === set.weight) last.sets++
-        else exercises.push((last = { name, sets: 1, reps: set.reps, weight: set.weight }))
+        const last = runs.at(-1)
+        if (last && last.reps === set.reps && last.weight === set.weight && last.warmup === set.warmup) last.count++
+        else runs.push({ ...set, count: 1 })
       }
+      for (const { count, warmup, reps, weight } of runs) exercises.push({ name, ...setFields(count, warmup), reps, weight })
     }
     if (!exercises.length) {
       skipped.workouts++

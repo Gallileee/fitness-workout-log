@@ -6,9 +6,10 @@
 //
 // The import is all or nothing: if any row is wrong, nothing is imported and
 // the errors name the line, so the owner can fix the file and try again.
-// Workouts that are already in the account (same date, type and exercises) are
+// Workouts that are already in the account (same date, type and working sets) are
 // skipped, so importing the same file twice doesn't double the history.
-import { CSV_COLUMNS } from "./csvExport.js"
+import { CSV_COLUMNS, WARMUP_COLUMN } from "./csvExport.js"
+import { setFields, workingEntries } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 import { WORKOUT_TYPES } from "./workoutTypes.js"
 import { detectForeignFormat, foreignToWorkouts } from "./foreignImport.js"
@@ -111,13 +112,25 @@ function exerciseFrom(fields, col, errors, line) {
     if (raw.sets.trim() || raw.reps.trim() || raw.weight.trim()) errors.push({ line, message: "chybí název cviku." })
     return null
   }
-  const sets = parseNumber(raw.sets)
+  // A warm-up row has its number of sets in its own column and 0 (or nothing) under sets.
+  const warmupText = (fields[col[WARMUP_COLUMN]] ?? "").trim()
+  const warmupSets = warmupText === "" ? 0 : parseNumber(warmupText)
+  if (!Number.isInteger(warmupSets) || warmupSets < 0) {
+    errors.push({ line, message: `rozcvičovací série musí být celé číslo od 0 (je „${warmupText}“).` })
+    return null
+  }
+  const plainSets = raw.sets.trim() === "" && warmupSets ? 0 : parseNumber(raw.sets)
+  if (warmupSets && plainSets) {
+    errors.push({ line, message: "řádek má série i rozcvičovací série, rozděl ho na dva." })
+    return null
+  }
+  const sets = plainSets === null ? null : warmupSets || plainSets
   const reps = parseNumber(raw.reps)
   const weight = parseNumber(raw.weight)
   if (!Number.isInteger(sets) || sets < 1) errors.push({ line, message: `série musí být celé číslo od 1 (je „${raw.sets}“).` })
   else if (!Number.isInteger(reps) || reps < 1) errors.push({ line, message: `opakování musí být celé číslo od 1 (je „${raw.reps}“).` })
   else if (weight === null || weight < 0) errors.push({ line, message: `váha musí být číslo od 0 v kg (je „${raw.weight}“).` })
-  else return { name, sets, reps, weight }
+  else return { name, ...setFields(sets, warmupSets > 0), reps, weight }
   return null
 }
 
@@ -169,7 +182,7 @@ function result(workouts, errors, format = null, skipped = null) {
 // one workout, as the export writes them.
 function appRowsToWorkouts(rows, header) {
   const errors = []
-  const col = Object.fromEntries(CSV_COLUMNS.map((c) => [c, header.indexOf(c)]))
+  const col = Object.fromEntries([...CSV_COLUMNS, WARMUP_COLUMN].map((c) => [c, header.indexOf(c)]))
 
   const workouts = []
   let current = null
@@ -195,16 +208,23 @@ function appRowsToWorkouts(rows, header) {
   return [workouts, errors]
 }
 
-// What makes two workouts the same for the import: date, type and the
-// exercises in order (name, sets, reps, weight). The note doesn't count, so a
-// workout whose note was edited later isn't imported again.
+// What makes two workouts the same for the import: date, type and the working
+// sets in order (name, sets, reps, weight). The note doesn't count, so a
+// workout whose note was edited later isn't imported again. Neither do
+// warm-ups: an earlier version left them out of a Strong or Hevy file, and the
+// same file must not add its whole history again. A workout with nothing else
+// is compared by them.
 export function workoutSignature(workout) {
-  const exercises = (workout?.exercises || []).map((ex) => [
-    String(ex?.name ?? "").trim(),
-    Number(ex?.sets),
-    Number(ex?.reps),
-    Number(ex?.weight),
-  ])
+  const all = workout?.exercises || []
+  const working = workingEntries(all)
+  const exercises = []
+  for (const ex of working.length ? working : all) {
+    const [name, sets, reps, weight] = [String(ex?.name ?? "").trim(), Number(ex?.sets), Number(ex?.reps), Number(ex?.weight)]
+    const last = exercises.at(-1)
+    // A warm-up between equal sets splits them into two entries.
+    if (working.length && last && last[0] === name && last[2] === reps && last[3] === weight) last[1] += sets
+    else exercises.push(working.length ? [name, sets, reps, weight] : [name, sets, reps, weight, Number(ex?.warmupSets)])
+  }
   return JSON.stringify([workout?.date ?? "", workout?.type ?? "", exercises])
 }
 

@@ -5,13 +5,28 @@ import DatePicker from "./DatePicker.jsx"
 import NumberStepper from "./NumberStepper"
 import SetTracker from "./SetTracker"
 import SetList from "./SetList"
+import ExerciseSets from "./ExerciseSets"
 import RestTimer from "./RestTimer"
 import Icon from "./Icon"
 import PlateLoad from "./PlateLoad"
 import { WORKOUT_TYPES } from "../lib/workoutTypes"
 import { OPTIONS, formatWeight, fromDisplayWeight, repRangeFor, toDisplayWeight, weightUnit } from "../lib/preferences"
 import { lastPerformance } from "../lib/history"
-import { addSet, changeSet, formatSets, groupExercises, removeSet, repeatSet, setCount, setsOf, workingSets } from "../lib/setLog"
+import {
+  addSet,
+  addWarmups,
+  changeSet,
+  formatSets,
+  groupExercises,
+  removeSet,
+  repeatSet,
+  setCount,
+  setsOf,
+  setTitle,
+  workingSets,
+} from "../lib/setLog"
+import { isWarmup, setFields, setsIn } from "../lib/warmups"
+import { proposeWarmups } from "../lib/warmupPlan"
 import { beats, bestLifts, groupRecord, standingRecords } from "../lib/records"
 import { estimateOneRepMax } from "../lib/stats"
 import RecordMark from "./RecordMark"
@@ -32,7 +47,7 @@ const MAX_SET_BUTTONS = 50
 const SET_LIMITS = { sets: MAX_SET_BUTTONS, reps: MAX_SETS_REPS, weight: MAX_WEIGHT }
 
 // Damaged entries without a number of sets have none to show, and changing the others would drop them.
-const hasSetButtons = (entries) => entries.every((ex) => Number(ex.sets) >= 1) && setCount(entries) <= MAX_SET_BUTTONS
+const hasSetButtons = (entries) => entries.every((ex) => setsIn(ex) >= 1) && setCount(entries) <= MAX_SET_BUTTONS
 
 const newId = () => Date.now() + Math.random()
 
@@ -132,6 +147,7 @@ function WorkoutForm({
   const [sets, setSets] = useState(3)
   const [reps, setReps] = useState(10)
   const [weight, setWeight] = useState(DEFAULT_WEIGHT[units] ?? 60)
+  const [warmup, setWarmup] = useState(false)
 
   const [useCustomExercise, setUseCustomExercise] = useState(false)
   const [customExerciseName, setCustomExerciseName] = useState("")
@@ -183,12 +199,13 @@ function WorkoutForm({
   )
   const best = useMemo(() => (last ? bestLifts(soFar, currentName) : null), [last, soFar, currentName])
   const typed = { weight: fromDisplayWeight(weight, units), reps: Number(reps) }
-  const beaten = beats(typed, best)
+  const beaten = warmup ? null : beats(typed, best)
   const formRecords = useMemo(() => standingRecords(soFar).get("form"), [soFar])
   const formatKg = (kg) => formatWeight(kg, units, { locale: "cs-CZ" })
   // The plate calculator shows for exercises loaded with plates; one hidden by the user keeps
   // its picker, so it can be shown again.
   const loading = loadingFor(currentName, plateLoading)
+  const gymPlates = plates ?? DEFAULT_PLATES[units] ?? DEFAULT_PLATES.metric
   const showPlates = Boolean(currentName) && (loading !== "none" || defaultLoading(currentName) !== "none")
 
   // Next step from last time's working sets, in this exercise's rep range.
@@ -212,11 +229,15 @@ function WorkoutForm({
   const applyLast = (performance) => fillIn(workingSets(performance.entries) ?? performance.entries[0])
 
   // Last time's numbers when there are some, else the template's target.
-  const handleExerciseSelect = (name) => {
-    setExerciseName(name)
+  const fillInFor = (name) => {
     const performance = findLast(name)
     if (performance) applyLast(performance)
     else if (templateEntryFor(name)) fillIn(templateEntryFor(name))
+  }
+
+  const handleExerciseSelect = (name) => {
+    setExerciseName(name)
+    fillInFor(name)
   }
 
   const handleAddExercise = (e) => {
@@ -230,13 +251,17 @@ function WorkoutForm({
     const newExercise = {
       id: newId(),
       name: finalName,
-      sets: Number(sets),
+      ...setFields(Number(sets), warmup),
       reps: Number(reps),
       weight: fromDisplayWeight(weight, units),
     }
 
     setExercises((prev) => [...prev, newExercise])
-    resetExerciseForm()
+    if (warmup) {
+      // The working sets of the same exercise come next.
+      setWarmup(false)
+      fillInFor(finalName)
+    } else resetExerciseForm()
     if (restTimer && restSeconds) restTimer.start(restSeconds)
   }
 
@@ -264,6 +289,18 @@ function WorkoutForm({
     setExercises((prev) => change(prev, group.start, ...args, newId))
     const count = doneOf(group)
     if (count) setDoneOf(group, change === removeSet && args[0] < count ? count - 1 : count)
+  }
+
+  // Proposed warm-ups for an exercise that has none, before its first set is ticked off.
+  const warmupsFor = (group) => {
+    if (group.entries.some(isWarmup) || doneOf(group) > 0) return []
+    const proposed = proposeWarmups(workingSets(group.entries)?.weight, {
+      loading: loadingFor(group.name, plateLoading),
+      units,
+      bar,
+      plates: gymPlates,
+    })
+    return setCount(group.entries) + proposed.length <= MAX_SET_BUTTONS ? proposed : []
   }
 
   const handleSetError = (group, message) => {
@@ -305,7 +342,7 @@ function WorkoutForm({
     const picked = templates.find((t) => String(t.id) === value)
     if (picked) setType(picked.type)
   }
-  const isLogged = (name) => exercises.some((ex) => ex.name.toLowerCase() === name.toLowerCase())
+  const isLogged = (name) => exercises.some((ex) => ex.name.toLowerCase() === name.toLowerCase() && !isWarmup(ex))
 
   // Picks a planned exercise: from the list when it's there, otherwise as a
   // custom name. Either way last time's numbers are filled in.
@@ -318,9 +355,7 @@ function WorkoutForm({
     }
     setUseCustomExercise(true)
     setCustomExerciseName(name)
-    const performance = findLast(name)
-    if (performance) applyLast(performance)
-    else if (templateEntryFor(name)) fillIn(templateEntryFor(name))
+    fillInFor(name)
   }
   const title = isEditing ? "Upravit trénink" : "Nový trénink"
 
@@ -560,15 +595,20 @@ function WorkoutForm({
               weight={weight}
               units={units}
               bar={bar}
-              plates={plates ?? DEFAULT_PLATES[units] ?? DEFAULT_PLATES.metric}
+              plates={gymPlates}
               loading={loading}
               onLoadingChange={onPlateLoadingChange && ((value) => onPlateLoadingChange(currentName, value))}
             />
           )}
 
+          <label className="check check-tall">
+            <input type="checkbox" checked={warmup} onChange={(e) => setWarmup(e.target.checked)} />
+            Rozcvičovací série
+          </label>
+
           <button type="button" className="btn btn-secondary btn-block" onClick={handleAddExercise}>
             <Icon name="plus" size={18} />
-            Přidat cvik
+            {warmup ? "Přidat rozcvičku" : "Přidat cvik"}
           </button>
         </fieldset>
 
@@ -578,14 +618,17 @@ function WorkoutForm({
             <p className="empty">Zatím žádný cvik.</p>
           ) : (
             <ul className="form-exercises">
-              {groups.map((group) => (
+              {groups.map((group) => {
+                const sets = setsOf(group.entries)
+                const warmups = warmupsFor(group)
+                return (
                 <li key={group.entries[0].id}>
                   <div>
                     <div className="exercise-name">
                       {group.name}
                       <RecordMark kind={groupRecord(formRecords, group)} />
                     </div>
-                    <div className="muted small">{formatSets(group.entries, units)}</div>
+                    <ExerciseSets className="muted small" entries={group.entries} units={units} />
                   </div>
                   <button
                     type="button"
@@ -598,7 +641,7 @@ function WorkoutForm({
                   {hasSetButtons(group.entries) && (
                     <SetList
                       name={group.name}
-                      sets={setsOf(group.entries)}
+                      sets={sets}
                       done={tracksSets ? doneOf(group) : null}
                       units={units}
                       unit={unit}
@@ -610,6 +653,7 @@ function WorkoutForm({
                       onRepeat={(i) => updateSets(group, repeatSet, i)}
                       onAdd={() => updateSets(group, addSet)}
                       onRemove={(i) => updateSets(group, removeSet, i)}
+                      onWarmUp={warmups.length ? () => updateSets(group, addWarmups, warmups) : null}
                     />
                   )}
                   {tracksSets && (
@@ -617,11 +661,13 @@ function WorkoutForm({
                       name={group.name}
                       sets={setCount(group.entries)}
                       done={doneOf(group)}
+                      next={doneOf(group) < sets.length ? setTitle(sets, doneOf(group)) : ""}
                       onChange={(count) => handleDoneChange(group, count)}
                     />
                   )}
                 </li>
-              ))}
+                )
+              })}
             </ul>
           )}
           <p className="visually-hidden" aria-live="polite">
