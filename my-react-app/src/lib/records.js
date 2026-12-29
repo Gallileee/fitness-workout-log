@@ -7,7 +7,7 @@ import { estimateOneRepMax, parseLocalDate } from "./stats.js"
 
 // The form shows weights rounded to 0.1 kg or lb, so last time's 61.25 kg is saved again as 61.3 kg.
 // Weights this close (kg) are the same one, and only more repetitions with it can be a record.
-const SAME_WEIGHT = 0.06
+export const SAME_WEIGHT = 0.06
 const isHeavier = (weight, than) => weight - than > SAME_WEIGHT
 
 // Whether a lift's estimate beats the estimate `e1rm`, which was made with `weight`.
@@ -91,9 +91,8 @@ export function standingRecords(workouts) {
 }
 
 // The record held by any entry of an exercise (groupExercises in lib/setLog.js), a weight before an estimate.
-export function groupRecord(kinds, group) {
-  const held = group.entries.map((_, i) => kinds?.get(group.start + i))
-  return held.includes("weight") ? "weight" : held.find(Boolean)
-}
+export const groupRecord = (kinds, group) => topRecord(group.entries.map((_, i) => kinds?.get(group.start + i)))
+
+export const topRecord = (held) => (held.includes("weight") ? "weight" : held.find(Boolean))
 
 export const recordLabel = (kind) => (kind === "weight" ? "Rekord" : "Rekord 1RM")

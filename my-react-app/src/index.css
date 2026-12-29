@@ -28,7 +28,7 @@ body {
 }
 
 /* No page scrolling behind an open dialog. */
-body:has(.overlay) {
+body:has(.overlay, dialog[open]) {
   overflow: hidden;
 }
 

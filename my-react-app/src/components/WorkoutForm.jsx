@@ -79,6 +79,7 @@ function exerciseError({ name, sets, reps, weight, unit }) {
 // saving: a save is on its way. saveError: message from the parent when saving failed; the form stays
 // filled in. saveNote: the same for good news (the first version is saved, there are newer changes).
 // history: the user's other workouts, for the "Minule" (last time) hint and prefill.
+// onOpenExercise(name): shows everything about the chosen exercise (*Historie*).
 // repRange: "6-10" etc., for the progressive overload suggestion.
 // exerciseRepRanges: per-exercise ranges ({ "lateral raise": "12-15" }) that replace repRange for that exercise;
 // onRepRangeChange(name, range) saves one ("" = follow repRange again). Without it there is no picker.
@@ -110,6 +111,7 @@ function WorkoutForm({
   saveError = "",
   saveNote = "",
   history = [],
+  onOpenExercise,
   repRange = "6-10",
   exerciseRepRanges = {},
   onRepRangeChange,
@@ -516,9 +518,16 @@ function WorkoutForm({
                     <span className="last-time-label">Minule ({formatWorkoutDate(last.date)}):</span>{" "}
                     {formatSets(last.entries, units)}
                   </span>
-                  <button type="button" className="btn btn-ghost btn-small" onClick={() => applyLast(last)}>
-                    Použít
-                  </button>
+                  <span className="last-time-actions">
+                    {onOpenExercise && (
+                      <button type="button" className="btn btn-ghost btn-small" aria-haspopup="dialog" onClick={() => onOpenExercise(currentName)}>
+                        Historie
+                      </button>
+                    )}
+                    <button type="button" className="btn btn-ghost btn-small" onClick={() => applyLast(last)}>
+                      Použít
+                    </button>
+                  </span>
                 </p>
               )}
               {best && (

@@ -7,6 +7,7 @@ import WorkoutFilters from "./components/WorkoutFilters"
 import StatsSummary from "./components/StatsSummary"
 import PersonalRecords from "./components/PersonalRecords"
 import MuscleVolume from "./components/MuscleVolume"
+import ExerciseHistory from "./components/ExerciseHistory"
 import ProgressChart from "./components/ProgressChart"
 import WeeklyPlan from "./components/WeeklyPlan"
 import PlanAdherence from "./components/PlanAdherence"
@@ -215,6 +216,7 @@ function App() {
 
   const [view, setView] = useState("dashboard")
   const [page, setPage] = useState("overview")
+  const [historyOf, setHistoryOf] = useState(null) // the exercise whose history is open
   // The weekly plan comes first: it matters more day to day than the records.
   const [sideTab, setSideTab] = useState("plan")
   // Mobile "Tréninky" page: the history list, or progress (summary, 1RM, sets per muscle, records).
@@ -652,9 +654,12 @@ function App() {
     setView("dashboard")
   }
 
+  const closeHistory = useCallback(() => setHistoryOf(null), [])
   // Escape closes the workout dialog.
   const dialogOpen = view !== "dashboard"
-  const onEscape = useEffectEvent(closeForm)
+  const onEscape = useEffectEvent(() => {
+    if (historyOf === null) closeForm() // the browser closes the history over it
+  })
   useEffect(() => {
     if (!dialogOpen) return
     const onKey = (e) => {
@@ -952,6 +957,7 @@ function App() {
 
   // LOGIN VIEW
   if (!user) {
+    if (historyOf !== null) setHistoryOf(null) // not for whoever signs in next
     return (
       <div className="app-shell" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
         <Login onLogin={handleLogin} />
@@ -1064,6 +1070,7 @@ function App() {
         onResolve={handleResolveConflict}
         templates={templates}
         onSaveTemplate={handleSaveTemplate}
+        onOpenExercise={setHistoryOf}
         emptyText={emptyText}
         pageSize={WORKOUTS_PAGE_SIZE}
       />
@@ -1071,7 +1078,7 @@ function App() {
   )
 
   const chart = <ProgressChart workouts={statsWorkouts} units={units} />
-  const recordsTable = <PersonalRecords workouts={statsWorkouts} units={units} />
+  const recordsTable = <PersonalRecords workouts={statsWorkouts} units={units} onOpenExercise={setHistoryOf} />
   // Always the whole log: a week is a week, whatever the history filter shows.
   const muscles = (
     <MuscleVolume
@@ -1119,6 +1126,11 @@ function App() {
     />
   )
 
+  // The whole log, whatever the filter: the question is about the exercise. The key is for the same reason as below.
+  const exerciseHistory = historyOf !== null && (
+    <ExerciseHistory key="exercise-history" name={historyOf} workouts={workouts} records={records} units={units} onClose={closeHistory} />
+  )
+
   // The key keeps the open form when the layout changes (a turned phone): the two layouts render
   // it after a different number of siblings, and without it the form would start again.
   const dialog = dialogOpen && (
@@ -1139,6 +1151,7 @@ function App() {
         saveError={saveError}
         saveNote={saveNote}
         history={formHistory}
+        onOpenExercise={setHistoryOf}
         repRange={preferences.repRange}
         exerciseRepRanges={preferences.exerciseRepRanges}
         onRepRangeChange={(name, range) =>
@@ -1207,6 +1220,7 @@ function App() {
                 units={units}
                 onEdit={handleEditWorkout}
                 onStart={handleNewWorkout}
+                onOpenExercise={setHistoryOf}
               />
               {loadProblem && hasCopy && (
                 <p className="muted small" role="status">
@@ -1295,6 +1309,7 @@ function App() {
         </nav>
 
         {dialog}
+        {exerciseHistory}
       </div>
     )
   }
@@ -1402,6 +1417,7 @@ function App() {
       )}
 
       {dialog}
+      {exerciseHistory}
     </div>
   )
 }

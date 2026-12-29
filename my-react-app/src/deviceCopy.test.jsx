@@ -78,7 +78,7 @@ afterEach(() => vi.restoreAllMocks())
 test("records: marked in the history once, and the form says what beats them", async () => {
   const user = await open()
   await waitFor(() => expect(document.querySelectorAll(".loading-dot")).toHaveLength(0))
-  const squats = screen.getAllByText("Squat (Barbell Back)", { selector: ".exercise-list .exercise-name" })
+  const squats = screen.getAllByText("Squat (Barbell Back)", { selector: ".exercise-list .exercise-name *" }).map((el) => el.closest(".exercise-name"))
   expect(squats.map((el) => el.textContent.includes("Rekord"))).toEqual([true, ...squats.slice(1).map(() => false)])
 
   await user.click(screen.getByRole("button", { name: "Nový trénink" }))

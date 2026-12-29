@@ -1,11 +1,12 @@
 // src/components/PersonalRecords.jsx
 import { memo } from "react"
+import ExerciseName from "./ExerciseName"
 import { personalRecords, MAX_REPS_FOR_1RM } from "../lib/stats"
 import { formatWeight } from "../lib/preferences"
 
 const MAX_ROWS = 8
 
-function PersonalRecords({ workouts, units }) {
+function PersonalRecords({ workouts, units, onOpenExercise }) {
   // Strongest lifts first, so the most relevant records stay visible.
   const records = personalRecords(workouts)
     .sort((a, b) => (b.bestE1rm ?? b.bestWeight) - (a.bestE1rm ?? a.bestWeight))
@@ -30,7 +31,9 @@ function PersonalRecords({ workouts, units }) {
       <tbody>
         {records.map((r) => (
           <tr key={r.name}>
-            <th scope="row">{r.name}</th>
+            <th scope="row">
+              <ExerciseName name={r.name} onOpen={onOpenExercise} />
+            </th>
             <td title={r.bestWeightDate || ""}>{weight(r.bestWeight)}</td>
             <td title={r.bestE1rmDate || ""}>{r.bestE1rm === null ? "–" : weight(r.bestE1rm)}</td>
           </tr>

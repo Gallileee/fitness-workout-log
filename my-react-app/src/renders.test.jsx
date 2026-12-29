@@ -56,6 +56,15 @@ test("opening the form leaves the dashboard alone, and typing in it doesn't go t
   expect(calls()).toEqual(chosen)
 })
 
+test("the history of an exercise leaves the dashboard alone, and the running rest leaves the history alone", async () => {
+  click("Pauza 1:30")
+  const before = calls()
+  fireEvent.click(screen.getAllByRole("button", { name: "Squat (Barbell Back)" })[0])
+  screen.getByRole("dialog", { name: "Squat (Barbell Back)" })
+  await advance(5000)
+  expect(calls()).toEqual({ ...before, oneRepMaxHistory: before.oneRepMaxHistory + 1 })
+})
+
 test("a new day changes the cards although the log is the same", async () => {
   expect(document.querySelector(".adherence-day.is-today, .adherence-day.is-done, .adherence-day.is-other").textContent).toMatch(/28\. 12\./)
   const before = calls()

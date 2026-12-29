@@ -5,6 +5,7 @@ import { workoutVolume } from "../lib/stats"
 import { formatWeight } from "../lib/preferences"
 import { formatWorkoutDate } from "../lib/format"
 import { workoutTypeLabel } from "../lib/workoutTypes"
+import ExerciseName from "./ExerciseName"
 import ExerciseSets from "./ExerciseSets"
 import RecordMark from "./RecordMark"
 import { groupRecord } from "../lib/records"
@@ -25,6 +26,7 @@ import { findTemplate, templateNameError, MAX_TEMPLATE_NAME } from "../lib/templ
 // onSaveTemplate(workout, name): when given, a bookmark button saves the workout as a
 // template; it may return a promise (an error stays in the card). templates: the saved
 // ones, to say when a name replaces one.
+// onOpenExercise(name): when given, the names of exercises open their history.
 // The inline form for a template's name.
 function TemplateForm({ form, replaces, onName, onSubmit, onCancel }) {
   const inputId = `template-name-${String(form.id)}`
@@ -81,13 +83,13 @@ function TemplateForm({ form, replaces, onName, onSubmit, onCancel }) {
   )
 }
 
-function ExerciseList({ workout, units, records }) {
+function ExerciseList({ workout, units, records, onOpenExercise }) {
   return (
     <ul className="exercise-list">
       {groupExercises(workout.exercises).map((group) => (
         <li key={group.entries[0].id ?? group.start}>
           <span className="exercise-name">
-            {group.name}
+            <ExerciseName name={group.name} onOpen={onOpenExercise} />
             <RecordMark kind={groupRecord(records, group)} />
           </span>
           <ExerciseSets className="exercise-sets" entries={group.entries} units={units} />
@@ -154,6 +156,7 @@ function WorkoutList({
   onUndo,
   onResolve,
   onSaveTemplate,
+  onOpenExercise,
   templates = [],
   emptyText = "Zatím žádné tréninky.",
   pageSize = Infinity,
@@ -422,7 +425,7 @@ function WorkoutList({
               </p>
             )}
 
-            <ExerciseList workout={w} units={units} records={records?.get(w.id)} />
+            <ExerciseList workout={w} units={units} records={records?.get(w.id)} onOpenExercise={onOpenExercise} />
 
             <div className="workout-foot">
               {w.note ? <p className="workout-note">{w.note}</p> : <span />}

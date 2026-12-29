@@ -8,10 +8,11 @@ import { groupRecord } from "../lib/records"
 import { groupExercises } from "../lib/setLog"
 import { formatWorkoutDate } from "../lib/format"
 import { queueMark } from "../lib/pendingChanges"
+import ExerciseName from "./ExerciseName"
 import ExerciseSets from "./ExerciseSets"
 import RecordMark from "./RecordMark"
 
-function TodayCard({ today, workouts, records, units, onEdit, onStart }) {
+function TodayCard({ today, workouts, records, units, onEdit, onStart, onOpenExercise }) {
   const planned = today.type === "off" ? "Volno" : workoutTypeLabel(today.type)
 
   return (
@@ -24,7 +25,7 @@ function TodayCard({ today, workouts, records, units, onEdit, onStart }) {
       </div>
 
       {workouts.length === 0 ? (
-        <TodayStart today={today} planned={planned} onStart={onStart} />
+        <TodayStart today={today} planned={planned} onStart={onStart} onOpenExercise={onOpenExercise} />
       ) : (
         workouts.map((w) => (
           <div key={w.id} className="today-workout">
@@ -32,7 +33,7 @@ function TodayCard({ today, workouts, records, units, onEdit, onStart }) {
               {groupExercises(w.exercises).map((group) => (
                 <li key={group.entries[0].id ?? group.start}>
                   <span className="today-exercise-name">
-                    {group.name}
+                    <ExerciseName name={group.name} onOpen={onOpenExercise} />
                     <RecordMark kind={groupRecord(records?.get(w.id), group)} />
                   </span>
                   <ExerciseSets className="today-exercise-sets" entries={group.entries} units={units} />
@@ -52,7 +53,7 @@ function TodayCard({ today, workouts, records, units, onEdit, onStart }) {
   )
 }
 
-function TodayStart({ today, planned, onStart }) {
+function TodayStart({ today, planned, onStart, onOpenExercise }) {
   if (today.type === "off") {
     return (
       <>
@@ -72,7 +73,9 @@ function TodayStart({ today, planned, onStart }) {
           <div className="today-last-label">Minule ({formatWorkoutDate(today.sourceDate)})</div>
           <ul className="today-last-list">
             {names.map((name) => (
-              <li key={name}>{name}</li>
+              <li key={name}>
+                <ExerciseName name={name} onOpen={onOpenExercise} />
+              </li>
             ))}
           </ul>
         </div>

@@ -1,5 +1,17 @@
 # Progress log
 
+## 2026-12-30 (51st run): everything about one exercise
+
+"What is my best set of five on squats, and what have I done since autumn?" had no answer in the app. Plan: `docs/plans/2026-12-30-exercise-history.md`.
+
+- `components/ExerciseHistory.jsx`, opened by an exercise's name in the workout list, *Dnes* and the records, and by *Historie* in the form:
+  best sets, the 1RM chart (`OneRepMaxChart.jsx`, split from `ProgressChart`) and every session, ten at a time. Always the whole log.
+- Best sets are a Pareto front (`bestSets` in `lib/exerciseHistory.js`): a set is there when no other had at least the weight and at least the
+  repetitions. Same rules as records: 0.06 kg apart is the same weight, a tie stays with the earlier day, warm-ups are out.
+- It is a native `<dialog>` with `showModal()`: focus, Escape and going over the form are the browser's work. jsdom has no `showModal`, so
+  `test/setup.js` has a stand-in, and Escape, the backdrop and the returned focus were checked in Edge only.
+- The chart's value and change use a decimal comma like the rest of the app (they had a point).
+
 ## 2026-12-29 (50th run): warm-up sets, and a rest that survives a reload
 
 Closes next steps 5 and 6. Plan, with what every part of the app does with a warm-up: `docs/plans/2026-12-29-warm-up-sets.md`.
