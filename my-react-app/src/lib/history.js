@@ -1,10 +1,11 @@
 // src/lib/history.js
 // Helpers for logging quickly: what was done last time, and +/− steps for number inputs.
 // Pure functions, tested with Vitest.
+import { workingEntries } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 
 // The most recent workout that contains `exerciseName` (matched
-// case-insensitively, like personal records), with every entry of that
+// case-insensitively, like personal records), with every working entry of that
 // exercise in it: { date, entries: [{ sets, reps, weight }] } or null.
 //
 // onOrBefore ("YYYY-MM-DD", optional): ignore workouts after this date, so
@@ -22,7 +23,7 @@ export function lastPerformance(workouts, exerciseName, { onOrBefore } = {}) {
     if (!parseLocalDate(w?.date)) continue
     if (limit && w.date > limit) continue
     if (best && w.date <= best.date) continue
-    const entries = (w.exercises || [])
+    const entries = workingEntries(w.exercises || [])
       .filter((ex) => String(ex?.name || "").trim().toLowerCase() === key)
       .map((ex) => ({ sets: Number(ex.sets) || 0, reps: Number(ex.reps) || 0, weight: Number(ex.weight) || 0 }))
     if (entries.length) best = { date: w.date, entries }

@@ -5,6 +5,8 @@ import {
   formatClock,
   restSecondsFromPreference,
   signalRestDone,
+  readRest,
+  REST_KEY,
   useRestTimer,
 } from "./restTimer"
 import RestTimer from "../components/RestTimer"
@@ -150,6 +152,182 @@ describe("useRestTimer + RestTimer", () => {
     vi.setSystemTime(Date.now() + 60_000)
     advance(250)
     expect(clock()).toBe("0:30")
+  })
+})
+
+describe("a rest kept over a reload", () => {
+  function Kept({ onDone }) {
+    return <RestTimer timer={useRestTimer({ onDone, storage: localStorage })} defaultSeconds={90} />
+  }
+  const open = () => {
+    const onDone = vi.fn()
+    return { onDone, ...render(<Kept onDone={onDone} />) }
+  }
+  const click = (name) => fireEvent.click(screen.getByRole("button", { name }))
+  const advance = (ms) => act(() => vi.advanceTimersByTime(ms))
+  const away = (ms) => vi.setSystemTime(Date.now() + ms)
+  const startAndClose = () => {
+    const { unmount } = open()
+    click("Pauza 1:30")
+    unmount()
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test("goes on with the right time and rings at its end", () => {
+    startAndClose()
+    away(40_000)
+    const { onDone } = open()
+    expect(screen.getByRole("timer").textContent).toBe("0:50")
+    advance(50_100)
+    expect(onDone).toHaveBeenCalledOnce()
+    expect(screen.getByRole("status").textContent).toContain("Pauza skončila")
+  })
+
+  test("+30 s is kept too", () => {
+    const { unmount } = open()
+    click("Pauza 1:30")
+    click("Prodloužit pauzu o 30 sekund")
+    unmount()
+    open()
+    expect(screen.getByRole("timer").textContent).toBe("2:00")
+  })
+
+  test("one that ended a moment ago rings, one from a few minutes ago is only shown, an old one is gone", () => {
+    for (const [late, rings, shown] of [[60_000, 1, true], [5 * 60_000, 0, true], [11 * 60_000, 0, false]]) {
+      startAndClose()
+      away(90_000 + late)
+      const { onDone, unmount } = open()
+      advance(300)
+      expect(onDone).toHaveBeenCalledTimes(rings)
+      expect(screen.queryByText("Pauza skončila") !== null).toBe(shown)
+      unmount()
+      localStorage.clear()
+    }
+  })
+
+  test("doesn't ring again after a reload, and OK forgets it", () => {
+    const first = open()
+    click("Pauza 1:30")
+    advance(90_100)
+    expect(first.onDone).toHaveBeenCalledOnce()
+    first.unmount()
+
+    const second = open()
+    advance(1_000)
+    expect(second.onDone).not.toHaveBeenCalled()
+    click("OK")
+    second.unmount()
+    open()
+    expect(screen.getByRole("button", { name: "Pauza 1:30" })).toBeTruthy()
+  })
+
+  test("a stopped one doesn't come back", () => {
+    const { unmount } = open()
+    click("Pauza 1:30")
+    click("Zastavit pauzu")
+    unmount()
+    open()
+    expect(screen.queryByRole("timer")).toBeNull()
+  })
+
+  test("the phone slept through the end with the app open", () => {
+    const { onDone } = open()
+    click("Pauza 1:30")
+    away(90_000 + 5 * 60_000)
+    advance(300)
+    expect(onDone).not.toHaveBeenCalled()
+    expect(screen.getByRole("status").textContent).toContain("Pauza skončila")
+
+    click("OK")
+    click("Pauza 1:30")
+    away(8 * 3600_000)
+    advance(300)
+    expect(onDone).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "Pauza 1:30" })).toBeTruthy()
+  })
+
+  test("another tab's rest is shown here, and only one of them rings", () => {
+    const { onDone } = open()
+    const other = (rest) => {
+      if (rest) localStorage.setItem(REST_KEY, JSON.stringify(rest))
+      else localStorage.removeItem(REST_KEY)
+      act(() => window.dispatchEvent(new StorageEvent("storage", { key: REST_KEY })))
+    }
+    const endsAt = Date.now() + 60_000
+    other({ endsAt, rung: false })
+    expect(screen.getByRole("timer").textContent).toBe("1:00")
+    // It rang there; the event about it hasn't come yet.
+    localStorage.setItem(REST_KEY, JSON.stringify({ endsAt, rung: true }))
+    advance(60_100)
+    expect(onDone).not.toHaveBeenCalled()
+    expect(screen.getByRole("status").textContent).toContain("Pauza skončila")
+    other(null)
+    expect(screen.queryByRole("status")).toBeNull()
+  })
+
+  test("a rest from another tab waits for that tab, then rings here if nobody did", () => {
+    const { onDone } = open()
+    const from = (seconds) => {
+      localStorage.setItem(REST_KEY, JSON.stringify({ endsAt: Date.now() + seconds * 1000, rung: false }))
+      act(() => window.dispatchEvent(new StorageEvent("storage", { key: REST_KEY })))
+    }
+    from(10)
+    advance(10_300)
+    expect(screen.getByRole("status").textContent).toContain("Pauza skončila")
+    expect(onDone).not.toHaveBeenCalled()
+    advance(1_500)
+    expect(onDone).toHaveBeenCalledOnce()
+
+    // Dismissed before the wait is over: quiet.
+    from(10)
+    advance(10_300)
+    click("OK")
+    advance(5_000)
+    expect(onDone).toHaveBeenCalledOnce()
+  })
+
+  test("the tab that gets the lock rings, the others stay quiet", () => {
+    const held = new Set()
+    const request = vi.fn((name, _options, run) => {
+      const free = !held.has(name)
+      held.add(name)
+      run(free ? { name } : null)
+      return new Promise(() => {})
+    })
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { locks: { request } }))
+    try {
+      const { onDone } = open()
+      const other = vi.fn()
+      render(<Kept onDone={other} />)
+      fireEvent.click(screen.getAllByRole("button", { name: "Pauza 1:30" })[0])
+      act(() => window.dispatchEvent(new StorageEvent("storage", { key: REST_KEY })))
+      // Neither sees that the other has announced it.
+      const setItem = Storage.prototype.setItem
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (key, value) {
+        if (!value.includes('"rung":true')) setItem.call(this, key, value)
+      })
+      advance(95_000)
+      expect(request).toHaveBeenCalledTimes(2)
+      expect(onDone.mock.calls.length + other.mock.calls.length).toBe(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  test("damaged values and a blocked storage mean no rest", () => {
+    for (const text of ["{", "null", "7", "{}", '{"endsAt":"soon"}', `{"endsAt":${Date.now() + 90 * 60_000}}`]) {
+      localStorage.setItem(REST_KEY, text)
+      expect(readRest(localStorage)).toBeNull()
+    }
+    const blocked = { getItem: () => { throw new Error("blocked") } }
+    expect(readRest(blocked)).toBeNull()
+    expect(readRest(null)).toBeNull()
   })
 })
 

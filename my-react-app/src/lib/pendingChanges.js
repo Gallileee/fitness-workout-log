@@ -19,6 +19,11 @@
 //
 // These have their own storage key because earlier releases take everything under the other one
 // for new workouts, and would drop an edit as a duplicate of the workout it changes.
+//
+// A new workout with warm-ups (warmups.js) waits here as well, as a change from nothing: an earlier
+// release open in another tab cleans up the queue of new workouts before it sends it, and would
+// take the warm-ups out, or drop a workout with nothing else. This one it sends as it is.
+import { hasWarmups } from "./warmups"
 import { loadPending, pendingRow, replacePending, removePending } from "./pendingWorkouts"
 
 export const MAX_CHANGES = 50
@@ -142,12 +147,16 @@ export function queueChange(storage, userId, { id, from, next: rawNext, tried = 
 // Stores a change where it belongs; false when the storage can't keep it.
 function save(storage, userId, change) {
   try {
-    const isNew = change.base === null && !change.known.length && !change.conflict
-    if (isNew && change.next) {
-      // Never sent: it simply stays a new workout.
-      if (!replacePending(storage, userId, change.id, change.next)) return false
-      store(storage, userId, change.id, null)
-      return true
+    // Nothing of it has been sent: it simply stays a new workout.
+    if (change.base === null && change.known.every((v) => v === null) && !change.conflict) {
+      if (change.next && !hasWarmups(change.next)) {
+        if (!replacePending(storage, userId, change.id, change.next, { at: change.queuedAt || undefined })) return false
+        store(storage, userId, change.id, null)
+        return true
+      }
+      // Known to be missing says nothing new, but keeps an earlier release from moving it to the
+      // other queue when it is edited there.
+      change = { ...change, known: change.next ? [null] : [] }
     }
     store(storage, userId, change.id, isNothing(change) ? null : change)
     removePending(storage, userId, change.id)
@@ -233,6 +242,11 @@ function withChange(row, change, userId) {
   return { ...shown, change: next ? "edit" : "delete" }
 }
 
+// A new workout that waits as a change.
+export const isNewWorkout = (change) => change.base === null && change.next !== null && !change.conflict
+
+const newestFirst = (a, b) => (b.queuedAt || "").localeCompare(a.queuedAt || "")
+
 // The account's workouts with the queue laid over them. New workouts come first, then changes of
 // workouts that aren't loaded. One waiting to be deleted is there too, with change: "delete".
 export function withQueue(rows, queue, userId) {
@@ -242,9 +256,12 @@ export function withQueue(rows, queue, userId) {
   const changes = new Map(queue.changes.map((c) => [String(c.id), c]))
   const added = queue.added
     .filter((w) => !ids.has(w.id) && !changes.has(w.id))
-    .map((w) => ({ ...pendingRow(w), user_id: userId, pending: true, refusal: w.refusal }))
-  const elsewhere = queue.changes.filter((c) => !ids.has(String(c.id))).map((c) => withChange(null, c, userId))
-  return [...added, ...elsewhere, ...own.map((w) => (changes.has(String(w.id)) ? withChange(w, changes.get(String(w.id)), userId) : w))]
+    .map((w) => ({ queuedAt: w.queuedAt, row: { ...pendingRow(w), user_id: userId, pending: true, refusal: w.refusal } }))
+  const elsewhere = queue.changes
+    .filter((c) => !ids.has(String(c.id)))
+    .map((c) => ({ queuedAt: c.queuedAt, isNew: isNewWorkout(c), row: withChange(null, c, userId) }))
+  const fresh = [...added, ...elsewhere.filter((c) => c.isNew)].sort(newestFirst)
+  return [...[...fresh, ...elsewhere.filter((c) => !c.isNew)].map(({ row }) => row), ...own.map((w) => (changes.has(String(w.id)) ? withChange(w, changes.get(String(w.id)), userId) : w))]
 }
 
 // What the card of a queued workout says, "" for one that is just saved.

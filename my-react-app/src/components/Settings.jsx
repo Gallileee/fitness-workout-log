@@ -11,6 +11,8 @@ import { csvToWorkouts, planImport, formatImportErrors, MAX_IMPORT_BYTES } from 
 import { knownExerciseNames, namesToReview, renameExercises } from "../lib/exerciseNames"
 import { BARS, PLATES } from "../lib/plates"
 import { platesKey, rememberedImportName, withImportNames } from "../lib/preferences"
+import { setCount } from "../lib/setLog"
+import { isWarmup } from "../lib/warmups"
 import { workoutTypeLabel } from "../lib/workoutTypes"
 
 const BAR_LABELS = { standard: "Olympijská", light: "Lehká", technique: "Technická" }
@@ -520,6 +522,7 @@ function ImportRow({ workouts, onImport, lastImport, onUndoImport, units, rememb
 
   const previewing = state.status === "preview" || state.status === "saving"
   const skippedText = previewing ? skippedSummary(state.skipped) : ""
+  const warmups = previewing ? state.fresh.reduce((sum, w) => sum + setCount(w.exercises.filter(isWarmup)), 0) : 0
 
   return (
     <SettingRow title="Import tréninků" hint={importHint(state)} wide={state.status !== "idle"}>
@@ -553,6 +556,12 @@ function ImportRow({ workouts, onImport, lastImport, onUndoImport, units, rememb
         </div>
       )}
       {skippedText && <p className="import-skipped">{skippedText}</p>}
+      {warmups > 0 && (
+        <p className="import-skipped">
+          {plural(warmups, "rozcvičovací série", "rozcvičovací série", "rozcvičovacích sérií")}: v historii budou vidět, do statistik se
+          nepočítají.
+        </p>
+      )}
       {previewing && state.names.length > 0 && (
         <NameMapping names={state.names} map={state.map} known={known} onChange={rename} disabled={busy} />
       )}
@@ -746,7 +755,6 @@ function countLabel(count) {
 function skippedSummary(skipped) {
   if (!skipped) return ""
   const parts = []
-  if (skipped.warmup) parts.push(plural(skipped.warmup, "zahřívací série", "zahřívací série", "zahřívacích sérií"))
   if (skipped.noReps) {
     parts.push(`${plural(skipped.noReps, "série", "série", "sérií")} bez opakování (kardio, výdrž)`)
   }

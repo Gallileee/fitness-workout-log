@@ -5,6 +5,7 @@
 // a new workout. The client is passed in, so the functions can be tested with a
 // fake instead of a real Supabase project.
 import { groupExercises, workingSets } from "./setLog.js"
+import { workingEntries } from "./warmups.js"
 import { WORKOUT_TYPES } from "./workoutTypes.js"
 
 export const TEMPLATES_TABLE = "workout_templates"
@@ -48,11 +49,12 @@ export function templateNameError(name) {
 
 // The template a workout would be saved as: its type and exercises (without
 // the app's ids), in order. Null when it has no exercises. A template has one target per
-// exercise: for sets that differ, the working sets.
+// exercise: for sets that differ, the working sets. Warm-ups aren't in it.
 export function templateFromWorkout(workout, name) {
-  const exercises = groupExercises(workout?.exercises).map(({ name, entries }) =>
-    entries.length === 1 ? entries[0] : { name, ...workingSets(entries) },
-  )
+  const exercises = groupExercises(workout?.exercises)
+    .map((group) => ({ name: group.name, entries: workingEntries(group.entries) }))
+    .filter(({ entries }) => entries.length)
+    .map(({ name, entries }) => (entries.length === 1 ? entries[0] : { name, ...workingSets(entries) }))
   return normalizeTemplate({ name, type: workout?.type, exercises })
 }
 

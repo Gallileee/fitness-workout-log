@@ -4,6 +4,7 @@
 // One draft per user; edits of saved workouts never use it. Pure functions that take
 // the storage, so they can be tested; a storage that throws (full, blocked) is ignored.
 import { groupExercises, setCount } from "./setLog"
+import { isWarmup, setFields, setsIn } from "./warmups"
 import { WORKOUT_TYPES } from "./workoutTypes"
 
 // Entries of equal sets: an exercise whose sets all differ takes one for each.
@@ -35,7 +36,8 @@ function sanitizeExercises(list) {
     if (out.length >= MAX_DRAFT_EXERCISES) break
     if (!ex || typeof ex !== "object") continue
     const name = typeof ex.name === "string" ? ex.name.trim().slice(0, MAX_NAME) : ""
-    const sets = Number(ex.sets)
+    const warmup = isWarmup(ex)
+    const sets = warmup ? setsIn(ex) : Number(ex.sets)
     const reps = Number(ex.reps)
     const weight = Number(ex.weight)
     if (!name || !wholeInRange(sets, 1, MAX_SETS_REPS) || !wholeInRange(reps, 1, MAX_SETS_REPS)) continue
@@ -44,7 +46,7 @@ function sanitizeExercises(list) {
     let id = Number.isFinite(ex.id) || (typeof ex.id === "string" && ex.id) ? ex.id : null
     if (id === null || seen.has(id)) id = Date.now() + Math.random()
     seen.add(id)
-    out.push({ id, name, sets, reps, weight })
+    out.push({ id, name, ...setFields(sets, warmup), reps, weight })
   }
   return out
 }

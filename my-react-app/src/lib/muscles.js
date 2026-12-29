@@ -7,6 +7,7 @@
 // four sets for the back and two for the biceps.
 import { parseLocalDate } from "./stats.js"
 import { startOfWeek, toIsoDate } from "./adherence.js"
+import { isWarmup } from "./warmups.js"
 
 // In the order they are shown: upper body front to back, then legs, then core.
 export const MUSCLES = [
@@ -152,7 +153,7 @@ function weekOf(weeks, date) {
 }
 
 // Sets per muscle for the week of `today` (Monday to Sunday) and the week before.
-// Every logged set counts, bodyweight ones too; the app has no warm-up sets.
+// Every logged set counts, bodyweight ones too, but warm-ups don't: their `sets` is 0.
 // `assigned` holds the muscles chosen by hand for names the rules don't know.
 // Names still unknown are returned in `unknown` with their sets this week, so
 // the card can say what wasn't counted and offer to assign them.
@@ -196,7 +197,7 @@ export function assignedIn(workouts, today = new Date(), assigned = {}) {
     for (const ex of w.exercises || []) {
       const key = nameKey(ex?.name)
       const muscle = assignedTo(assigned, key)
-      if (muscle && !found.has(key)) found.set(key, { name: String(ex.name).trim(), muscle })
+      if (muscle && !isWarmup(ex) && !found.has(key)) found.set(key, { name: String(ex.name).trim(), muscle })
     }
   }
   return [...found.values()]

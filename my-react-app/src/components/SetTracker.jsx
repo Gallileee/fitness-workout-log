@@ -4,9 +4,10 @@
 // Both use aria-disabled instead of disabled or disappearing, so the focus isn't lost.
 import Icon from "./Icon"
 
-function SetTracker({ name, sets, done, onChange }) {
+// next: the name of the set to do now, "Série 2" or "Rozcvička 1".
+function SetTracker({ name, sets, done, next, onChange }) {
   const finished = done >= sets
-  const label = finished ? "Všechny série hotové" : `Série ${done + 1} hotová`
+  const label = finished ? "Všechny série hotové" : `${next} hotová`
 
   return (
     <div className="set-tracker">

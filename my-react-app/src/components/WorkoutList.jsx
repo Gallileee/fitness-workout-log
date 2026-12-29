@@ -5,9 +5,10 @@ import { workoutVolume } from "../lib/stats"
 import { formatWeight } from "../lib/preferences"
 import { formatWorkoutDate } from "../lib/format"
 import { workoutTypeLabel } from "../lib/workoutTypes"
+import ExerciseSets from "./ExerciseSets"
 import RecordMark from "./RecordMark"
 import { groupRecord } from "../lib/records"
-import { formatSets, groupExercises } from "../lib/setLog"
+import { groupExercises } from "../lib/setLog"
 import { queueMark } from "../lib/pendingChanges"
 import { findTemplate, templateNameError, MAX_TEMPLATE_NAME } from "../lib/templates"
 
@@ -89,7 +90,7 @@ function ExerciseList({ workout, units, records }) {
             {group.name}
             <RecordMark kind={groupRecord(records, group)} />
           </span>
-          <span className="exercise-sets">{formatSets(group.entries, units)}</span>
+          <ExerciseSets className="exercise-sets" entries={group.entries} units={units} />
         </li>
       ))}
     </ul>

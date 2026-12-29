@@ -1,5 +1,37 @@
 # Progress log
 
+## 2026-12-29 (50th run): warm-up sets, and a rest that survives a reload
+
+Closes next steps 5 and 6. Plan, with what every part of the app does with a warm-up: `docs/plans/2026-12-29-warm-up-sets.md`.
+
+- A warm-up is an entry with `sets: 0, warmupSets: n` (`lib/warmups.js`), not a flag: whatever counts `sets` leaves it out by
+  itself, also an open tab with the version before. No migration.
+- *Rozcvičovací série* in the form and in the set editor, *+ rozcvička* with proposed warm-ups for plate-loaded exercises
+  (`lib/warmupPlan.js`), *Rozcvička: …* in the history, *Dnes* and the form. The import from Strong and Hevy keeps warm-ups.
+- CSV: a new last column `warmup_sets`. The import takes files without it, and compares working sets only: otherwise the same
+  Strong file would have added its whole history again.
+- The rest's end time is kept in the browser and shared by the tabs. It rings within two minutes of the end, in one tab.
+
+After an independent test, fixed:
+- A workout with only warm-ups saved offline was lost when a tab with the version before sent the queue, and others lost their
+  warm-ups. Such new workouts now wait in `pendingChanges`. Checked in Edge with builds of `main` and of this branch on one
+  storage: one and two workouts, both queues at once, an edit and a deletion in either tab, and the other direction (15 runs).
+  A second check found one more: deleted in the old version and sent by the new one, such a workout left an empty row in the
+  account. Fixed with a test.
+- With more tabs open the rest often rang in several. The tab that started it rings now, else the one that gets a Web Lock:
+  3 tabs, 20 rounds, one ring each time.
+- Saving a template from a workout with only warm-ups says why it can't be.
+
+Checked by running the code of `main` on a workout with warm-ups and working sets: volume, sets per muscle, records, *Použít*,
+*Návrh* and templates are right, an edit saves the warm-ups unchanged, a draft loses them, and the new CSV is refused with
+the line number. What it still does wrong is listed in the plan.
+In Edge with the demo build at 320, 375 and 1440 px: no horizontal scroll, new targets at least 44 px, warm-ups from the keyboard, a rest after a
+reload and in a second tab, and one that ended 1 minute, 5 minutes and an hour ago.
+
+Left: the version before hides the set buttons of an exercise with warm-ups. A warm-up heavier than every working set would show
+there as a record. Not checked: a real phone (its sleep was only simulated in tests), Safari, Firefox, a real Strong or Hevy file,
+the live project.
+
 ## 2026-12-28 (49th run): every set as it was done
 
 An exercise was one line, 4×8 · 80 kg, whatever really happened, so the volume, *Minule* and the suggestion were wrong whenever a
@@ -1467,5 +1499,3 @@ Not verified locally: `vite build` and the UI. The local `node_modules` came fro
    to the select.
 4. Try the Strong and Hevy import with a real export from each app (the reader follows openweight's description
    of the formats) and look at which names it matches.
-5. Keep a running rest over a reload (the time it ends is all it needs), without beeping for one that ended long ago.
-6. Warm-up sets: marked and left out of volume, records and sets per muscle (the import skips them now).

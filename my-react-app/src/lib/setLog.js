@@ -3,8 +3,10 @@
 // { id, name, sets, reps, weight (kg) }; sets that differ are entries of the same exercise next to
 // each other: 2×8 and 1×7 at 80 kg, then 1×6 at 75 kg. The import from other apps writes them this way
 // too. The functions here read such entries as one exercise and change single sets of it.
+// Warm-up sets are entries of their own too: lib/warmups.js.
 // Pure functions, tested with Vitest.
 import { formatWeight } from "./preferences.js"
+import { isWarmup, setFields, setsIn, workingEntries } from "./warmups.js"
 
 const keyOf = (name) => String(name ?? "").trim().toLowerCase()
 
@@ -20,17 +22,28 @@ export function groupExercises(exercises) {
   return groups
 }
 
-export const setCount = (entries) => entries.reduce((sum, ex) => sum + (Math.trunc(Number(ex?.sets)) || 0), 0)
+// All sets of an exercise, warm-ups too.
+export const setCount = (entries) => entries.reduce((sum, ex) => sum + setsIn(ex), 0)
 
 // A file can say anything; more sets than this in one entry aren't written out.
 const MAX_SETS = 1000
 
-// One { reps, weight } for each set.
+// One { reps, weight } for each set, with `warmup` on the warm-ups.
 export function setsOf(entries) {
   return entries.flatMap((ex) =>
-    Array.from({ length: Math.min(Math.trunc(Number(ex?.sets)) || 0, MAX_SETS) }, () => ({ reps: ex.reps, weight: ex.weight })),
+    Array.from({ length: Math.min(setsIn(ex), MAX_SETS) }, () => ({ reps: ex.reps, weight: ex.weight, ...(isWarmup(ex) && { warmup: true }) })),
   )
 }
+
+const sameKind = (a, b) => Boolean(a.warmup) === Boolean(b.warmup)
+
+// "Rozcvička 1", "Série 1": the two kinds are numbered on their own.
+export function setTitle(sets, index) {
+  const number = sets.slice(0, index + 1).filter((set) => sameKind(set, sets[index])).length
+  return `${sets[index].warmup ? "Rozcvička" : "Série"} ${number}`
+}
+
+export const hasLaterSets = (sets, index) => sets.some((set, i) => i > index && sameKind(set, sets[index]))
 
 // `list` with the sets of the exercise that starts at `start` replaced. The first entry keeps its id, and the
 // others theirs as far as they go: the form keys its rows and the ticked-off sets by the first one.
@@ -38,26 +51,33 @@ function withSets(list, start, sets, newId) {
   const group = groupExercises(list).find((g) => g.start === start)
   if (!group || !sets.length) return list
   const ids = group.entries.map((ex) => ex.id)
-  const entries = []
-  for (const { reps, weight } of sets) {
-    const last = entries.at(-1)
-    if (last && last.reps === reps && last.weight === weight) last.sets++
-    else entries.push({ id: ids.shift() ?? newId(), name: group.name, sets: 1, reps, weight })
+  const runs = []
+  for (const set of sets) {
+    const last = runs.at(-1)
+    if (last && last.set.reps === set.reps && last.set.weight === set.weight && sameKind(last.set, set)) last.count++
+    else runs.push({ set, count: 1 })
   }
+  const entries = runs.map(({ set: { reps, weight, warmup }, count }) => ({
+    id: ids.shift() ?? newId(),
+    name: group.name,
+    ...setFields(count, warmup),
+    reps,
+    weight,
+  }))
   return [...list.slice(0, start), ...entries, ...list.slice(start + group.entries.length)]
 }
 
 const setsAt = (list, start) => setsOf(groupExercises(list).find((g) => g.start === start)?.entries ?? [])
 
-// values: { reps } or { weight } or both. What isn't in it stays exactly as it was stored.
+// values: any of { reps, weight, warmup }. What isn't in it stays exactly as it was stored.
 export function changeSet(list, start, index, values, newId) {
   return withSets(list, start, setsAt(list, start).map((set, i) => (i === index ? { ...set, ...values } : set)), newId)
 }
 
-// Every set after `index` like that one.
+// Every set after `index` like that one. Working sets stay working sets after a warm-up, and the other way round.
 export function repeatSet(list, start, index, newId) {
   const sets = setsAt(list, start)
-  return withSets(list, start, sets.map((set, i) => (i > index ? sets[index] : set)), newId)
+  return withSets(list, start, sets.map((set, i) => (i > index && sameKind(set, sets[index]) ? sets[index] : set)), newId)
 }
 
 // One more set like the last one.
@@ -70,11 +90,25 @@ export function removeSet(list, start, index, newId) {
   return withSets(list, start, setsAt(list, start).filter((_, i) => i !== index), newId)
 }
 
+// Warm-ups ([{ reps, weight }]) before the first working set.
+export function addWarmups(list, start, warmups, newId) {
+  const sets = setsAt(list, start)
+  const at = sets.findIndex((set) => !set.warmup)
+  if (at < 0) return list
+  return withSets(list, start, [...sets.slice(0, at), ...warmups.map((set) => ({ ...set, warmup: true })), ...sets.slice(at)], newId)
+}
+
 // More different sets than this are written as "4×8, 3×7" instead of one by one.
 const MAX_LISTED = 8
 
-// "4×8 · 80 kg", or for sets that differ "8, 8, 7 · 80 kg + 1×6 · 75 kg".
-export function formatSets(entries, units) {
+// The warm-ups, written the same way, or "".
+export const formatWarmups = (entries, units) =>
+  formatEntries(entries.filter(isWarmup).map((ex) => ({ ...ex, sets: setsIn(ex) })), units)
+
+// The working sets: "4×8 · 80 kg", or for sets that differ "8, 8, 7 · 80 kg + 1×6 · 75 kg". "" without any.
+export const formatSets = (entries, units) => formatEntries(workingEntries(entries), units)
+
+function formatEntries(entries, units) {
   const weightText = (kg) => (Number(kg) > 0 ? ` · ${formatWeight(kg, units, { locale: "cs-CZ" })}` : "")
   if (entries.length === 1) return `${entries[0].sets}×${entries[0].reps}${weightText(entries[0].weight)}`
   const runs = []
@@ -102,10 +136,10 @@ const CLOSE = 0.9
 
 // What to start from next time, { sets, reps, weight }: the weight most sets were done with (the heavier of
 // two), the fewest repetitions with it, and how many sets were done with it or a little less. A heavier single
-// isn't one of them. `lighter`: how many of the sets were done with less. Null without sets.
+// isn't one of them, and neither is a warm-up. `lighter`: how many of the sets were done with less. Null without sets.
 export function workingSets(entries) {
   const byWeight = new Map()
-  for (const set of setsOf(entries)) {
+  for (const set of setsOf(workingEntries(entries))) {
     const weight = Number(set.weight) || 0
     byWeight.set(weight, [...(byWeight.get(weight) ?? []), Number(set.reps) || 0])
   }

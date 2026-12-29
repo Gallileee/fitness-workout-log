@@ -4,12 +4,14 @@
 import { useEffect, useId, useRef, useState } from "react"
 import Icon from "./Icon"
 import NumberStepper from "./NumberStepper"
+import { hasLaterSets, setTitle } from "../lib/setLog"
 import { formatWeight, fromDisplayWeight, toDisplayWeight } from "../lib/preferences"
 
-// sets: [{ reps, weight (kg) }]. done: how many are ticked off, or null when they aren't tracked.
+// sets: [{ reps, weight (kg), warmup }]. done: how many are ticked off, or null when they aren't tracked.
 // limits: { sets, reps, weight } maximums; errors: { reps, weight } what to say when they aren't kept.
-// onError(message): the open set has a value that can't be saved ("" when it is gone). onChange(index, { reps } | { weight }), onRepeat(index), onAdd(), onRemove(index).
-function SetList({ name, sets, done, units, unit, weightStep, limits, errors, onError, onChange, onRepeat, onAdd, onRemove }) {
+// onError(message): the open set has a value that can't be saved ("" when it is gone). onChange(index, { reps } | { weight } | { warmup }), onRepeat(index), onAdd(), onRemove(index).
+// onWarmUp(): puts proposed warm-ups before the sets; null when there are none to propose.
+function SetList({ name, sets, done, units, unit, weightStep, limits, errors, onError, onChange, onRepeat, onAdd, onRemove, onWarmUp }) {
   const id = useId()
   const listRef = useRef(null)
   const [open, setOpen] = useState(null)
@@ -17,7 +19,7 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
   const index = open !== null && open < sets.length ? open : null
 
   const describe = (set, i) =>
-    `Série ${i + 1}, ${name}: ${set.reps} opakování` +
+    `${setTitle(sets, i)}, ${name}: ${set.reps} opakování` +
     (set.weight > 0 ? `, ${formatWeight(set.weight, units, { locale: "cs-CZ" })}` : "") +
     (done !== null && i < done ? ", hotová" : "")
 
@@ -27,6 +29,13 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
     setOpen(null)
     // The button that was pressed goes away; its place in the row takes the focus.
     listRef.current?.querySelectorAll("[data-set]")[next]?.focus()
+  }
+
+  // The button goes away; the first of the new sets takes the focus.
+  const warmUp = () => {
+    onWarmUp()
+    setOpen(null)
+    listRef.current?.querySelector("[data-set]")?.focus()
   }
 
   return (
@@ -43,6 +52,7 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
             aria-controls={i === index ? `${id}-edit` : undefined}
             onClick={() => setOpen(i === index ? null : i)}
           >
+            {set.warmup && <span className="set-chip-kind">R</span>}
             {set.reps}
             {set.weight > 0 && <span className="set-chip-weight">×{toDisplayWeight(set.weight, units).toLocaleString("cs-CZ")}</span>}
           </button>
@@ -58,13 +68,19 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
           <Icon name="plus" size={16} />
           série
         </button>
+        {onWarmUp && (
+          <button type="button" className="chip set-chip set-chip-add" aria-label={`Přidat rozcvičku, ${name}`} onClick={warmUp}>
+            <Icon name="plus" size={16} />
+            rozcvička
+          </button>
+        )}
       </div>
       {index !== null && (
         <SetEditor
           key={index}
           id={`${id}-edit`}
-          title={`Série ${index + 1}`}
-          label={`Série ${index + 1}, ${name}`}
+          title={setTitle(sets, index)}
+          label={`${setTitle(sets, index)}, ${name}`}
           set={sets[index]}
           units={units}
           unit={unit}
@@ -73,7 +89,7 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
           errors={errors}
           onError={onError}
           onChange={(values) => onChange(index, values)}
-          onRepeat={index < sets.length - 1 ? () => onRepeat(index) : null}
+          onRepeat={hasLaterSets(sets, index) ? () => onRepeat(index) : null}
           onRemove={sets.length > 1 ? remove : null}
         />
       )}
@@ -143,11 +159,15 @@ function SetEditor({ id, title, label, set, units, unit, weightStep, limits, err
           {message}
         </p>
       )}
+      <label className="check check-tall">
+        <input type="checkbox" checked={Boolean(set.warmup)} onChange={(e) => onChange({ warmup: e.target.checked })} />
+        Rozcvičovací série
+      </label>
       {(onRepeat || onRemove) && (
         <div className="set-editor-actions">
           {onRepeat && (
             <button type="button" className="btn btn-secondary btn-small" onClick={onRepeat}>
-              Stejně i další série
+              {set.warmup ? "Stejně i další rozcvičky" : "Stejně i další série"}
             </button>
           )}
           {onRemove && (

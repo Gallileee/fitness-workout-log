@@ -5,9 +5,10 @@
 // of today's type and a button that opens the form for them (the same as +).
 import { workoutTypeLabel } from "../lib/workoutTypes"
 import { groupRecord } from "../lib/records"
-import { formatSets, groupExercises } from "../lib/setLog"
+import { groupExercises } from "../lib/setLog"
 import { formatWorkoutDate } from "../lib/format"
 import { queueMark } from "../lib/pendingChanges"
+import ExerciseSets from "./ExerciseSets"
 import RecordMark from "./RecordMark"
 
 function TodayCard({ today, workouts, records, units, onEdit, onStart }) {
@@ -34,7 +35,7 @@ function TodayCard({ today, workouts, records, units, onEdit, onStart }) {
                     {group.name}
                     <RecordMark kind={groupRecord(records?.get(w.id), group)} />
                   </span>
-                  <span className="today-exercise-sets">{formatSets(group.entries, units)}</span>
+                  <ExerciseSets className="today-exercise-sets" entries={group.entries} units={units} />
                 </li>
               ))}
             </ul>

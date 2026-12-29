@@ -2,6 +2,8 @@
 // Pure functions for filtering workouts and computing statistics.
 // No React and no Supabase here, so everything can be unit tested with `node --test`.
 
+import { isWarmup } from "./warmups.js"
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
 // "2026-03-14" -> local midnight of that day, or null when the value isn't a valid date.
@@ -47,6 +49,7 @@ function toNumber(value) {
   return Number.isFinite(n) && n > 0 ? n : 0
 }
 
+// Warm-up entries (lib/warmups.js) have 0 `sets`, so they add nothing.
 // Training volume = sum of sets × reps × weight (kg) over all exercises.
 export function workoutVolume(workout) {
   return (workout?.exercises || []).reduce(
@@ -92,7 +95,7 @@ export function estimateOneRepMax(weight, reps) {
 }
 
 // Best lifts per exercise across all workouts. Exercise names are matched
-// case-insensitively; bodyweight entries (weight 0) are skipped. The date is the
+// case-insensitively; warm-ups and bodyweight entries (weight 0) are skipped. The date is the
 // first day the record was reached; repeating it later doesn't move it.
 // Returns [{ name, bestWeight, bestWeightDate, bestE1rm, bestE1rmDate }] sorted by name.
 export function personalRecords(workouts) {
@@ -103,7 +106,7 @@ export function personalRecords(workouts) {
     for (const ex of w.exercises || []) {
       const name = String(ex.name || "").trim()
       const weight = toNumber(ex.weight)
-      if (!name || !weight) continue
+      if (!name || !weight || isWarmup(ex)) continue
 
       const key = name.toLowerCase()
       const rec = records.get(key) || {
@@ -143,7 +146,7 @@ export function oneRepMaxHistory(workouts, exerciseName) {
   for (const w of workouts || []) {
     if (!parseLocalDate(w.date)) continue
     for (const ex of w.exercises || []) {
-      if (String(ex.name || "").trim().toLowerCase() !== key) continue
+      if (String(ex.name || "").trim().toLowerCase() !== key || isWarmup(ex)) continue
       const e1rm = estimateOneRepMax(ex.weight, ex.reps)
       if (e1rm === null) continue
       const prev = bestByDate.get(w.date)

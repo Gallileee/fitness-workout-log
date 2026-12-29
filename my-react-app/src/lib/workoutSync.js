@@ -3,6 +3,7 @@
 // sends the queues of new workouts and of changes.
 import { isNetworkError, isRefusal, loadPending, markPendingSending, markRefused, pendingRow, removePending } from "./pendingWorkouts"
 import {
+  isNewWorkout,
   loadChanges,
   markChangeRefused,
   markConflict,
@@ -78,7 +79,11 @@ export async function applyChange(supabase, userId, change) {
 
   // Usually the account has the version the change was made on, and one request is enough.
   let expected = change.base
-  let look = change.known.length > 0 || (expected !== null && !conditionsFor(expected).exact)
+  // A deletion of what was never sent (the version before leaves one) has nothing to write.
+  let look =
+    (change.base === null && next === null) ||
+    change.known.some((v) => !sameVersion(v, change.base)) ||
+    (expected !== null && !conditionsFor(expected).exact)
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     if (look) {
       const row = await read()
@@ -119,16 +124,19 @@ export async function sendQueue(supabase, storage, userId, { onRow, onQueue }) {
     await requireSession(supabase, userId)
     // Read again each time: the queue may have changed, here or in another tab.
     const added = loadPending(storage, userId).reverse().sort(oldestFirst).find((w) => !done.has(nameOf(w.id, w)))
-    if (added) {
+    const changes = loadChanges(storage, userId)
+      .sort(oldestFirst)
+      .filter((c) => !c.conflict && !done.has(nameOf(c.id, c.next)))
+    // Some new workouts wait among the changes; those keep their place in the order.
+    const fresh = changes.find(isNewWorkout)
+    if (added && !(fresh && oldestFirst(fresh, added) < 0)) {
       done.add(nameOf(added.id, added))
       markPendingSending(storage, userId, added.id)
       onQueue()
       await sendNew(added)
       continue
     }
-    const change = loadChanges(storage, userId)
-      .sort(oldestFirst)
-      .find((c) => !c.conflict && !done.has(nameOf(c.id, c.next)))
+    const change = fresh ?? changes[0]
     if (!change) return
     done.add(nameOf(change.id, change.next))
     markSending(storage, userId, change.id, change.next)

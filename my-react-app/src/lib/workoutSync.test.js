@@ -1,5 +1,5 @@
 // Sending queued workouts and changes, against the in-memory demo client as the server.
-import { beforeEach, describe, expect, test, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { supabase } from "../demo/demoSupabaseClient"
 import { addPending, loadPending } from "./pendingWorkouts"
 import { loadChanges, queueChange, readQueue, resolveConflict, undoChange, versionOf, withQueue } from "./pendingChanges"
@@ -400,6 +400,81 @@ describe("a new workout still in its queue", () => {
     await send({ onRow: (id) => order.push(id) })
     expect(order).toEqual([NEW, ID])
     await server.put(null, NEW)
+  })
+})
+
+// The version of the app before warm-ups takes them out of `pendingWorkouts`, and drops a workout with nothing else.
+describe("a new workout with warm-ups", () => {
+  const ids = ["00000000-0000-4000-8000-0000000000c1", "00000000-0000-4000-8000-0000000000c2", "00000000-0000-4000-8000-0000000000c3"]
+  const warm = (note) => ({ ...version(note), exercises: [{ id: 7, name: "Squat", sets: 0, warmupSets: 2, reps: 5, weight: 40 }] })
+  const add = (id, next, at, options) => queueChange(storage, USER, { id, from: null, next, ...options }, { at })
+  const listed = () => withQueue([], readQueue(storage, USER), USER)
+
+  afterEach(async () => {
+    for (const id of ids) await server.put(null, id)
+  })
+
+  test("waits as a change from nothing, looks like any new workout, and arrives whole", async () => {
+    expect(add(ids[0], warm("W"), "2026-12-29T10:00:00Z")).toBe("")
+    expect(loadPending(storage, USER)).toEqual([])
+    expect(loadChanges(storage, USER)).toMatchObject([{ base: null, known: [null], next: warm("W") }])
+    expect(listed()).toMatchObject([{ id: ids[0], pending: true, note: "W" }])
+    await send()
+    expect(await server.get(ids[0])).toEqual(warm("W"))
+    expect(isEmpty()).toBe(true)
+  })
+
+  test("deleted by the version before, sent by this one: no empty workout in the account", async () => {
+    add(ids[0], warm("W"), "2026-12-29T10:00:00Z")
+    // The version before turns the change into a deletion of what was never sent.
+    const key = `fitness.pendingChanges.${USER}`
+    const stored = JSON.stringify(JSON.parse(storage.getItem(key)), (name, value) => (name === "next" ? null : value))
+    expect(stored).not.toBe(storage.getItem(key))
+    storage.setItem(key, stored)
+    await send()
+    expect(await server.get(ids[0])).toBeNull()
+    expect(isEmpty()).toBe(true)
+  })
+
+  test("both queues go out oldest first and are listed newest first", async () => {
+    add(ids[0], warm("1"), "2026-12-29T10:00:00Z")
+    addPending(storage, USER, { id: ids[1], ...version("2") }, { at: "2026-12-29T11:00:00Z", unsent: true })
+    add(ids[2], warm("3"), "2026-12-29T12:00:00Z")
+    expect(listed().map((w) => w.note)).toEqual(["3", "2", "1"])
+    const order = []
+    await send({ onRow: (id) => order.push(id) })
+    expect(order).toEqual(ids)
+  })
+
+  test("moves between the queues when an edit adds or removes them, and a deletion leaves nothing", () => {
+    addPending(storage, USER, { id: ids[0], ...A }, { at: "2026-12-29T10:00:00Z", unsent: true })
+    const edited = (from, next) => queueChange(storage, USER, { id: ids[0], from, next })
+    edited(A, warm("W"))
+    expect(loadPending(storage, USER)).toEqual([])
+    expect(change()).toMatchObject({ next: warm("W"), queuedAt: "2026-12-29T10:00:00Z" })
+    edited(warm("W"), B)
+    expect(loadChanges(storage, USER)).toEqual([])
+    expect(loadPending(storage, USER)).toMatchObject([{ note: "B", unsent: true, queuedAt: "2026-12-29T10:00:00Z" }])
+    edited(B, warm("X"))
+    edited(warm("X"), null)
+    expect(isEmpty()).toBe(true)
+  })
+
+  test("refused: it keeps the reason and can be thrown away", async () => {
+    add(ids[0], warm("W"), "2026-12-29T10:00:00Z")
+    intercept({ before: (kind) => (isWrite(kind) ? REFUSED : undefined) })
+    await send()
+    expect(listed()).toMatchObject([{ pending: true, refusal: "check constraint" }])
+    queueChange(storage, USER, { id: ids[0], from: warm("W"), next: null })
+    expect(isEmpty()).toBe(true)
+  })
+
+  test("sent once without an answer, it isn't written twice", async () => {
+    await server.put(warm("W"), ids[0])
+    add(ids[0], warm("W"), "2026-12-29T10:00:00Z", { tried: true })
+    await send()
+    expect(await server.get(ids[0])).toEqual(warm("W"))
+    expect(isEmpty()).toBe(true)
   })
 })
 

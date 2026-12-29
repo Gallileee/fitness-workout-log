@@ -188,6 +188,21 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "Odhlásit se" })).toBeTruthy()
   })
 
+  test("a running rest is there after a reload, and signing out ends it", async () => {
+    const first = await renderApp()
+    await first.click(screen.getByRole("button", { name: "Pauza 1:30" }))
+    cleanup()
+
+    const user = await renderApp()
+    expect(screen.getByRole("timer").textContent).toMatch(/^1:(30|2\d)$/)
+    await user.click(screen.getByRole("button", { name: "Nastavení" }))
+    await user.click(screen.getByRole("button", { name: "Odhlásit se" }))
+    await waitFor(() => expect(localStorage.getItem("fitness.restTimer")).toBeNull())
+    cleanup()
+    const { supabase } = await import("./supabaseClient")
+    await supabase.auth.signInWithPassword({})
+  })
+
   test("with the notification on, a rest that ends in the background shows one", async () => {
     const shown = []
     function Notification(title, options) {

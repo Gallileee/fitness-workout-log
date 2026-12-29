@@ -2,6 +2,7 @@
 // Where personal records happened, and what it takes to beat them. Two kinds, like the
 // records table: the heaviest weight ("weight") and the best estimated one-rep max ("e1rm").
 // Pure functions, tested with Vitest.
+import { isWarmup } from "./warmups.js"
 import { estimateOneRepMax, parseLocalDate } from "./stats.js"
 
 // The form shows weights rounded to 0.1 kg or lb, so last time's 61.25 kg is saved again as 61.3 kg.
@@ -18,7 +19,9 @@ function isBetterEstimate(lift, { e1rm, weight }) {
 
 const keyOf = (name) => String(name ?? "").trim().toLowerCase()
 
+// Null for what can't be a record: no weight, or a warm-up.
 function marks(entry) {
+  if (isWarmup(entry)) return null
   const weight = Number(entry?.weight)
   if (!(Number.isFinite(weight) && weight > 0)) return null
   return { weight, reps: entry.reps, e1rm: estimateOneRepMax(weight, entry.reps) }

@@ -16,6 +16,8 @@ function isoDaysAgo(days) {
 let nextId = 1
 const ex = (name, sets, reps, weight) => ({ id: nextId++, name, sets, reps, weight })
 
+const warmup = (name, reps, weight) => ({ ...ex(name, 0, reps, weight), warmupSets: 1 })
+
 // Eight weeks of a push/pull/legs routine with slowly increasing weights.
 function sampleWorkouts() {
   const rows = []
@@ -29,6 +31,7 @@ function sampleWorkouts() {
       type: "push",
       note: week === 0 ? "Bench felt strong, last set at RPE 9." : "",
       exercises: [
+        ...(week < 2 ? [warmup("Bench Press (Barbell)", 10, 20), warmup("Bench Press (Barbell)", 5, 42.5), warmup("Bench Press (Barbell)", 3, 60)] : []),
         ex("Bench Press (Barbell)", 4, 6, 70 + add),
         // The last weeks' sets didn't all go the same way.
         ...(week < 2
@@ -56,6 +59,7 @@ function sampleWorkouts() {
       type: "legs",
       note: week === 2 ? "Knee a bit sore, kept the weight." : "",
       exercises: [
+        ...(week < 2 ? [warmup("Squat (Barbell Back)", 10, 20), warmup("Squat (Barbell Back)", 5, 50), warmup("Squat (Barbell Back)", 3, 75)] : []),
         ex("Squat (Barbell Back)", 4, 5, 90 + add),
         ex("Romanian Deadlift", 3, 8, 80 + add / 2),
       ],

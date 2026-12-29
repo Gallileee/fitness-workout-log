@@ -131,9 +131,9 @@ describe("CSV export", () => {
     expect(clicked).toEqual([{ href: "blob:export", download: expect.stringMatching(/^workouts-\d{4}-\d{2}-\d{2}\.csv$/) }])
     const text = (await blob.text()).replace(/^\ufeff/, "")
     expect(text.split("\r\n")).toEqual([
-      "date,workout_type,exercise,sets,reps,weight_kg,note",
-      "2026-10-27,pull,Pull-up,3,8,0,",
-      "2026-10-31,push,Bench Press,4,6,87.5,",
+      "date,workout_type,exercise,sets,reps,weight_kg,note,warmup_sets",
+      "2026-10-27,pull,Pull-up,3,8,0,,",
+      "2026-10-31,push,Bench Press,4,6,87.5,,",
       "",
     ])
     await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:export"))
@@ -318,12 +318,16 @@ describe("CSV import", () => {
     await upload(csvFile(STRONG, "strong.csv"))
 
     expect(screen.getByText("strong.csv (Strong): 1 trénink. Nové tréninky se přidají k historii.")).toBeTruthy()
-    expect(screen.getByText("Vynechá se: 1 zahřívací série, 1 série bez opakování (kardio, výdrž).")).toBeTruthy()
+    expect(screen.getByText("Vynechá se: 1 série bez opakování (kardio, výdrž).")).toBeTruthy()
+    expect(screen.getByText("1 rozcvičovací série: v historii budou vidět, do statistik se nepočítají.")).toBeTruthy()
     const unit = screen.getByRole("radiogroup", { name: "Váhy v souboru ze Strongu jsou v" })
     expect(within(unit).getByRole("radio", { name: "lb" }).checked).toBe(true)
 
     await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
-    expect(onImport.mock.calls[0][0][0].exercises).toEqual([{ name: "Bench Press (Barbell)", sets: 2, reps: 6, weight: 83.91 }])
+    expect(onImport.mock.calls[0][0][0].exercises).toEqual([
+      { name: "Bench Press (Barbell)", sets: 0, warmupSets: 1, reps: 10, weight: 20.41 },
+      { name: "Bench Press (Barbell)", sets: 2, reps: 6, weight: 83.91 },
+    ])
   })
 
   test("switching a Strong file to kg reads the same numbers as kg", async () => {
@@ -334,7 +338,7 @@ describe("CSV import", () => {
     expect(within(unit).getByRole("radio", { name: "kg" }).checked).toBe(true)
 
     await user.click(screen.getByRole("button", { name: "Importovat 1 trénink" }))
-    expect(onImport.mock.calls[0][0][0].exercises[0].weight).toBe(185)
+    expect(onImport.mock.calls[0][0][0].exercises.map((ex) => ex.weight)).toEqual([45, 185])
   })
 
   test("unknown exercise names are listed with a suggested match, and the choice is what gets saved", async () => {
