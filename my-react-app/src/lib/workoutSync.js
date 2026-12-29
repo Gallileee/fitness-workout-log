@@ -79,7 +79,11 @@ export async function applyChange(supabase, userId, change) {
 
   // Usually the account has the version the change was made on, and one request is enough.
   let expected = change.base
-  let look = change.known.some((v) => !sameVersion(v, change.base)) || (expected !== null && !conditionsFor(expected).exact)
+  // A deletion of what was never sent (the version before leaves one) has nothing to write.
+  let look =
+    (change.base === null && next === null) ||
+    change.known.some((v) => !sameVersion(v, change.base)) ||
+    (expected !== null && !conditionsFor(expected).exact)
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     if (look) {
       const row = await read()

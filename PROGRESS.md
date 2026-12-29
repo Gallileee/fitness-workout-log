@@ -16,6 +16,8 @@ After an independent test, fixed:
 - A workout with only warm-ups saved offline was lost when a tab with the version before sent the queue, and others lost their
   warm-ups. Such new workouts now wait in `pendingChanges`. Checked in Edge with builds of `main` and of this branch on one
   storage: one and two workouts, both queues at once, an edit and a deletion in either tab, and the other direction (15 runs).
+  A second check found one more: deleted in the old version and sent by the new one, such a workout left an empty row in the
+  account. Fixed with a test.
 - With more tabs open the rest often rang in several. The tab that started it rings now, else the one that gets a Web Lock:
   3 tabs, 20 rounds, one ring each time.
 - Saving a template from a workout with only warm-ups says why it can't be.

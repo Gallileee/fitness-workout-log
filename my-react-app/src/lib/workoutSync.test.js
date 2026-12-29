@@ -424,6 +424,18 @@ describe("a new workout with warm-ups", () => {
     expect(isEmpty()).toBe(true)
   })
 
+  test("deleted by the version before, sent by this one: no empty workout in the account", async () => {
+    add(ids[0], warm("W"), "2026-12-29T10:00:00Z")
+    // The version before turns the change into a deletion of what was never sent.
+    const key = `fitness.pendingChanges.${USER}`
+    const stored = JSON.stringify(JSON.parse(storage.getItem(key)), (name, value) => (name === "next" ? null : value))
+    expect(stored).not.toBe(storage.getItem(key))
+    storage.setItem(key, stored)
+    await send()
+    expect(await server.get(ids[0])).toBeNull()
+    expect(isEmpty()).toBe(true)
+  })
+
   test("both queues go out oldest first and are listed newest first", async () => {
     add(ids[0], warm("1"), "2026-12-29T10:00:00Z")
     addPending(storage, USER, { id: ids[1], ...version("2") }, { at: "2026-12-29T11:00:00Z", unsent: true })
