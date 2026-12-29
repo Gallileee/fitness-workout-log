@@ -11,6 +11,8 @@ test('the sign-in page leads to the filled app, and back', async ({ page }) => {
 
 test('leaves what the browser keeps for a real account alone', async ({ page }) => {
   await page.goto('/')
+  // The sign-in page saves the default settings once it is drawn; the demo mustn't add anything after that.
+  await page.waitForFunction(() => localStorage.getItem('preferences'))
   const before = await page.evaluate(() => {
     localStorage.setItem('fitness.pendingWorkouts.me', '[{"id":"waiting"}]')
     return JSON.stringify({ ...localStorage })
