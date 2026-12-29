@@ -32,3 +32,10 @@ export function formatWorkoutDate(value, { withYear = false } = {}) {
   if (!date) return value || "Bez data"
   return (withYear ? WORKOUT_DATE_YEAR : WORKOUT_DATE).format(asUtcDay(date))
 }
+
+// 1 trénink, 2 tréninky, 5 tréninků.
+export function workoutsWord(n) {
+  if (n === 1) return "trénink"
+  if (n >= 2 && n <= 4) return "tréninky"
+  return "tréninků"
+}

@@ -1146,6 +1146,27 @@ textarea.input {
   overflow-wrap: anywhere;
 }
 
+/* A name that opens the exercise's history. */
+.exercise-link {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  border-radius: var(--radius-xs);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .exercise-link:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
 /* An exercise that holds a personal record: in the history, Dnes and the open form. */
 .record-mark {
   display: inline-block;
@@ -1923,6 +1944,69 @@ textarea.input {
   border-top: 1px solid var(--border);
 }
 
+/* History of an exercise (ExerciseHistory): a <dialog>, so it needs the browser's own box undone. */
+.history-dialog {
+  margin: auto;
+  padding: 0;
+  color: var(--text);
+}
+
+.history-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.66);
+}
+
+.history-dialog .dialog-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.history-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.history-body section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.history-title {
+  font-size: var(--fs-md);
+  font-weight: 650;
+}
+
+.history-sessions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.history-sessions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.history-session-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.history-session-sets {
+  font-variant-numeric: tabular-nums;
+}
+
+.history-sessions .exercise-warmups {
+  text-align: right;
+}
+
 /* Number input with − / + buttons (WorkoutForm) */
 .stepper {
   display: flex;
@@ -2202,6 +2286,11 @@ textarea.input {
 .last-time-label {
   color: var(--accent);
   font-weight: 600;
+}
+
+.last-time-actions {
+  display: flex;
+  flex: none;
 }
 
 /* Small select inside a hint row (rep range per exercise) */
@@ -2842,6 +2931,22 @@ textarea.input {
   background: linear-gradient(135deg, var(--accent-solid), var(--accent-hover));
   box-shadow: 0 8px 22px var(--accent-glow);
   transform: translateY(-10px);
+}
+
+/* An exercise's name is a target for a thumb. */
+.app-shell[data-layout="mobile"] .exercise-link {
+  min-height: 44px;
+}
+
+.app-shell[data-layout="mobile"] .exercise-list li,
+.app-shell[data-layout="mobile"] .today-exercises li {
+  align-items: center;
+}
+
+/* The browser keeps a <dialog> smaller than the screen. */
+.app-shell[data-layout="mobile"] .history-dialog {
+  max-width: none;
+  margin: 0;
 }
 
 /* Dialog becomes a full-screen sheet on phones (and in the mobile layout). */

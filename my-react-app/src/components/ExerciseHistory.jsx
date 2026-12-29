@@ -1,0 +1,128 @@
+// src/components/ExerciseHistory.jsx
+// Everything about one exercise, over whatever is on the screen (also over the workout form): its best
+// sets, the 1RM chart and every session.
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
+import ExerciseSets from "./ExerciseSets"
+import Icon from "./Icon"
+import OneRepMaxChart from "./OneRepMaxChart"
+import RecordMark from "./RecordMark"
+import { bestSets, exerciseSessions } from "../lib/exerciseHistory"
+import { formatWorkoutDate, workoutsWord } from "../lib/format"
+import { formatWeight } from "../lib/preferences"
+import { oneRepMaxHistory } from "../lib/stats"
+import { workoutTypeLabel } from "../lib/workoutTypes"
+
+const PAGE_SIZE = 10
+const fullDate = (date) => formatWorkoutDate(date, { withYear: true })
+
+// workouts: the whole log. records: standingRecords in lib/records.js.
+// onClose() is called once the dialog has closed, however that happened.
+function ExerciseHistory({ name, workouts, records, units, onClose }) {
+  const id = useId()
+  const dialogRef = useRef(null)
+  const [shown, setShown] = useState(PAGE_SIZE)
+  const sessions = useMemo(() => exerciseSessions(workouts, name, records), [workouts, name, records])
+  const best = useMemo(() => bestSets(sessions), [sessions])
+  const oneRepMax = useMemo(() => oneRepMaxHistory(workouts, name), [workouts, name])
+  const hidden = sessions.length - shown
+
+  // A modal dialog of the browser: on top of the form, with the focus kept inside and given back after.
+  useLayoutEffect(() => dialogRef.current.showModal(), [])
+  const close = () => dialogRef.current.close()
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="dialog history-dialog"
+      aria-labelledby={`${id}-title`}
+      onClose={onClose}
+      onMouseDown={(e) => {
+        if (e.target !== e.currentTarget) return // only the backdrop
+        e.preventDefault()
+        close()
+      }}
+    >
+      <header className="dialog-header">
+        <h2 id={`${id}-title`} className="dialog-title">
+          {name}
+        </h2>
+        <button type="button" className="icon-btn" onClick={close} aria-label="Zavřít historii">
+          <Icon name="close" />
+        </button>
+      </header>
+
+      <div className="dialog-body history-body">
+        <p className="muted small">{summary(sessions)}</p>
+
+        {best.length > 0 && (
+          <section>
+            <h3 className="history-title">Nejlepší série</h3>
+            <p className="muted small">Žádná jiná série neměla stejnou nebo vyšší váhu a zároveň aspoň tolik opakování.</p>
+            <table className="records-table">
+              <thead>
+                <tr>
+                  <th scope="col">Váha</th>
+                  <th scope="col">Opakování</th>
+                  <th scope="col">Kdy</th>
+                </tr>
+              </thead>
+              <tbody>
+                {best.map((set) => (
+                  <tr key={set.reps}>
+                    <th scope="row">{set.weight > 0 ? formatWeight(set.weight, units, { locale: "cs-CZ" }) : "bez zátěže"}</th>
+                    <td>{set.reps}</td>
+                    <td>{fullDate(set.date)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {oneRepMax.length > 1 && (
+          <section>
+            <OneRepMaxChart history={oneRepMax} exercise={name} units={units}>
+              <h3 className="history-title">Vývoj odhadu 1RM</h3>
+            </OneRepMaxChart>
+          </section>
+        )}
+
+        {sessions.length > 0 && (
+          <section>
+            <h3 id={`${id}-sessions`} className="history-title">
+              Tréninky
+            </h3>
+            <ul className="history-sessions" aria-labelledby={`${id}-sessions`}>
+              {sessions.slice(0, shown).map((s) => (
+                <li key={s.id}>
+                  <span className="history-session-head">
+                    <span className="workout-date">{fullDate(s.date)}</span>
+                    <span className={`pill pill-${s.type || "other"}`}>{workoutTypeLabel(s.type)}</span>
+                    <RecordMark kind={s.record} />
+                  </span>
+                  <ExerciseSets className="history-session-sets" entries={s.entries} units={units} />
+                </li>
+              ))}
+            </ul>
+            {hidden > 0 && (
+              <div className="workout-more">
+                <button type="button" className="btn btn-secondary" onClick={() => setShown((n) => n + PAGE_SIZE)}>
+                  Zobrazit další ({Math.min(hidden, PAGE_SIZE)} z {hidden})
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    </dialog>
+  )
+}
+
+function summary(sessions) {
+  if (!sessions.length) return "V historii už tenhle cvik není."
+  const first = fullDate(sessions.at(-1).date)
+  const count = `${sessions.length} ${workoutsWord(sessions.length)}`
+  return sessions.length === 1 ? `${count}, ${first}` : `${count}, první ${first}`
+}
+
+export default memo(ExerciseHistory)
