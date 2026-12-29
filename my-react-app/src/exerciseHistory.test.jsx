@@ -1,7 +1,8 @@
 // The history of an exercise in the whole app: every place that opens it, and the form under it.
 import { beforeEach, expect, test, vi } from "vitest"
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { supabase } from "./supabaseClient"
 import App from "./App"
 
 vi.mock("./supabaseClient", () => import("./demo/demoSupabaseClient.js"))
@@ -53,4 +54,16 @@ test("opens over the form, which keeps what was typed, also after Escape", async
 
   await user.keyboard("{Escape}")
   expect(screen.queryByRole("dialog")).toBeNull()
+})
+
+// Last: it signs out of the demo account.
+test("is closed after the session ends, also for whoever signs in next", async () => {
+  await user.click(screen.getAllByRole("button", { name: SQUAT })[0])
+  await act(() => supabase.auth.signOut())
+  expect(history()).toBeNull()
+  await user.type(screen.getByLabelText("Email"), "demo@example.com")
+  await user.type(screen.getByLabelText("Heslo"), "demo-heslo")
+  await user.click(screen.getByRole("button", { name: "Přihlásit se" }))
+  await screen.findAllByText(SQUAT)
+  expect(history()).toBeNull()
 })

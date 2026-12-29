@@ -216,8 +216,8 @@ function App() {
 
   const [view, setView] = useState("dashboard")
   const [page, setPage] = useState("overview")
-  // The weekly plan comes first: it matters more day to day than the records.
   const [historyOf, setHistoryOf] = useState(null) // the exercise whose history is open
+  // The weekly plan comes first: it matters more day to day than the records.
   const [sideTab, setSideTab] = useState("plan")
   // Mobile "Tréninky" page: the history list, or progress (summary, 1RM, sets per muscle, records).
   const [workoutsView, setWorkoutsView] = useState("list")
@@ -957,6 +957,7 @@ function App() {
 
   // LOGIN VIEW
   if (!user) {
+    if (historyOf !== null) setHistoryOf(null) // not for whoever signs in next
     return (
       <div className="app-shell" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
         <Login onLogin={handleLogin} />
