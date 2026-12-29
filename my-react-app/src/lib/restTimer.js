@@ -12,6 +12,8 @@ export const REST_KEY = "fitness.restTimer"
 export const RING_WITHIN_MS = 2 * 60_000
 // "Pauza skončila" is still worth saying this long after the end when the app comes back.
 export const SHOW_WITHIN_MS = 10 * 60_000
+// The tab that started the rest rings at its end; the others give it this long before one of them does.
+const OTHERS_WAIT_MS = 1_500
 // Nobody rests longer; the clock was changed or the value is damaged.
 const MAX_AHEAD_MS = 60 * 60_000
 
@@ -34,6 +36,38 @@ function keepRest(storage, rest) {
   } catch {
     // Full or blocked.
   }
+}
+
+// Whether this tab started (or moved) the rest, also after its reload. The tab the lifter used is the
+// one that may make a sound: browsers keep an untouched one quiet.
+function markOwn(endsAt) {
+  try {
+    globalThis.sessionStorage?.setItem(REST_KEY, String(endsAt))
+  } catch {
+    // Blocked: it waits like the others.
+  }
+}
+function isOwn(endsAt) {
+  try {
+    return globalThis.sessionStorage?.getItem(REST_KEY) === String(endsAt)
+  } catch {
+    return false
+  }
+}
+
+// Calls `ring` in only one of the tabs that ask about the same rest. Tabs see each other's localStorage
+// with a delay, so it can't decide this; a lock can. It is held until the others wouldn't ring any more.
+function ringOnce(endsAt, ring, locks = globalThis.navigator?.locks) {
+  if (!locks) return ring()
+  let asked = false
+  locks
+    .request(`${REST_KEY}.${endsAt}`, { ifAvailable: true }, (lock) => {
+      asked = true
+      if (!lock) return
+      ring()
+      return new Promise((resolve) => setTimeout(resolve, RING_WITHIN_MS))
+    })
+    .catch(() => asked || ring())
 }
 
 // Whole seconds left until `endsAt` (ms timestamp), rounded up, never negative:
@@ -100,10 +134,13 @@ export function useRestTimer({ onDone, storage = null } = {}) {
   const [rest, setRest] = useState(() => readRest(storage))
   const endsAt = rest?.rung === false ? rest.endsAt : null
   const onDoneRef = useRef(onDone)
+  const waiting = useRef(null)
 
   useEffect(() => {
     onDoneRef.current = onDone
   }, [onDone])
+
+  useEffect(() => () => clearTimeout(waiting.current), [])
 
   const change = useCallback(
     (next) => {
@@ -121,9 +158,23 @@ export function useRestTimer({ onDone, storage = null } = {}) {
       if (done || late < 0) return
       done = true
       const kept = readRest(storage)
-      const rungElsewhere = kept?.endsAt === endsAt && kept.rung
-      change(late <= SHOW_WITHIN_MS ? { endsAt, rung: true } : null)
-      if (late <= RING_WITHIN_MS && !rungElsewhere) onDoneRef.current?.()
+      const over = { endsAt, rung: true }
+      const ring = () => ringOnce(endsAt, () => onDoneRef.current?.())
+      if (late > SHOW_WITHIN_MS) change(null)
+      else if (late > RING_WITHIN_MS || (kept?.endsAt === endsAt && kept.rung)) change(over)
+      else if (!storage || isOwn(endsAt)) {
+        change(over)
+        ring()
+      } else {
+        setRest(over)
+        waiting.current = setTimeout(() => {
+          // Announced or dismissed meanwhile, here or in another tab.
+          const now = readRest(storage)
+          if (now?.endsAt !== endsAt || now.rung) return
+          keepRest(storage, over)
+          ring()
+        }, OTHERS_WAIT_MS)
+      }
     }
     const id = setInterval(check, 250)
     // A single timeout for the end itself: in a tab hidden for a few minutes Chrome can
@@ -146,13 +197,20 @@ export function useRestTimer({ onDone, storage = null } = {}) {
     return () => window.removeEventListener("storage", onStorage)
   }, [storage])
 
-  const start = useCallback((seconds) => change({ endsAt: Date.now() + seconds * 1000, rung: false }), [change])
+  const begin = useCallback(
+    (end) => {
+      markOwn(end)
+      change({ endsAt: end, rung: false })
+    },
+    [change],
+  )
+  const start = useCallback((seconds) => begin(Date.now() + seconds * 1000), [begin])
 
   const addTime = useCallback(
     (seconds) => {
-      if (endsAt !== null) change({ endsAt: endsAt + seconds * 1000, rung: false })
+      if (endsAt !== null) begin(endsAt + seconds * 1000)
     },
-    [endsAt, change],
+    [endsAt, begin],
   )
 
   const stop = useCallback(() => change(null), [change])

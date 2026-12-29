@@ -271,6 +271,55 @@ describe("a rest kept over a reload", () => {
     expect(screen.queryByRole("status")).toBeNull()
   })
 
+  test("a rest from another tab waits for that tab, then rings here if nobody did", () => {
+    const { onDone } = open()
+    const from = (seconds) => {
+      localStorage.setItem(REST_KEY, JSON.stringify({ endsAt: Date.now() + seconds * 1000, rung: false }))
+      act(() => window.dispatchEvent(new StorageEvent("storage", { key: REST_KEY })))
+    }
+    from(10)
+    advance(10_300)
+    expect(screen.getByRole("status").textContent).toContain("Pauza skončila")
+    expect(onDone).not.toHaveBeenCalled()
+    advance(1_500)
+    expect(onDone).toHaveBeenCalledOnce()
+
+    // Dismissed before the wait is over: quiet.
+    from(10)
+    advance(10_300)
+    click("OK")
+    advance(5_000)
+    expect(onDone).toHaveBeenCalledOnce()
+  })
+
+  test("the tab that gets the lock rings, the others stay quiet", () => {
+    const held = new Set()
+    const request = vi.fn((name, _options, run) => {
+      const free = !held.has(name)
+      held.add(name)
+      run(free ? { name } : null)
+      return new Promise(() => {})
+    })
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { locks: { request } }))
+    try {
+      const { onDone } = open()
+      const other = vi.fn()
+      render(<Kept onDone={other} />)
+      fireEvent.click(screen.getAllByRole("button", { name: "Pauza 1:30" })[0])
+      act(() => window.dispatchEvent(new StorageEvent("storage", { key: REST_KEY })))
+      // Neither sees that the other has announced it.
+      const setItem = Storage.prototype.setItem
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (key, value) {
+        if (!value.includes('"rung":true')) setItem.call(this, key, value)
+      })
+      advance(95_000)
+      expect(request).toHaveBeenCalledTimes(2)
+      expect(onDone.mock.calls.length + other.mock.calls.length).toBe(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   test("damaged values and a blocked storage mean no rest", () => {
     for (const text of ["{", "null", "7", "{}", '{"endsAt":"soon"}', `{"endsAt":${Date.now() + 90 * 60_000}}`]) {
       localStorage.setItem(REST_KEY, text)
