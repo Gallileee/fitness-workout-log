@@ -1,10 +1,40 @@
 // src/lib/restTimer.js
 // Rest timer between sets / exercises. The timer stores when it ends rather
 // than counting ticks, so it stays correct when the browser slows down
-// intervals (background tabs, a locked phone screen).
+// intervals (background tabs, a locked phone screen). That time is kept in the
+// browser too, so a reload or a closed app doesn't lose the rest.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 
 export const DEFAULT_REST_SECONDS = 90
+
+export const REST_KEY = "fitness.restTimer"
+// A rest that ended longer ago than this (the phone slept, the app was closed) doesn't ring any more.
+export const RING_WITHIN_MS = 2 * 60_000
+// "Pauza skončila" is still worth saying this long after the end when the app comes back.
+export const SHOW_WITHIN_MS = 10 * 60_000
+// Nobody rests longer; the clock was changed or the value is damaged.
+const MAX_AHEAD_MS = 60 * 60_000
+
+// The rest kept in the browser: { endsAt, rung } or null. rung: some tab has already announced its end.
+export function readRest(storage, now = Date.now()) {
+  try {
+    const { endsAt, rung } = JSON.parse(storage?.getItem(REST_KEY) ?? "null") ?? {}
+    if (!Number.isFinite(endsAt) || endsAt - now > MAX_AHEAD_MS || now - endsAt > SHOW_WITHIN_MS) return null
+    return { endsAt, rung: rung === true }
+  } catch {
+    return null
+  }
+}
+
+// rest: { endsAt, rung }, or null to forget it. Without a storage the rest lives only in the open app.
+function keepRest(storage, rest) {
+  try {
+    if (rest) storage?.setItem(REST_KEY, JSON.stringify(rest))
+    else storage?.removeItem(REST_KEY)
+  } catch {
+    // Full or blocked.
+  }
+}
 
 // Whole seconds left until `endsAt` (ms timestamp), rounded up, never negative:
 // 89.2 s left shows as 1:30 until a full second has passed.
@@ -63,26 +93,37 @@ export const useRemainingSeconds = (endsAt) =>
 
 // { running, finished, endsAt, start(seconds), addTime(seconds), stop(), dismiss() }
 // `finished` stays true after the countdown ends until dismissed or restarted.
-export function useRestTimer({ onDone } = {}) {
-  const [endsAt, setEndsAt] = useState(null)
-  const [finished, setFinished] = useState(false)
+// onDone: called at the end, once in all the tabs, and not when the end is noticed too late.
+// storage: where the rest is kept (localStorage); its other tabs show the same one.
+export function useRestTimer({ onDone, storage = null } = {}) {
+  // { endsAt, rung } or null; `rung` here means that it's over.
+  const [rest, setRest] = useState(() => readRest(storage))
+  const endsAt = rest?.rung === false ? rest.endsAt : null
   const onDoneRef = useRef(onDone)
 
   useEffect(() => {
     onDoneRef.current = onDone
   }, [onDone])
 
+  const change = useCallback(
+    (next) => {
+      keepRest(storage, next)
+      setRest(next)
+    },
+    [storage],
+  )
+
   useEffect(() => {
     if (endsAt === null) return
     let done = false
     const check = () => {
-      if (done) return
-      if (remainingSeconds(endsAt, Date.now()) === 0) {
-        done = true
-        setEndsAt(null)
-        setFinished(true)
-        onDoneRef.current?.()
-      }
+      const late = Date.now() - endsAt
+      if (done || late < 0) return
+      done = true
+      const kept = readRest(storage)
+      const rungElsewhere = kept?.endsAt === endsAt && kept.rung
+      change(late <= SHOW_WITHIN_MS ? { endsAt, rung: true } : null)
+      if (late <= RING_WITHIN_MS && !rungElsewhere) onDoneRef.current?.()
     }
     const id = setInterval(check, 250)
     // A single timeout for the end itself: in a tab hidden for a few minutes Chrome can
@@ -93,27 +134,28 @@ export function useRestTimer({ onDone } = {}) {
       clearInterval(id)
       clearTimeout(end)
     }
-  }, [endsAt])
+  }, [endsAt, storage, change])
 
-  const start = useCallback((seconds) => {
-    setFinished(false)
-    setEndsAt(Date.now() + seconds * 1000)
-  }, [])
+  // Another tab started, moved, stopped or ended it.
+  useEffect(() => {
+    if (!storage) return
+    const onStorage = (e) => {
+      if (e.key === REST_KEY || e.key === null) setRest(readRest(storage))
+    }
+    window.addEventListener("storage", onStorage)
+    return () => window.removeEventListener("storage", onStorage)
+  }, [storage])
+
+  const start = useCallback((seconds) => change({ endsAt: Date.now() + seconds * 1000, rung: false }), [change])
 
   const addTime = useCallback(
     (seconds) => {
-      if (endsAt === null) return
-      setEndsAt(endsAt + seconds * 1000)
+      if (endsAt !== null) change({ endsAt: endsAt + seconds * 1000, rung: false })
     },
-    [endsAt]
+    [endsAt, change],
   )
 
-  const stop = useCallback(() => {
-    setEndsAt(null)
-    setFinished(false)
-  }, [])
+  const stop = useCallback(() => change(null), [change])
 
-  const dismiss = useCallback(() => setFinished(false), [])
-
-  return { running: endsAt !== null, finished, endsAt, start, addTime, stop, dismiss }
+  return { running: endsAt !== null, finished: rest?.rung === true, endsAt, start, addTime, stop, dismiss: stop }
 }

@@ -72,7 +72,7 @@ import {
 import { applyChange, sendQueue } from "./lib/workoutSync"
 import { isSessionUnreachable, requireSession, signOut } from "./lib/session"
 import { useAppUpdate } from "./lib/appUpdate"
-import { formatSets, groupExercises } from "./lib/setLog"
+import { formatSets, formatWarmups, groupExercises } from "./lib/setLog"
 import { formatWorkoutDate } from "./lib/format"
 import { workoutTypeLabel } from "./lib/workoutTypes"
 import { useOnline } from "./lib/useOnline"
@@ -134,7 +134,10 @@ const QUEUE_ERRORS = {
 function unkeptConflictText(theirs, units) {
   const advice = "Obě verze nejde nechat vedle sebe, úložiště prohlížeče je plné nebo vypnuté"
   if (!theirs) return `trénink mezitím někdo jinde smazal, proto se nic neuložilo. ${advice}.`
-  const exercises = groupExercises(theirs.exercises).map((group) => `${group.name} ${formatSets(group.entries, units)}`)
+  const exercises = groupExercises(theirs.exercises).map(({ name, entries }) => {
+    const warmups = formatWarmups(entries, units)
+    return [name, formatSets(entries, units), warmups && `(rozcvička ${warmups})`].filter(Boolean).join(" ")
+  })
   const version = [formatWorkoutDate(theirs.date), workoutTypeLabel(theirs.type), ...exercises, theirs.note].filter(Boolean).join(", ")
   return `trénink se mezitím jinde změnil, proto se nic nepřepsalo. V účtu je: ${version}. ${advice}. Seznam už ukazuje verzi z účtu, změny udělej v ní.`
 }
@@ -247,7 +250,7 @@ function App() {
     signalRestDone()
     if (notifyOnRestDone) showRestDoneNotification()
   }, [notifyOnRestDone])
-  const restTimer = useRestTimer({ onDone: handleRestDone })
+  const restTimer = useRestTimer({ onDone: handleRestDone, storage: browserStorage() })
   const restSeconds = restSecondsFromPreference(preferences.restTimer)
   // A workout is in progress while the workout form is open or a rest is running / just ended.
   const workout = useWorkoutInProgress(view !== "dashboard" || restTimer.running || restTimer.finished)
@@ -362,6 +365,7 @@ function App() {
       setLoggingOut(false)
     }
     setUser(null)
+    restTimer.stop()
     setPendingSync({ busy: false, error: "" })
     setLoadError("")
     setPlanStatus({ state: "idle" })
