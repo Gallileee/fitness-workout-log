@@ -10,10 +10,19 @@ Closes next steps 5 and 6. Plan, with what every part of the app does with a war
   (`lib/warmupPlan.js`), *Rozcvička: …* in the history, *Dnes* and the form. The import from Strong and Hevy keeps warm-ups.
 - CSV: a new last column `warmup_sets`. The import takes files without it, and compares working sets only: otherwise the same
   Strong file would have added its whole history again.
-- The rest's end time is kept in the browser and shared by the tabs. It rings within two minutes of the end, once.
+- The rest's end time is kept in the browser and shared by the tabs. It rings within two minutes of the end, in one tab.
 
-Checked by running the code of `main` on data with warm-ups: volume, sets per muscle, records, *Použít*, *Návrh* and templates
-are right, an edit saves the warm-ups unchanged, a draft loses them, and the new CSV is refused with the line number.
+After an independent test, fixed:
+- A workout with only warm-ups saved offline was lost when a tab with the version before sent the queue, and others lost their
+  warm-ups. Such new workouts now wait in `pendingChanges`. Checked in Edge with builds of `main` and of this branch on one
+  storage: one and two workouts, both queues at once, an edit and a deletion in either tab, and the other direction (15 runs).
+- With more tabs open the rest often rang in several. The tab that started it rings now, else the one that gets a Web Lock:
+  3 tabs, 20 rounds, one ring each time.
+- Saving a template from a workout with only warm-ups says why it can't be.
+
+Checked by running the code of `main` on a workout with warm-ups and working sets: volume, sets per muscle, records, *Použít*,
+*Návrh* and templates are right, an edit saves the warm-ups unchanged, a draft loses them, and the new CSV is refused with
+the line number. What it still does wrong is listed in the plan.
 In Edge with the demo build at 320, 375 and 1440 px: no horizontal scroll, new targets at least 44 px, warm-ups from the keyboard, a rest after a
 reload and in a second tab, and one that ended 1 minute, 5 minutes and an hour ago.
 

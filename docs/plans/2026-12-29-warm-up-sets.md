@@ -13,10 +13,19 @@ the lifter) doesn't know it and would count the warm-up as work, silently, and f
 queue. With `sets: 0` everything that multiplies or adds up `sets` leaves it out by itself, there and in any code
 written later.
 
-What the version before does with it: volume, sets per muscle, *Minule → Použít* and *Návrh* stay right. It shows
-`0×5 · 40 kg` in the history, keeps the entry when the workout is edited online, and hides the set buttons of that
-exercise. Unavoidable: a draft or a queued new workout written by the new version and then opened by the old one
-loses its warm-ups (the working sets stay); a warm-up heavier than all working sets could show as a record there.
+What the version before does with it: volume and sets per muscle stay right, and so do *Minule → Použít* and *Návrh* when
+the last workout has working sets of the exercise. It shows `0×5 · 40 kg` in the history, keeps the entry when the
+workout is edited, and hides the set buttons of that exercise. What it can't be kept from:
+
+- If the last workout had only warm-ups of an exercise, *Minule* shows them as `0×5` there and *Návrh* is missing.
+- A draft written by the new version and opened by the old one loses its warm-ups; with nothing else in it, it isn't offered.
+- A Strong or Hevy file with warm-ups imported by the new version and then again by the old one is added twice: the
+  old one compares every entry. *Vrátit import* takes it back.
+- A warm-up heavier than all working sets could show as a record there.
+
+The offline queue is protected. The version before cleans up `fitness.pendingWorkouts` before it sends it, which would take
+the warm-ups out and drop a workout with nothing else, for good. So a new workout with warm-ups waits in
+`fitness.pendingChanges` as a change from nothing (`base: null, known: [null]`), which that version sends as it is.
 
 ## Every consumer
 
@@ -44,5 +53,5 @@ loses its warm-ups (the working sets stay); a warm-up heavier than all working s
   down to what the plates allow, without repeats. Not for dumbbells and cables: the app doesn't know their steps.
 - A running rest is there after a reload or a closed app, with the right time. One that ended while the app was away
   shows *Pauza skončila* for ten minutes, rings only within two, and never twice. *OK*, stop and sign-out forget it.
-- Other tabs show the same rest, and one of them rings.
+- Other tabs show the same rest, and one of them rings: the one that started it, or another after 1.5 s if that one is closed.
 - 44 px targets, no horizontal scroll at 375 and 320 px, keyboard. No migration or dependency.
