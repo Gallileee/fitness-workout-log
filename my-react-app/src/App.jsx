@@ -75,6 +75,7 @@ import { useAppUpdate } from "./lib/appUpdate"
 import { formatSets, formatWarmups, groupExercises } from "./lib/setLog"
 import { formatWorkoutDate } from "./lib/format"
 import { workoutTypeLabel } from "./lib/workoutTypes"
+import { hasWarmups } from "./lib/warmups"
 import { useOnline } from "./lib/useOnline"
 import { useInstall, OFFER_AFTER_WORKOUTS } from "./lib/installApp"
 import { loadLastImport, saveLastImport, clearLastImport, presentImportIds, deleteWorkoutsByIds, sanitizeLastImport } from "./lib/lastImport"
@@ -541,7 +542,9 @@ function App() {
   // Throws on failure; the list card shows the error.
   const handleSaveTemplate = async (workout, name) => {
     const template = templateFromWorkout(workout, templateSaveName(templates, name))
-    if (!template) throw new Error("Trénink nemá žádné cviky.")
+    if (!template) {
+      throw new Error(hasWarmups(workout) ? "trénink má jen rozcvičovací série a ty do šablony nepatří." : "Trénink nemá žádné cviky.")
+    }
     const saved = await saveTemplate(supabase, user.userId, template)
     setTemplates((prev) => withTemplate(prev, saved))
     setTemplatesError("")
@@ -688,7 +691,7 @@ function App() {
   const writeWorkout = async (id, from, next, known) => {
     const storage = browserStorage()
     const keep = ({ tried = false, conflict } = {}) => {
-      if (!from && !known.length && !conflict && !isQueued(storage, user.userId, id)) {
+      if (!from && !known.length && !conflict && !isQueued(storage, user.userId, id) && !hasWarmups(next)) {
         if (!addPending(storage, user.userId, { id, ...next }, { unsent: !tried })) throw new Error(OFFLINE_FULL)
       } else {
         const problem = queueChange(storage, user.userId, { id, from, next, known, tried, conflict })

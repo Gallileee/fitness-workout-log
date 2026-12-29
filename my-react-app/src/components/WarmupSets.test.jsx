@@ -1,8 +1,11 @@
 import { describe, test, expect, vi } from "vitest"
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import App from "../App"
 import WorkoutForm from "./WorkoutForm"
 import WorkoutList from "./WorkoutList"
+
+vi.mock("../supabaseClient", () => import("../demo/demoSupabaseClient.js"))
 
 const BENCH = "Bench Press (Barbell)"
 const bench = (fields) => ({ id: 1, name: BENCH, sets: 3, reps: 5, weight: 100, ...fields })
@@ -84,6 +87,30 @@ describe("warm-ups in the form", () => {
     await user.click(button(`Série 1 hotová, ${BENCH}`))
     expect(screen.queryByRole("button", { name: `Přidat rozcvičku, ${BENCH}` })).toBeNull()
   })
+})
+
+test("a warm-up queued offline waits where the version before doesn't touch it", async () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+  const user = userEvent.setup()
+  localStorage.setItem("fitness.workoutDraft.demo-user", JSON.stringify({ date: "2026-12-29", type: "push", note: "", exercises: [bench({ sets: 0, warmupSets: 2 })] }))
+  render(<App />)
+  await user.click((await screen.findAllByRole("button", { name: "Nový trénink" }))[0])
+  await user.click(await screen.findByRole("button", { name: "Uložit trénink" }))
+  await screen.findByText("1 trénink čeká na připojení.")
+  expect(localStorage.getItem("fitness.pendingWorkouts.demo-user")).toBeNull()
+  expect(JSON.parse(localStorage.getItem("fitness.pendingChanges.demo-user"))).toMatchObject([{ base: null, next: { exercises: [{ sets: 0, warmupSets: 2 }] } }])
+})
+
+test("a template from a workout with only warm-ups: the card says why not", async () => {
+  const user = userEvent.setup()
+  localStorage.setItem("fitness.workoutDraft.demo-user", JSON.stringify({ date: "2026-12-31", type: "push", note: "", exercises: [bench({ sets: 0, warmupSets: 2 })] }))
+  render(<App />)
+  await screen.findAllByText("Squat (Barbell Back)")
+  await user.click(screen.getAllByRole("button", { name: "Nový trénink" })[0])
+  await user.click(await screen.findByRole("button", { name: "Uložit trénink" }))
+  await user.click(await screen.findByRole("button", { name: "Uložit trénink čt 31. 12. 2026 jako šablonu" }))
+  await user.click(screen.getByRole("button", { name: "Uložit" }))
+  expect((await screen.findByRole("alert")).textContent).toBe("Šablonu se nepodařilo uložit: trénink má jen rozcvičovací série a ty do šablony nepatří.")
 })
 
 test("the history shows warm-ups on their own line and out of the volume", () => {

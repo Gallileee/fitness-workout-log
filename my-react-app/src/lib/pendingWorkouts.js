@@ -2,7 +2,8 @@
 // New workouts saved while there was no connection, kept in the browser (localStorage) until
 // they can be sent. Each has the id it will have in the database (made in the browser), so
 // sending one twice can't make two rows. One that was never sent is marked `unsent`: only that
-// one can be changed right here; for the others see pendingChanges.js. Pure functions that take the storage, so they can be
+// one can be changed right here; for the others see pendingChanges.js, which also keeps new workouts
+// with warm-ups. Pure functions that take the storage, so they can be
 // tested; a storage that throws (full, blocked) is ignored.
 import { sanitizeDraft } from "./workoutDraft"
 
@@ -87,10 +88,10 @@ export function markPendingSending(storage, userId, id) {
 }
 
 // Changes a workout that isn't in the account, keeping its place in the queue.
-export function replacePending(storage, userId, id, version) {
+export function replacePending(storage, userId, id, version, { at } = {}) {
   const list = loadPending(storage, userId)
   const old = list.find((w) => w.id === id)
-  if (!old) return addPending(storage, userId, { ...version, id }, { unsent: true })
+  if (!old) return addPending(storage, userId, { ...version, id }, { at, unsent: true })
   const item = sanitizePending({ ...version, id, queuedAt: old.queuedAt, unsent: true })
   if (!item) return null
   try {

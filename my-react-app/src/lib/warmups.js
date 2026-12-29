@@ -13,5 +13,7 @@ export const setsIn = (ex) => whole(isWarmup(ex) ? ex.warmupSets : ex?.sets)
 // An entry's own fields for that many sets.
 export const setFields = (count, warmup) => (warmup ? { sets: 0, warmupSets: count } : { sets: count })
 
+export const hasWarmups = (workout) => (workout?.exercises ?? []).some(isWarmup)
+
 // The entries without the warm-ups.
 export const workingEntries = (entries) => entries.filter((ex) => !isWarmup(ex))
