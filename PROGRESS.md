@@ -1,5 +1,11 @@
 # Progress log
 
+## 2026-12-30 (72nd run): stricter accessibility
+
+- The browser tests now check WCAG 2.2 AA and the best practices of axe too, on every page and dialog.
+- Found and fixed: no main heading on the desktop layout and the sign-in page, page headers inside dialogs (a screen reader took them for the header of the page), and
+  names of exercises that were less than 24 px high to tap.
+
 ## 2026-12-30 (71st run): a lock is faster than localStorage
 
 - `e2e/twoTabs.spec.js` failed in 1 of 12 runs, and once was enough to look: the fix of #110 had only made the fault rare. The second tab got the lock and still read

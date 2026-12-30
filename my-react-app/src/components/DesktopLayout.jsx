@@ -45,7 +45,7 @@ function DesktopLayout({
           <span className="brand-mark" aria-hidden="true">
             <Icon name="brand" size={18} />
           </span>
-          <span className="brand-name">Fitness tracker</span>
+          <h1 className="brand-name">Fitness tracker</h1>
         </div>
 
         <nav className="topnav" aria-label={t("Hlavní navigace")}>

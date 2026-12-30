@@ -68,12 +68,12 @@ function Login({ onLogin }) {
   return (
     <main className="auth">
       <div className="auth-card card card-featured">
-        <div className="brand brand-large">
+        <h1 className="brand brand-large">
           <span className="brand-mark">
             <Icon name="brand" size={22} />
           </span>
           Fitness tracker
-        </div>
+        </h1>
         <p className="muted">{t("Přihlas se a zapisuj tréninky, rekordy a týdenní plán.")}</p>
 
         <form className="form" onSubmit={handleSubmit}>

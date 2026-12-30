@@ -2147,6 +2147,19 @@ button.calendar-day[aria-pressed="true"] {
   opacity: 0.35;
 }
 
+/* A finger or a shaking hand needs 24 px (WCAG 2.2). The line grows, not the letters. */
+.exercise-link {
+  min-height: 24px;
+}
+
+/* :where adds no weight, so .brand and .brand-large still decide; the family is left out, because
+   the font style of the settings applies here too */
+:where(h1.brand, h1.brand-name) {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
 .summary-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

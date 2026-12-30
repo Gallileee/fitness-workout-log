@@ -55,14 +55,14 @@ function ExerciseHistory({ name, workouts, records, units, today = null, goal = 
         close()
       }}
     >
-      <header className="dialog-header">
+      <div className="dialog-header">
         <h2 id={`${id}-title`} className="dialog-title">
           {name}
         </h2>
         <button type="button" className="icon-btn" onClick={close} aria-label={t("Zavřít historii")}>
           <Icon name="close" />
         </button>
-      </header>
+      </div>
 
       <div className="dialog-body history-body">
         <p className="muted small">{summary(sessions)}</p>
