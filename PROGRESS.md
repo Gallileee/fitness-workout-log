@@ -1,5 +1,11 @@
 # Progress log
 
+## 2026-12-30 (83rd run): the whole workout with one tap
+
+- Starting today's workout took two taps for each exercise. *Přidat všech {n} cviků* adds all that aren't there yet, with last time's working sets and supersets. It starts no rest, as nothing
+  has been done, and the focus goes to the first set.
+- The numbers are last time's and not the suggestion's: the suggestion is a choice, and it is shown when an exercise is picked on its own.
+
 ## 2026-12-30 (82nd run): exercises with help
 
 - *Pull-up (Assisted)* is in the app's own list, but the help of the machine counted as lifted weight: more help was a record and more volume. The import left such sets out.

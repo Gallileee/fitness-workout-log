@@ -135,17 +135,29 @@ function WorkoutForm({
     if (restTimer && seconds) restTimer.start(seconds)
   }
 
+  // `list` with one more exercise: in a superset with the one before it when the template has them so, or else the last
+  // workout with it.
+  const withAdded = (list, entry) => {
+    const next = [...list, entry]
+    const all = groupExercises(next)
+    const before = all.at(-2)?.name
+    if (!before || all.at(-1).entries.length > 1) return next
+    const source = [before, entry.name].every(templateEntryFor) ? template : lastWorkoutWith(history, entry.name, { onOrBefore: date })
+    return areTogether(groupExercises(source?.exercises), before, entry.name) ? joinNext(all, all.length - 2) : next
+  }
+
   const handleAdd = (entry) => {
-    // In a superset with the one before it when the template has them so, or else the last workout with it.
-    const before = groupExercises(exercises).at(-1)?.name
-    const source = [before, entry.name].every((name) => name && templateEntryFor(name)) ? template : lastWorkoutWith(history, entry.name, { onOrBefore: date })
-    const together = areTogether(groupExercises(source?.exercises), before, entry.name)
-    setExercises((prev) => {
-      const next = [...prev, entry]
-      const all = groupExercises(next)
-      return together && all.at(-1).entries.length === 1 ? joinNext(all, all.length - 2) : next
-    })
+    setExercises((prev) => withAdded(prev, entry))
     startRest(entry.name)
+  }
+
+  // Before the workout, so no rest starts. The button is gone after it; the first set is what comes next.
+  const handleAddAll = (entries) => {
+    setExercises((prev) => entries.reduce(withAdded, prev))
+    requestAnimationFrame(() => {
+      const find = (what) => dialogRef.current?.querySelector(`.form-exercises ${what}`)
+      ;(find(".set-tracker-next") ?? find("[data-set]"))?.focus()
+    })
   }
 
   const handleSetError = (group, message) => {
@@ -261,6 +273,7 @@ function WorkoutForm({
           plateLoading={plateLoading}
           onPlateLoadingChange={onPlateLoadingChange}
           onAdd={handleAdd}
+          onAddAll={handleAddAll}
           onError={setError}
         />
 

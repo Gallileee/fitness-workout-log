@@ -2139,6 +2139,10 @@ button.calendar-day[aria-pressed="true"] {
   overflow-wrap: anywhere;
 }
 
+.planned-all {
+  min-height: 44px;
+}
+
 .similar-name {
   display: flex;
   align-items: center;

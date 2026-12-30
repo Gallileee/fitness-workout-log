@@ -668,6 +668,7 @@ export default {
   "Načíst znovu": "Load again",
 
   // Choosing an exercise
+  "Přidat {n} cvik": ["Add {n} exercise", "Add all {n} exercises"],
   "Tvoje cviky": "Your exercises",
   "Další: {type}": "More: {type}",
   "Nemyslíš {name}? Historie pak zůstane pohromadě.": "Do you mean {name}? Its history then stays in one place.",

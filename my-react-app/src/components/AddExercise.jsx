@@ -14,7 +14,7 @@ import { TIME_STEP, isHeld, isTimed, timedField } from "../lib/timed"
 import { canBeHelped, isAssisted, isHelped, signed } from "../lib/assisted"
 import { WEIGHT_STEP } from "../lib/progression"
 import { defaultLoading, loadingFor } from "../lib/plates"
-import { t } from "../lib/i18n.js"
+import { plural, t } from "../lib/i18n.js"
 import { exerciseError } from "../lib/exerciseFields"
 import { allExerciseNames, exerciseChoices, recognize } from "../lib/exerciseChoices"
 
@@ -27,7 +27,7 @@ const DEFAULT_WEIGHT = { metric: 60, imperial: 135 }
 const newId = () => Date.now() + Math.random()
 
 // type, date, exercises: of the workout so far. templateEntryFor(name): what the chosen template has for it, or null.
-// onAdd(entry): the entry, valid. onError(message): what is wrong, "" when nothing is any more.
+// onAdd(entry): the entry, valid. onAddAll(entries): all that is planned and isn't there yet. onError(message): what is wrong, "" when nothing is any more.
 // The rest is the same as in WorkoutForm.jsx.
 function AddExercise({
   type,
@@ -50,6 +50,7 @@ function AddExercise({
   plateLoading,
   onPlateLoadingChange,
   onAdd,
+  onAddAll,
   onError,
 }) {
   const id = useId()
@@ -183,6 +184,23 @@ function AddExercise({
 
   const isLogged = (name) => exercises.some((ex) => ex.name.toLowerCase() === name.toLowerCase() && !isWarmup(ex))
 
+  // What an exercise starts from without being looked at first: last time's working sets, else the template's, else the usual.
+  const entryFor = (name) => {
+    const performance = findLast(name)
+    const from = (performance && (workingSets(performance.entries) ?? performance.entries[0])) || templateEntryFor(name)
+    const base = { id: newId(), name }
+    if (from) return { ...base, sets: from.sets || 1, reps: from.reps || 1, weight: from.weight || 0, ...timedField(from) }
+    if (isHeld(name)) return { ...base, sets: DEFAULT_SETS, reps: DEFAULT_SECONDS, weight: 0, timed: true }
+    const usual = isHelped(name) ? DEFAULT_HELP : DEFAULT_WEIGHT
+    return { ...base, sets: DEFAULT_SETS, reps: DEFAULT_REPS, weight: signed(fromDisplayWeight(usual[units] ?? usual.metric, units), isHelped(name)) }
+  }
+  const missing = chipNames.filter((name) => !isLogged(name))
+  const handleAddAll = () => {
+    onError("")
+    onAddAll(missing.map(entryFor))
+    resetExerciseForm()
+  }
+
   // Picks a planned exercise: from the list when it's there, otherwise as a
   // custom name. Either way last time's numbers are filled in.
   const handlePlannedPick = (name) => {
@@ -224,6 +242,12 @@ function AddExercise({
             })}
           </div>
         </div>
+      )}
+      {missing.length > 1 && (
+        <button type="button" className="btn btn-secondary btn-small planned-all" onClick={handleAddAll}>
+          <Icon name="plus" size={16} />
+          {plural(missing.length, "Přidat {n} cvik", "Přidat všechny {n} cviky", "Přidat všech {n} cviků")}
+        </button>
       )}
 
       <label className="check">
