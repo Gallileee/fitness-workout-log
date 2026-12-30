@@ -9,9 +9,9 @@ The SQL for the tables is in [`supabase/migrations/`](../supabase/migrations/). 
 | `20261103000000_workouts_user_date_index.sql` | An index on `workouts (user_id, date desc)` for the app's main query. Already applied to the live project. |
 | `20261124000000_weekly_plan_history.sql` | The `weekly_plan_history` table (see below), filled with each user's current plan. Applied to the live project on 2026-12-01. |
 | `20261130000000_workout_templates.sql` | The `workout_templates` table (see below). Applied to the live project on 2026-12-01. |
-| `20261211000000_exercise_muscles.sql` | The `exercise_muscles` table (see below). **Not yet applied to the live project.** |
+| `20261211000000_exercise_muscles.sql` | The `exercise_muscles` table (see below). Applied to the live project on 2026-12-30. |
 
-`workouts` columns: `id` (uuid, primary key), `user_id` (uuid), `date` (date), `type` (text: `push`, `pull`, `legs`, `fullbody`, `core`, `other`), `exercises` (jsonb: `[{ id, name, sets, reps, weight }]`, weight in kg; a warm-up has `sets` 0 and its number of sets in `warmupSets`), `note` (text), `created_at` (timestamptz).
+`workouts` columns: `id` (uuid, primary key), `user_id` (uuid), `date` (date), `type` (text: `push`, `pull`, `legs`, `fullbody`, `core`, `other`), `exercises` (jsonb: `[{ id, name, sets, reps, weight }]`, weight in kg; a warm-up has `sets` 0 and its number of sets in `warmupSets`; `rpe` is how hard the sets were; with `timed` true, `reps` are seconds; a weight below zero is help; exercises next to each other with the same `superset` are one), `note` (text), `created_at` (timestamptz).
 
 Row Level Security is on for every table, and users can only reach their own rows. The anon key ships to the browser, so RLS is what keeps users' data separate.
 
