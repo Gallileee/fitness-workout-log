@@ -77,6 +77,7 @@ export default {
   "Vyzkoušet s ukázkovými daty": "Try it with sample data",
   "Druhý jazyk se nepovedlo stáhnout. Zkus to znovu s připojením.": "The other language couldn't be downloaded. Try again with a connection.",
   "Málo spánku, poslední série už nešla.": "Not enough sleep, the last set didn't go.",
+  "Pás až od 140 kg, tyč u holení.": "Belt only from 140 kg, bar close to the shins.",
   "Lehčí týden.": "A lighter week.",
   "Před dovolenou.": "Before the holiday.",
   "První trénink po dovolené, opatrně.": "First workout after the holiday, carefully.",
@@ -171,6 +172,13 @@ export default {
   "Zkopírováno.": "Copied.",
   "Sdílet se nepovedlo.": "It couldn't be shared.",
   "Hotovo": "Done",
+
+  // A note to an exercise
+  "Poznámka ke cviku": "Note to the exercise",
+  "Např. sedák na 4, úzký úchop": "E.g. seat on 4, narrow grip",
+  "Pauza u tohoto cviku": "Rest at this exercise",
+  "Podle nastavení": "As in the settings",
+  "Nepovedlo se to uložit, úložiště prohlížeče je plné nebo vypnuté.": "This couldn't be saved, because the browser's storage is full or turned off.",
 
   // Installing
   "Měj aplikaci na ploše": "Put the app on your home screen",

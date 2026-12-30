@@ -1,5 +1,11 @@
 # Progress log
 
+## 2026-12-30 (65th run): a note and a rest for each exercise
+
+- `lib/perExercise.js` is the store goals had, now for anything kept for single exercises in the browser; goals and `lib/exerciseNotes.js` use it.
+  Something new of this kind needs a `sanitize`, a state in `App.jsx`, a line in its `storage` listener, and one in `handleRename`.
+- *+30 s* and the rest button in the bar keep the general length; only adding an exercise and ticking off a set know which exercise it is.
+
 ## 2026-12-30 (64th run): a CSV for the Excel people have, and what the tests of the new libraries miss
 
 - The export in Czech has semicolons and decimal commas. A Czech Excel put the old one into a single column, and 8.5 would have become the 8th of May.

@@ -59,7 +59,8 @@ import {
 } from "./lib/deviceCopy"
 import { standingRecords } from "./lib/records"
 import { summarizeWorkout } from "./lib/workoutSummary"
-import { goalFor, goalsKey, loadGoals, saveGoal } from "./lib/goals"
+import { goalFor, goalsKey, loadGoals, renameGoal, saveGoal } from "./lib/goals"
+import { exerciseNotes } from "./lib/exerciseNotes"
 import { planRename, renameInPreferences, renameInTemplates } from "./lib/renameExercise"
 import { addPending, isNetworkError, pendingKey, pendingText, refusedText } from "./lib/pendingWorkouts"
 import {
@@ -288,6 +289,18 @@ function App() {
   const [goalState, setGoalState] = useState({ userId: null, goals: {} })
   if (goalState.userId !== queueUserId) setGoalState({ userId: queueUserId, goals: queueUserId ? loadGoals(browserStorage(), queueUserId) : {} })
   const { goals } = goalState
+  // Notes and rests of single exercises, in the same way (lib/exerciseNotes.js).
+  const [notesState, setNotesState] = useState({ userId: null, notes: {} })
+  if (notesState.userId !== queueUserId) setNotesState({ userId: queueUserId, notes: queueUserId ? exerciseNotes.load(browserStorage(), queueUserId) : {} })
+  const { notes } = notesState
+  const handleNoteChange = useCallback(
+    (value) => {
+      const next = exerciseNotes.save(browserStorage(), queueUserId, historyOf, value)
+      if (next) setNotesState({ userId: queueUserId, notes: next })
+      return next !== null
+    },
+    [queueUserId, historyOf],
+  )
   // The exercise in the open history gets another name everywhere (lib/renameExercise.js). One workout after another, each
   // written only over the version that is on the screen. Stopped half way, the rest still has the old name, so
   // the same again finishes it.
@@ -310,12 +323,10 @@ function App() {
     const { muscle } = renameInPreferences(preferences, historyOf, plan.to)
     setPreferences((p) => renameInPreferences(p, historyOf, plan.to).preferences)
     if (muscle) handleAssignMuscle(plan.to, muscle)
-    const goal = goalFor(goals, historyOf)
-    if (goal && exerciseKey(historyOf) !== exerciseKey(plan.to)) {
-      if (!goalFor(goals, plan.to)) saveGoal(browserStorage(), queueUserId, plan.to, goal)
-      const left = saveGoal(browserStorage(), queueUserId, historyOf, null)
-      if (left) setGoalState({ userId: queueUserId, goals: left })
-    }
+    const movedGoals = renameGoal(browserStorage(), queueUserId, historyOf, plan.to)
+    if (movedGoals) setGoalState({ userId: queueUserId, goals: movedGoals })
+    const movedNotes = exerciseNotes.rename(browserStorage(), queueUserId, historyOf, plan.to)
+    if (movedNotes) setNotesState({ userId: queueUserId, notes: movedNotes })
     setHistoryOf((open) => (open === historyOf ? plan.to : open)) // unless it was closed meanwhile
   }
 
@@ -478,6 +489,7 @@ function App() {
   useEffect(() => {
     const onStorage = (e) => {
       if (queueUserId && e.key === goalsKey(queueUserId)) setGoalState({ userId: queueUserId, goals: loadGoals(browserStorage(), queueUserId) })
+      if (queueUserId && e.key === exerciseNotes.keyFor(queueUserId)) setNotesState({ userId: queueUserId, notes: exerciseNotes.load(browserStorage(), queueUserId) })
       if (!queueUserId || ![pendingKey(queueUserId), changesKey(queueUserId), null].includes(e.key)) return
       const next = readQueue(browserStorage(), queueUserId)
       const left = new Set([...next.added, ...next.changes].map((item) => String(item.id)))
@@ -1207,7 +1219,7 @@ function App() {
 
   // The whole log, whatever the filter: the question is about the exercise. The key is for the same reason as below.
   const exerciseHistory = historyOf !== null && (
-    <ExerciseHistory key="exercise-history" name={historyOf} workouts={workouts} records={records} units={units} today={todayDate} goal={goalFor(goals, historyOf)} onGoalChange={handleGoalChange} onRename={dialogOpen ? undefined : handleRename} onClose={closeHistory} />
+    <ExerciseHistory key="exercise-history" name={historyOf} workouts={workouts} records={records} units={units} today={todayDate} goal={goalFor(goals, historyOf)} onGoalChange={handleGoalChange} note={exerciseNotes.find(notes, historyOf)} onNoteChange={handleNoteChange} onRename={dialogOpen ? undefined : handleRename} onClose={closeHistory} />
   )
 
   const summary = finished && <WorkoutSummary key="summary" {...finished} units={units} onClose={() => setFinished(null)} />
@@ -1234,6 +1246,7 @@ function App() {
         history={formHistory}
         onOpenExercise={setHistoryOf}
         goals={goals}
+        notes={notes}
         repRange={preferences.repRange}
         exerciseRepRanges={preferences.exerciseRepRanges}
         onRepRangeChange={(name, range) =>

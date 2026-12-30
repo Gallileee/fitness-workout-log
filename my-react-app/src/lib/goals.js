@@ -1,9 +1,9 @@
 // src/lib/goals.js
 // A goal for a lift ("100 kg for 5 repetitions") and when it could be reached. Goals are kept in the browser, for
-// each user; the preferences would lose them to an older release open in another tab, which drops what it doesn't know.
+// each user (perExercise.js).
 // Pure functions that take the storage, tested with Vitest.
 import { plural } from "./i18n.js"
-import { exerciseKey } from "./plates.js"
+import { perExercise } from "./perExercise.js"
 import { formatWeight } from "./preferences.js"
 import { SAME_WEIGHT } from "./records.js"
 import { MAX_REPS_FOR_1RM, estimateOneRepMax, parseLocalDate } from "./stats.js"
@@ -12,9 +12,6 @@ import { workingEntries } from "./warmups.js"
 
 export const MAX_GOAL_REPS = MAX_REPS_FOR_1RM // more can't be compared with the 1RM estimates
 const MAX_WEIGHT_KG = 1000
-const MAX_GOALS = 200
-
-export const goalsKey = (userId) => `fitness.goals.${userId}`
 
 // { weight (kg), reps }, or null.
 export function sanitizeGoal(value) {
@@ -24,33 +21,12 @@ export function sanitizeGoal(value) {
   return { weight, reps }
 }
 
-// { "squat (barbell back)": { weight, reps } }
-export function loadGoals(storage, userId) {
-  try {
-    const stored = JSON.parse(storage?.getItem(goalsKey(userId)) ?? "{}")
-    if (!stored || typeof stored !== "object" || Array.isArray(stored)) return {}
-    const goals = Object.entries(stored).map(([name, goal]) => [exerciseKey(name), sanitizeGoal(goal)])
-    return Object.fromEntries(goals.filter(([name, goal]) => name && goal).slice(0, MAX_GOALS))
-  } catch {
-    return {}
-  }
-}
-
-export const goalFor = (goals, name) => (Object.hasOwn(goals ?? {}, exerciseKey(name)) ? goals[exerciseKey(name)] : null)
-
-// Saves a goal, or removes it (null). Returns all goals, or null when the browser can't keep them.
-export function saveGoal(storage, userId, name, goal) {
-  const goals = loadGoals(storage, userId) // another tab may have changed them
-  delete goals[exerciseKey(name)]
-  if (goal) goals[exerciseKey(name)] = goal
-  try {
-    if (!storage) return null
-    storage.setItem(goalsKey(userId), JSON.stringify(goals))
-    return goals
-  } catch {
-    return null
-  }
-}
+const goals = perExercise("goals", sanitizeGoal)
+export const goalsKey = goals.keyFor
+export const loadGoals = goals.load
+export const goalFor = goals.find
+export const saveGoal = goals.save
+export const renameGoal = goals.rename
 
 // Whether a set ({ weight (kg), reps }) is enough. The form shows weights rounded to 0.1 kg.
 export const reaches = (set, goal) => Number(set.weight) >= goal.weight - SAME_WEIGHT && Number(set.reps) >= goal.reps
