@@ -2,13 +2,15 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { appShell } from './appShellPlugin.js'
+import { preloadFirstScreen } from './preloadPlugin.js'
 
 // Parts of supabase-js the app doesn't use: src/lib/unusedSupabase.js takes their place.
 const UNUSED_SUPABASE = ['realtime-js', 'storage-js', 'functions-js']
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), appShell()],
+  // `npm run demo` has no choice to make: its client is in the main script.
+  plugins: [react(), appShell(), mode !== 'demo' && preloadFirstScreen()],
   resolve: {
     alias: [
       {

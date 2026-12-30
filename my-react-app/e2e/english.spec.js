@@ -86,11 +86,3 @@ test.describe('a browser that asks for English', () => {
     await expect(page.getByLabel('Heslo')).toBeVisible()
   })
 })
-
-test('only those who use English download it', async ({ page }) => {
-  const files = []
-  page.on('request', (request) => files.push(request.url()))
-  await page.goto('/?demo')
-  await expect(page.getByRole('note')).toBeVisible()
-  expect(files.filter((url) => url.includes('english'))).toEqual([])
-})

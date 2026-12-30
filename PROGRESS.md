@@ -1,5 +1,23 @@
 # Progress log
 
+## 2026-12-30 (57th run): a faster start, measured
+
+On a slow phone (1.6 Mbit/s, 150 ms, a 4 times slower processor), median of 5 to 7 cold starts in Edge:
+
+| | first content before | after | kB |
+|---|---|---|---|
+| demo in Czech | 2.16 s | 1.57 s | 165 → 136 |
+| demo in English | 2.09 s | 1.57 s | 178 → 149 |
+| sign-in page | 1.57 s | 1.56 s | 162 |
+| signed in, first visit | 2.08 s | 2.08 s | 164 |
+
+- Supabase's client is a chunk of its own, so the demo doesn't download it (a quarter of the script). `preloadPlugin.js` puts a small script in
+  `index.html` that asks for the one the address needs, and for the English texts, along with the main script instead of after it.
+- **Tried and left out**: the form, the settings, the exercise history and the sign-in page loaded later. 13 kB less, and the first content came
+  at the same time (1.57 and 2.09 s), because the wait is for round trips and React. It would have cost a wait on the first tap, and a failed download after a new deploy.
+- What is left: React itself (the biggest part), and for an account the two answers before the list. On later visits the list comes from the
+  browser's copy at once.
+
 ## 2026-12-30 (56th run): a goal, and when it could be reached
 
 Plan: `docs/plans/2026-12-30-goals.md`.
