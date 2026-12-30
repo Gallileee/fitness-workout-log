@@ -6,6 +6,7 @@ import Icon from "./Icon"
 import NumberStepper from "./NumberStepper"
 import { hasLaterSets, setTitle } from "../lib/setLog"
 import { formatWeight, fromDisplayWeight, toDisplayWeight } from "../lib/preferences"
+import { t } from "../lib/i18n.js"
 
 // sets: [{ reps, weight (kg), warmup }]. done: how many are ticked off, or null when they aren't tracked.
 // limits: { sets, reps, weight } maximums; errors: { reps, weight } what to say when they aren't kept.
@@ -21,8 +22,8 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
   // Has the text of the button in it ("8×80"), so that whoever controls the phone by voice can say what they see.
   const describe = (set, i) =>
     `${setTitle(sets, i)}, ${name}: ${set.reps}` +
-    (set.weight > 0 ? `×${formatWeight(set.weight, units, { locale: "cs-CZ" })}` : " opakování") +
-    (done !== null && i < done ? ", hotová" : "")
+    (set.weight > 0 ? `×${formatWeight(set.weight, units, { locale: "cs-CZ" })}` : t(" opakování")) +
+    (done !== null && i < done ? t(", hotová") : "")
 
   const remove = () => {
     const next = Math.min(index, sets.length - 2)
@@ -41,7 +42,7 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
 
   return (
     <div className="set-list">
-      <div ref={listRef} className="set-list-row" role="group" aria-label={`Série, ${name}`}>
+      <div ref={listRef} className="set-list-row" role="group" aria-label={t("Série, {name}", { name })}>
         {sets.map((set, i) => (
           <button
             key={i}
@@ -63,17 +64,17 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
         <button
           type="button"
           className="chip set-chip set-chip-add"
-          aria-label={`Další série, ${name}`}
+          aria-label={t("Další série, {name}", { name })}
           aria-disabled={sets.length >= limits.sets || undefined}
           onClick={() => sets.length < limits.sets && onAdd()}
         >
           <Icon name="plus" size={16} />
-          série
+          {t("série")}
         </button>
         {onWarmUp && (
-          <button type="button" className="chip set-chip set-chip-add" aria-label={`Další rozcvička, ${name}`} onClick={warmUp}>
+          <button type="button" className="chip set-chip set-chip-add" aria-label={t("Další rozcvička, {name}", { name })} onClick={warmUp}>
             <Icon name="plus" size={16} />
-            rozcvička
+            {t("rozcvička")}
           </button>
         )}
       </div>
@@ -146,10 +147,10 @@ function SetEditor({ id, title, label, set, units, unit, weightStep, limits, err
     <div id={id} className="set-editor" role="group" aria-label={label} onFocus={() => (before.current = set)} onBlur={leave} onKeyDown={handleKeyDown}>
       <div className="set-editor-title">{title}</div>
       <div className="form-row set-editor-fields">
-        <NumberStepper id={`${id}-reps`} label="Opakování" value={reps} onChange={changeReps} min={1} />
+        <NumberStepper id={`${id}-reps`} label={t("Opakování")} value={reps} onChange={changeReps} min={1} />
         <NumberStepper
           id={`${id}-weight`}
-          label={`Váha (${unit})`}
+          label={t("Váha ({unit})", { unit })}
           value={weight}
           onChange={changeWeight}
           step={weightStep}
@@ -163,18 +164,18 @@ function SetEditor({ id, title, label, set, units, unit, weightStep, limits, err
       )}
       <label className="check check-tall">
         <input type="checkbox" checked={Boolean(set.warmup)} onChange={(e) => onChange({ warmup: e.target.checked })} />
-        Rozcvičovací série
+        {t("Rozcvičovací série")}
       </label>
       {(onRepeat || onRemove) && (
         <div className="set-editor-actions">
           {onRepeat && (
             <button type="button" className="btn btn-secondary btn-small" onClick={onRepeat}>
-              {set.warmup ? "Stejně i další rozcvičky" : "Stejně i další série"}
+              {set.warmup ? t("Stejně i další rozcvičky") : t("Stejně i další série")}
             </button>
           )}
           {onRemove && (
             <button type="button" className="btn btn-ghost btn-small" onClick={onRemove}>
-              Odebrat sérii
+              {t("Odebrat sérii")}
             </button>
           )}
         </div>

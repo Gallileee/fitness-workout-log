@@ -6,6 +6,7 @@
 import { groupExercises, setCount } from "./setLog"
 import { isWarmup, setFields, setsIn } from "./warmups"
 import { WORKOUT_TYPES } from "./workoutTypes"
+import { t } from "./i18n.js"
 
 // Entries of equal sets: an exercise whose sets all differ takes one for each.
 export const MAX_DRAFT_EXERCISES = 200
@@ -125,6 +126,6 @@ export function dayTimeText(at) {
 // "Neuložený trénink z 13. 12. ve 14:05 je zpátky."
 export function draftRestoredText(savedAt) {
   const at = savedAt ? new Date(savedAt) : null
-  if (!at || Number.isNaN(at.getTime())) return "Neuložený trénink je zpátky."
+  if (!at || Number.isNaN(at.getTime())) return t("Neuložený trénink je zpátky.")
   return `Neuložený trénink z ${dayTimeText(at)} je zpátky.`
 }

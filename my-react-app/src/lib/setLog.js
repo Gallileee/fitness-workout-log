@@ -7,6 +7,7 @@
 // Pure functions, tested with Vitest.
 import { formatWeight } from "./preferences.js"
 import { isWarmup, setFields, setsIn, workingEntries } from "./warmups.js"
+import { t } from "./i18n.js"
 
 const keyOf = (name) => String(name ?? "").trim().toLowerCase()
 
@@ -40,7 +41,7 @@ const sameKind = (a, b) => Boolean(a.warmup) === Boolean(b.warmup)
 // "Rozcvička 1", "Série 1": the two kinds are numbered on their own.
 export function setTitle(sets, index) {
   const number = sets.slice(0, index + 1).filter((set) => sameKind(set, sets[index])).length
-  return `${sets[index].warmup ? "Rozcvička" : "Série"} ${number}`
+  return `${sets[index].warmup ? t("Rozcvička") : t("Série")} ${number}`
 }
 
 export const hasLaterSets = (sets, index) => sets.some((set, i) => i > index && sameKind(set, sets[index]))

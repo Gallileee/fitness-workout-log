@@ -4,27 +4,28 @@ import { currentWeekStatus, weeklyAdherence, completedWeekStreak, toIsoDate } fr
 import { formatShortDate } from "../lib/format"
 import { workoutTypeLabel } from "../lib/workoutTypes"
 import { planSummary } from "../lib/weeklyPlan"
+import { msg, t } from "../lib/i18n.js"
 
 const WEEKS = 8
 
 const STATUS = {
-  done: { mark: "✓", label: "Splněno" },
-  other: { mark: "~", label: "Jiný trénink" },
-  missed: { mark: "×", label: "Vynecháno" },
-  today: { mark: "•", label: "Dnes na plánu" },
-  upcoming: { mark: "", label: "Naplánováno" },
-  rest: { mark: "–", label: "Volno" },
-  extra: { mark: "+", label: "Trénink navíc" },
+  done: { mark: "✓", label: msg("Splněno") },
+  other: { mark: "~", label: msg("Jiný trénink") },
+  missed: { mark: "×", label: msg("Vynecháno") },
+  today: { mark: "•", label: msg("Dnes na plánu") },
+  upcoming: { mark: "", label: msg("Naplánováno") },
+  rest: { mark: "–", label: msg("Volno") },
+  extra: { mark: "+", label: msg("Trénink navíc") },
 }
 
 function weeksLabel(n) {
-  if (n === 1) return "1 týden"
-  if (n >= 2 && n <= 4) return `${n} týdny`
-  return `${n} týdnů`
+  if (n === 1) return t("1 týden")
+  if (n >= 2 && n <= 4) return t("{n} týdny", { n })
+  return t("{n} týdnů", { n })
 }
 
 function dayTitle(d) {
-  const planned = d.planned === "off" ? "volno" : workoutTypeLabel(d.planned)
+  const planned = d.planned === "off" ? t("volno") : workoutTypeLabel(d.planned)
   const logged = d.logged.length ? `, zapsáno: ${d.logged.map(workoutTypeLabel).join(", ")}` : ""
   return `${d.day} ${formatShortDate(d.date)}: ${STATUS[d.status].label} (plán: ${planned}${logged})`
 }
@@ -51,25 +52,25 @@ function PlanAdherence({ plan, workouts, history = [], today = new Date() }) {
   const detailText = selectedWeek ? weekDetail(selectedWeek) : detail
 
   if (thisWeek.planned === 0) {
-    return <p className="muted small adherence-empty">V plánu nejsou žádné tréninky, není co vyhodnocovat.</p>
+    return <p className="muted small adherence-empty">{t("V plánu nejsou žádné tréninky, není co vyhodnocovat.")}</p>
   }
 
   return (
     <div className="adherence">
       <div className="adherence-head">
         <div>
-          <div className="adherence-label">Tento týden</div>
+          <div className="adherence-label">{t("Tento týden")}</div>
           <div className="adherence-value">
             {thisWeek.completed} / {thisWeek.planned}
           </div>
         </div>
         <div className="adherence-streak">
-          <div className="adherence-label">Splněné týdny v řadě</div>
+          <div className="adherence-label">{t("Splněné týdny v řadě")}</div>
           <div className="adherence-value">{weeksLabel(streak)}</div>
         </div>
       </div>
 
-      <ol className="adherence-days" aria-label="Plnění plánu tento týden">
+      <ol className="adherence-days" aria-label={t("Plnění plánu tento týden")}>
         {days.map((d) => (
           <li key={d.date}>
             <button
@@ -118,8 +119,8 @@ function PlanAdherence({ plan, workouts, history = [], today = new Date() }) {
       <p className="muted small adherence-note">
         Trénink se počítá, když je v daném týdnu zapsaný stejný typ, i v jiný den.{" "}
         {history.length
-          ? "Každý týden se měří podle plánu, který tehdy platil."
-          : "Starší týdny se měří podle současného plánu."}
+          ? t("Každý týden se měří podle plánu, který tehdy platil.")
+          : t("Starší týdny se měří podle současného plánu.")}
       </p>
     </div>
   )
@@ -134,11 +135,11 @@ function weekClass(w) {
 }
 
 function weekResult(w) {
-  return w.planned === 0 ? "bez plánovaných tréninků" : `${w.completed} z ${w.planned}`
+  return w.planned === 0 ? t("bez plánovaných tréninků") : `${w.completed} z ${w.planned}`
 }
 
 function weekTitle(w) {
-  return `${w.current ? "Tento týden" : "Týden"} od ${formatShortDate(w.weekStart)}: ${weekResult(w)}`
+  return `${w.current ? t("Tento týden") : t("Týden")} od ${formatShortDate(w.weekStart)}: ${weekResult(w)}`
 }
 
 // The week's result with the plan it was measured by: "Týden od 9. 11.: 3 z 3 · plán Po Push ·
@@ -146,7 +147,7 @@ function weekTitle(w) {
 function weekDetail(w) {
   if (!w.plan || w.planned === 0) return weekTitle(w)
   // The current week is measured by today's plan, so only past weeks can differ.
-  const changed = w.samePlan ? "" : " (jiný než teď)"
+  const changed = w.samePlan ? "" : t(" (jiný než teď)")
   return `${weekTitle(w)} · plán ${planSummary(w.plan)}${changed}`
 }
 

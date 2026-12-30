@@ -3,8 +3,9 @@
 // Kept out of the component file so React Fast Refresh can treat WeeklyPlan.jsx
 // as a component-only module, and so these pure helpers can be tested with `node --test`.
 import { WORKOUT_TYPES } from "./workoutTypes.js"
+import { msg, t } from "./i18n.js"
 
-export const DAY_NAMES = ["Pondělí", "Úterý", "Středa", "Čtvrtek", "Pátek", "Sobota", "Neděle"]
+export const DAY_NAMES = [msg("Pondělí"), msg("Úterý"), msg("Středa"), msg("Čtvrtek"), msg("Pátek"), msg("Sobota"), msg("Neděle")]
 
 export const PLAN_TYPES = ["off", ...WORKOUT_TYPES.map((t) => t.value)]
 
@@ -24,7 +25,7 @@ export function planSummary(plan) {
   const days = normalizeWeeklyPlan(plan)
     .map((d) => (d.type === "off" ? null : `${d.day.slice(0, 2)} ${WORKOUT_TYPES.find((t) => t.value === d.type)?.label ?? d.type}`))
     .filter(Boolean)
-  return days.length ? days.join(" · ") : "jen volno"
+  return days.length ? days.join(" · ") : t("jen volno")
 }
 
 // Only the types are stored (`weekly_plans.days`, a JSON array of 7 strings).

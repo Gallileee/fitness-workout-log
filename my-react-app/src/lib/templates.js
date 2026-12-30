@@ -7,6 +7,7 @@
 import { groupExercises, workingSets } from "./setLog.js"
 import { workingEntries } from "./warmups.js"
 import { WORKOUT_TYPES } from "./workoutTypes.js"
+import { t } from "./i18n.js"
 
 export const TEMPLATES_TABLE = "workout_templates"
 export const MAX_TEMPLATE_NAME = 40
@@ -42,8 +43,8 @@ export function sortTemplates(templates) {
 // The error for a template name, or "" when it can be saved.
 export function templateNameError(name) {
   const trimmed = String(name ?? "").trim()
-  if (!trimmed) return "Zadej název šablony."
-  if (trimmed.length > MAX_TEMPLATE_NAME) return `Název může mít nejvýš ${MAX_TEMPLATE_NAME} znaků.`
+  if (!trimmed) return t("Zadej název šablony.")
+  if (trimmed.length > MAX_TEMPLATE_NAME) return t("Název může mít nejvýš {MAX_TEMPLATE_NAME} znaků.", { MAX_TEMPLATE_NAME })
   return ""
 }
 
@@ -75,7 +76,7 @@ export async function loadTemplates(client, userId) {
 // Saves a template; one with the same name is replaced. Returns the saved one.
 export async function saveTemplate(client, userId, template) {
   const t = normalizeTemplate(template)
-  if (!t) throw new Error("Šablona potřebuje název a aspoň jeden cvik.")
+  if (!t) throw new Error(t("Šablona potřebuje název a aspoň jeden cvik."))
   const { data, error } = await client
     .from(TEMPLATES_TABLE)
     .upsert(

@@ -3,6 +3,7 @@
 // from which file and when. Kept in the browser (localStorage) under the user's
 // id, like the settings: an import made in another browser can't be undone here.
 // Pure functions plus the delete, which takes the client so it can be tested.
+import { t } from "./i18n.js"
 
 export const MAX_IMPORT_IDS = 2000
 // PostgREST puts the ids of an `in` filter into the URL; batches keep it short.
@@ -67,7 +68,7 @@ export async function deleteWorkoutsByIds(client, userId, ids) {
     const batch = ids.slice(i, i + DELETE_BATCH)
     const { error } = await client.from("workouts").delete().in("id", batch).eq("user_id", userId)
     if (error) {
-      const err = new Error(error.message || "neznámá chyba")
+      const err = new Error(error.message || t("neznámá chyba"))
       err.deleted = deleted
       throw err
     }

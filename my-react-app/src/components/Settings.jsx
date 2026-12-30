@@ -14,41 +14,42 @@ import { platesKey, rememberedImportName, withImportNames } from "../lib/prefere
 import { setCount } from "../lib/setLog"
 import { isWarmup } from "../lib/warmups"
 import { workoutTypeLabel } from "../lib/workoutTypes"
+import { msg, t } from "../lib/i18n.js"
 
-const BAR_LABELS = { standard: "Olympijská", light: "Lehká", technique: "Technická" }
+const BAR_LABELS = { standard: msg("Olympijská"), light: msg("Lehká"), technique: msg("Technická") }
 const formatNumber = (value) => value.toLocaleString("cs-CZ", { maximumFractionDigits: 2 })
 
 const ACCENTS = [
-  { value: "purple", label: "Fialová" },
-  { value: "blue", label: "Modrá" },
-  { value: "cyan", label: "Tyrkysová" },
-  { value: "emerald", label: "Smaragdová" },
-  { value: "lime", label: "Limetková" },
-  { value: "amber", label: "Jantarová" },
-  { value: "orange", label: "Oranžová" },
-  { value: "rose", label: "Růžová" },
-  { value: "fuchsia", label: "Purpurová" },
-  { value: "mono", label: "Monochromatická" },
+  { value: "purple", label: msg("Fialová") },
+  { value: "blue", label: msg("Modrá") },
+  { value: "cyan", label: msg("Tyrkysová") },
+  { value: "emerald", label: msg("Smaragdová") },
+  { value: "lime", label: msg("Limetková") },
+  { value: "amber", label: msg("Jantarová") },
+  { value: "orange", label: msg("Oranžová") },
+  { value: "rose", label: msg("Růžová") },
+  { value: "fuchsia", label: msg("Purpurová") },
+  { value: "mono", label: msg("Monochromatická") },
 ]
 
 const APPEARANCE_ROWS = [
   {
     key: "density",
-    title: "Rozestupy",
-    hint: "Kompaktní zobrazí víc najednou. Na mobilu zůstanou ovládací prvky dost velké na dotyk.",
+    title: msg("Rozestupy"),
+    hint: msg("Kompaktní zobrazí víc najednou. Na mobilu zůstanou ovládací prvky dost velké na dotyk."),
     options: [
-      { value: "comfortable", label: "Pohodlné" },
-      { value: "compact", label: "Kompaktní" },
+      { value: "comfortable", label: msg("Pohodlné") },
+      { value: "compact", label: msg("Kompaktní") },
     ],
   },
   {
     key: "layout",
-    title: "Rozložení",
-    hint: "Automaticky podle šířky okna, nebo vždy počítačové / mobilní.",
+    title: msg("Rozložení"),
+    hint: msg("Automaticky podle šířky okna, nebo vždy počítačové / mobilní."),
     options: [
-      { value: "auto", label: "Automaticky" },
-      { value: "desktop", label: "Počítač" },
-      { value: "mobile", label: "Mobil" },
+      { value: "auto", label: msg("Automaticky") },
+      { value: "desktop", label: msg("Počítač") },
+      { value: "mobile", label: msg("Mobil") },
     ],
   },
 ]
@@ -56,8 +57,8 @@ const APPEARANCE_ROWS = [
 const TRAINING_ROWS = [
   {
     key: "units",
-    title: "Jednotky váhy",
-    hint: "Data se ukládají v kg; mění se jen zobrazení a zadávání.",
+    title: msg("Jednotky váhy"),
+    hint: msg("Data se ukládají v kg; mění se jen zobrazení a zadávání."),
     options: [
       { value: "metric", label: "kg" },
       { value: "imperial", label: "lb" },
@@ -65,8 +66,8 @@ const TRAINING_ROWS = [
   },
   {
     key: "repRange",
-    title: "Rozsah opakování",
-    hint: "Pro návrh dalšího tréninku: přidávej opakování až k horní hranici, pak přidej váhu a začni zase dole.",
+    title: msg("Rozsah opakování"),
+    hint: msg("Pro návrh dalšího tréninku: přidávej opakování až k horní hranici, pak přidej váhu a začni zase dole."),
     options: [
       { value: "4-6", label: "4–6" },
       { value: "6-10", label: "6–10" },
@@ -76,10 +77,10 @@ const TRAINING_ROWS = [
   },
   {
     key: "restTimer",
-    title: "Pauza po přidání cviku",
-    hint: "Odpočet se spustí sám po „Přidat cvik“. Ručně ho spustíš tlačítkem Pauza.",
+    title: msg("Pauza po přidání cviku"),
+    hint: msg("Odpočet se spustí sám po „Přidat cvik“. Ručně ho spustíš tlačítkem Pauza."),
     options: [
-      { value: "off", label: "Vyp." },
+      { value: "off", label: msg("Vyp.") },
       { value: "60", label: "1:00" },
       { value: "90", label: "1:30" },
       { value: "120", label: "2:00" },
@@ -90,50 +91,50 @@ const TRAINING_ROWS = [
 
 const KEEP_AWAKE_ROW = {
   key: "keepAwake",
-  title: "Nechat obrazovku zapnutou",
+  title: msg("Nechat obrazovku zapnutou"),
   options: [
-    { value: "off", label: "Vyp." },
-    { value: "workout", label: "Při tréninku" },
-    { value: "on", label: "Vždy" },
+    { value: "off", label: msg("Vyp.") },
+    { value: "workout", label: msg("Při tréninku") },
+    { value: "on", label: msg("Vždy") },
   ],
 }
 
 const REST_NOTIFY_ROW = {
   key: "restNotify",
-  title: "Upozornit na konec pauzy",
+  title: msg("Upozornit na konec pauzy"),
   options: [
-    { value: "off", label: "Vyp." },
-    { value: "on", label: "Zap." },
+    { value: "off", label: msg("Vyp.") },
+    { value: "on", label: msg("Zap.") },
   ],
 }
 
 // Hint for the rest-notification row, by the status from useRestNotifications.
 const REST_NOTIFY_HINTS = {
-  unsupported: "Tento prohlížeč oznámení neumí. Funguje v Chrome, Edge, Firefoxu a Safari (na iPhonu jen z plochy).",
-  off: "Oznámení systému, když pauza skončí a aplikace je na pozadí. Prohlížeč se zeptá na povolení.",
-  ask: "Zapnuto, ale oznámení zatím nejsou povolená. Povol je, až se prohlížeč zeptá.",
-  on: "Zapnuto. Když budeš v jiné aplikaci, ozve se oznámení. Se zamčeným telefonem může přijít později.",
-  blocked: "Prohlížeč oznámení blokuje. Povol je v nastavení webu (ikona vedle adresy) a vrať se sem.",
+  unsupported: msg("Tento prohlížeč oznámení neumí. Funguje v Chrome, Edge, Firefoxu a Safari (na iPhonu jen z plochy)."),
+  off: msg("Oznámení systému, když pauza skončí a aplikace je na pozadí. Prohlížeč se zeptá na povolení."),
+  ask: msg("Zapnuto, ale oznámení zatím nejsou povolená. Povol je, až se prohlížeč zeptá."),
+  on: msg("Zapnuto. Když budeš v jiné aplikaci, ozve se oznámení. Se zamčeným telefonem může přijít později."),
+  blocked: msg("Prohlížeč oznámení blokuje. Povol je v nastavení webu (ikona vedle adresy) a vrať se sem."),
 }
 
 // Hint for the install row, by the answer from useInstall.
 const INSTALL_HINTS = {
-  prompt: "Otevře se jedním klepnutím, na celou obrazovku a i bez signálu.",
+  prompt: msg("Otevře se jedním klepnutím, na celou obrazovku a i bez signálu."),
   ios: <IosInstallSteps />,
-  "ios-other": "Na iPhonu a iPadu ji nainstaluješ ze Safari: otevři tam tuhle stránku.",
-  installed: "Aplikace je nainstalovaná.",
-  none: "Tlačítko tu je, když ho prohlížeč nabízí. Jinak zkus v jeho nabídce Instalovat nebo Přidat na plochu; možná už ji nainstalovanou máš.",
+  "ios-other": msg("Na iPhonu a iPadu ji nainstaluješ ze Safari: otevři tam tuhle stránku."),
+  installed: msg("Aplikace je nainstalovaná."),
+  none: msg("Tlačítko tu je, když ho prohlížeč nabízí. Jinak zkus v jeho nabídce Instalovat nebo Přidat na plochu; možná už ji nainstalovanou máš."),
 }
 
 // Hint for the keep-awake row, by the choice and the status from useWakeLock.
 const KEEP_AWAKE_HINTS = {
-  unsupported: "Tento prohlížeč to neumí. Funguje v Chrome, Safari 16.4+ a Firefoxu 126+ přes https.",
-  off: "Při tréninku: od otevření tréninku nebo spuštění pauzy do uložení. Vždy: kdykoli je aplikace otevřená (víc baterie).",
-  pending: "Zapnuto. Obrazovka zůstane svítit, až se k aplikaci vrátíš.",
-  active: "Zapnuto. Obrazovka teď zůstane svítit.",
-  error: "Prohlížeč to teď nepovolil (třeba kvůli úspoře baterie). Zkusí se to znovu po návratu do aplikace.",
+  unsupported: msg("Tento prohlížeč to neumí. Funguje v Chrome, Safari 16.4+ a Firefoxu 126+ přes https."),
+  off: msg("Při tréninku: od otevření tréninku nebo spuštění pauzy do uložení. Vždy: kdykoli je aplikace otevřená (víc baterie)."),
+  pending: msg("Zapnuto. Obrazovka zůstane svítit, až se k aplikaci vrátíš."),
+  active: msg("Zapnuto. Obrazovka teď zůstane svítit."),
+  error: msg("Prohlížeč to teď nepovolil (třeba kvůli úspoře baterie). Zkusí se to znovu po návratu do aplikace."),
   // "Při tréninku" and no workout going on.
-  waiting: "Obrazovka zůstane svítit, až otevřeš trénink nebo spustíš pauzu, a do 5 minut po poslední pauze.",
+  waiting: msg("Obrazovka zůstane svítit, až otevřeš trénink nebo spustíš pauzu, a do 5 minut po poslední pauze."),
 }
 
 function keepAwakeHint(choice, wakeLockStatus, workoutActive) {
@@ -182,15 +183,15 @@ function Settings({
     <section className="settings" aria-labelledby="settings-title">
       <header className="page-header">
         <h2 id="settings-title" className="page-title">
-          Nastavení
+          {t("Nastavení")}
         </h2>
-        <p className="page-subtitle">Ukládá se v tomto prohlížeči a projeví se hned.</p>
+        <p className="page-subtitle">{t("Ukládá se v tomto prohlížeči a projeví se hned.")}</p>
       </header>
 
       <div className="settings-layout">
-        <SettingsSection title="Vzhled" icon="brand">
-          <SettingRow title="Barva zvýraznění" hint="Tlačítka, grafy a aktivní položky." wide>
-            <div className="swatch-picker" role="radiogroup" aria-label="Barva zvýraznění">
+        <SettingsSection title={t("Vzhled")} icon="brand">
+          <SettingRow title={t("Barva zvýraznění")} hint={t("Tlačítka, grafy a aktivní položky.")} wide>
+            <div className="swatch-picker" role="radiogroup" aria-label={t("Barva zvýraznění")}>
               {ACCENTS.map((a) => (
                 <label key={a.value} className="swatch-option" title={a.label}>
                   <input
@@ -207,8 +208,8 @@ function Settings({
             </div>
           </SettingRow>
 
-          <SettingRow title="Styl písma" hint="Nadpisy a čísla dostanou náladu herního žánru. Běžný text zůstává čitelný." wide>
-            <div className="font-picker" role="radiogroup" aria-label="Styl písma">
+          <SettingRow title={t("Styl písma")} hint={t("Nadpisy a čísla dostanou náladu herního žánru. Běžný text zůstává čitelný.")} wide>
+            <div className="font-picker" role="radiogroup" aria-label={t("Styl písma")}>
               {FONT_THEMES.map((f) => (
                 <label key={f.value} className="font-option" data-font={f.value}>
                   <input
@@ -235,7 +236,7 @@ function Settings({
         </SettingsSection>
 
         <div className="settings-column">
-          <SettingsSection title="Trénink" icon="timer">
+          <SettingsSection title={t("Trénink")} icon="timer">
             {TRAINING_ROWS.map((row) => (
               <ChoiceRow key={row.key} row={row} value={preferences[row.key]} onSelect={set} />
             ))}
@@ -247,7 +248,7 @@ function Settings({
               action={
                 notifyStatus === "ask" && (
                   <button type="button" className="btn btn-secondary btn-small" onClick={() => onEnableNotify?.()}>
-                    Povolit oznámení
+                    {t("Povolit oznámení")}
                   </button>
                 )
               }
@@ -265,27 +266,27 @@ function Settings({
             )}
           </SettingsSection>
 
-          <SettingsSection title="Účet" icon="settings">
-            {!demo && <SettingRow title="Aplikace na ploše" hint={INSTALL_HINTS[installWay] ?? INSTALL_HINTS.none}>
+          <SettingsSection title={t("Účet")} icon="settings">
+            {!demo && <SettingRow title={t("Aplikace na ploše")} hint={INSTALL_HINTS[installWay] ?? INSTALL_HINTS.none}>
               {installWay === "prompt" && (
                 <button type="button" className="btn btn-secondary" onClick={onInstall}>
-                  Nainstalovat
+                  {t("Nainstalovat")}
                 </button>
               )}
             </SettingRow>}
-            <SettingRow title={demo ? "Ukázkový účet" : "Přihlášen jako"} hint={<strong className="text">{user.email}</strong>}>
+            <SettingRow title={demo ? t("Ukázkový účet") : t("Přihlášen jako")} hint={<strong className="text">{user.email}</strong>}>
               {demo ? (
                 <a className="btn btn-secondary" href={import.meta.env.BASE_URL}>
-                  Ukončit ukázku
+                  {t("Ukončit ukázku")}
                 </a>
               ) : (
                 <button type="button" className="btn btn-secondary" onClick={onLogout} disabled={loggingOut}>
                   <Icon name="logout" size={18} />
-                  {loggingOut ? "Odhlašuji…" : "Odhlásit se"}
+                  {loggingOut ? t("Odhlašuji…") : t("Odhlásit se")}
                 </button>
               )}
             </SettingRow>
-            <SettingRow title="Export tréninků" hint={exportHint(workouts.length, workoutsFrom)}>
+            <SettingRow title={t("Export tréninků")} hint={exportHint(workouts.length, workoutsFrom)}>
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -293,7 +294,7 @@ function Settings({
                 disabled={workouts.length === 0}
               >
                 <Icon name="download" size={18} />
-                Stáhnout CSV
+                {t("Stáhnout CSV")}
               </button>
             </SettingRow>
             {onImport && (
@@ -321,8 +322,8 @@ function BarRow({ preferences, onSelect }) {
   const units = preferences.units === "imperial" ? "imperial" : "metric"
   const row = {
     key: "bar",
-    title: "Osa",
-    hint: "Pro kalkulačku kotoučů u cviků s velkou činkou.",
+    title: t("Osa"),
+    hint: t("Pro kalkulačku kotoučů u cviků s velkou činkou."),
     options: Object.entries(BARS).map(([value, weights]) => ({
       value,
       label: `${formatNumber(weights[units])} ${unit}`,
@@ -359,22 +360,22 @@ function TemplatesRow({ templates, error, onDelete }) {
       setConfirmId(null)
       focusTrash(neighbour?.id)
     } catch (err) {
-      setDeleteError(`Šablonu se nepodařilo smazat: ${err?.message || "neznámá chyba"}`)
+      setDeleteError(`Šablonu se nepodařilo smazat: ${err?.message || t("neznámá chyba")}`)
     } finally {
       setBusyId(null)
     }
   }
 
   const hint = error
-    ? `Šablony teď nejdou načíst ani uložit (${error}). Je v databázi tabulka workout_templates?`
+    ? t("Šablony teď nejdou načíst ani uložit ({error}). Je v databázi tabulka workout_templates?", { error })
     : templates.length
-      ? "Nový trénink z nich začneš v poli Šablona. Novou uložíš ikonou záložky u tréninku v historii."
-      : "Zatím žádné. Trénink v historii uložíš jako šablonu ikonou záložky v jeho kartě."
+      ? t("Nový trénink z nich začneš v poli Šablona. Novou uložíš ikonou záložky u tréninku v historii.")
+      : t("Zatím žádné. Trénink v historii uložíš jako šablonu ikonou záložky v jeho kartě.")
 
   return (
-    <SettingRow title="Šablony tréninků" hint={hint} wide={templates.length > 0}>
+    <SettingRow title={t("Šablony tréninků")} hint={hint} wide={templates.length > 0}>
       {templates.length > 0 && (
-        <ul className="template-list" ref={rowRef} tabIndex={-1} aria-label="Šablony tréninků">
+        <ul className="template-list" ref={rowRef} tabIndex={-1} aria-label={t("Šablony tréninků")}>
           {templates.map((t) => (
             <li key={t.id}>
               <div className="template-meta">
@@ -386,10 +387,10 @@ function TemplatesRow({ templates, error, onDelete }) {
               {confirmId === t.id ? (
                 <div className="delete-confirm-actions" role="group" aria-label={`Smazat šablonu ${t.name}?`}>
                   <button type="button" className="btn btn-ghost btn-small" onClick={cancel} autoFocus>
-                    Zrušit
+                    {t("Zrušit")}
                   </button>
                   <button type="button" className="btn btn-danger btn-small" onClick={() => remove(t.id)} disabled={busyId === t.id}>
-                    {busyId === t.id ? "Mažu…" : "Smazat"}
+                    {busyId === t.id ? t("Mažu…") : t("Smazat")}
                   </button>
                 </div>
               ) : (
@@ -401,7 +402,7 @@ function TemplatesRow({ templates, error, onDelete }) {
                   type="button"
                   className="icon-btn icon-btn-danger"
                   aria-label={`Smazat šablonu ${t.name}`}
-                  title="Smazat"
+                  title={t("Smazat")}
                   onClick={() => {
                     setDeleteError("")
                     setConfirmId(t.id)
@@ -435,11 +436,11 @@ function PlatesRow({ preferences, onSelect }) {
 
   return (
     <SettingRow
-      title={`Dostupné kotouče (${unit})`}
-      hint="Kalkulačka počítá s páry těchto kotoučů. Bez žádného ukáže jen osu."
+      title={t("Dostupné kotouče ({unit})", { unit })}
+      hint={t("Kalkulačka počítá s páry těchto kotoučů. Bez žádného ukáže jen osu.")}
       wide
     >
-      <div className="segmented plate-picker" role="group" aria-label="Dostupné kotouče">
+      <div className="segmented plate-picker" role="group" aria-label={t("Dostupné kotouče")}>
         {PLATES[units].map((plate) => (
           <label key={plate} className="segmented-option">
             <input
@@ -501,7 +502,7 @@ function ImportRow({ workouts, onImport, lastImport, onUndoImport, units, rememb
     if (!file) return
     if (file.size > MAX_IMPORT_BYTES) {
       const mb = MAX_IMPORT_BYTES / 1024 / 1024
-      setState({ status: "error", lines: [`Soubor je větší než ${mb} MB. Rozděl ho na menší části.`] })
+      setState({ status: "error", lines: [t("Soubor je větší než {mb} MB. Rozděl ho na menší části.", { mb })] })
       return
     }
     setState({ status: "reading" })
@@ -509,7 +510,7 @@ function ImportRow({ workouts, onImport, lastImport, onUndoImport, units, rememb
     try {
       text = await file.text()
     } catch {
-      setState({ status: "error", lines: ["Soubor se nepodařilo přečíst."] })
+      setState({ status: "error", lines: [t("Soubor se nepodařilo přečíst.")] })
       return
     }
     preview(text, file.name, units === "imperial" ? "lb" : "kg")
@@ -532,7 +533,7 @@ function ImportRow({ workouts, onImport, lastImport, onUndoImport, units, rememb
   const warmups = previewing ? state.fresh.reduce((sum, w) => sum + setCount(w.exercises.filter(isWarmup)), 0) : 0
 
   return (
-    <SettingRow title="Import tréninků" hint={importHint(state)} wide={state.status !== "idle"}>
+    <SettingRow title={t("Import tréninků")} hint={importHint(state)} wide={state.status !== "idle"}>
       <input
         ref={inputRef}
         type="file"
@@ -544,7 +545,7 @@ function ImportRow({ workouts, onImport, lastImport, onUndoImport, units, rememb
       />
       {previewing && state.format === "strong" && (
         <div className="import-unit">
-          <span id="import-unit-label">Váhy v souboru ze Strongu jsou v</span>
+          <span id="import-unit-label">{t("Váhy v souboru ze Strongu jsou v")}</span>
           <div className="segmented" role="radiogroup" aria-labelledby="import-unit-label">
             {["kg", "lb"].map((unit) => (
               <label key={unit} className="segmented-option">
@@ -565,7 +566,7 @@ function ImportRow({ workouts, onImport, lastImport, onUndoImport, units, rememb
       {skippedText && <p className="import-skipped">{skippedText}</p>}
       {warmups > 0 && (
         <p className="import-skipped">
-          {plural(warmups, "rozcvičovací série", "rozcvičovací série", "rozcvičovacích sérií")}: v historii budou vidět, do statistik se
+          {plural(warmups, t("rozcvičovací série"), t("rozcvičovací série"), t("rozcvičovacích sérií"))}: v historii budou vidět, do statistik se
           nepočítají.
         </p>
       )}
@@ -575,17 +576,17 @@ function ImportRow({ workouts, onImport, lastImport, onUndoImport, units, rememb
       {previewing && state.fresh.length > 0 ? (
         <div className="import-actions">
           <button type="button" className="btn btn-primary" onClick={confirm} disabled={busy}>
-            {state.status === "saving" ? "Ukládám…" : `Importovat ${countLabel(state.fresh.length)}`}
+            {state.status === "saving" ? t("Ukládám…") : `Importovat ${countLabel(state.fresh.length)}`}
           </button>
           <button type="button" className="btn btn-ghost" onClick={() => setState({ status: "idle" })} disabled={busy}>
-            Zrušit
+            {t("Zrušit")}
           </button>
         </div>
       ) : (
         <div className="import-actions">
           <button ref={pickRef} type="button" className="btn btn-secondary" onClick={() => inputRef.current?.click()} disabled={busy}>
             <Icon name="upload" size={18} />
-            {state.status === "reading" ? "Čtu soubor…" : state.status === "idle" ? "Nahrát CSV" : "Vybrat jiný soubor"}
+            {state.status === "reading" ? t("Čtu soubor…") : state.status === "idle" ? t("Nahrát CSV") : t("Vybrat jiný soubor")}
           </button>
         </div>
       )}
@@ -619,10 +620,10 @@ function ImportRow({ workouts, onImport, lastImport, onUndoImport, units, rememb
       )}
       {!previewing && Object.keys(remembered).length > 0 && (
         <p className="import-remembered">
-          {plural(Object.keys(remembered).length, "zapamatovaný název", "zapamatované názvy", "zapamatovaných názvů")}{" "}
+          {plural(Object.keys(remembered).length, t("zapamatovaný název"), t("zapamatované názvy"), t("zapamatovaných názvů"))}{" "}
           cviků z importů.{" "}
           <button type="button" className="btn btn-ghost btn-small" onClick={onForget} disabled={busy}>
-            Zapomenout
+            {t("Zapomenout")}
           </button>
         </p>
       )}
@@ -644,7 +645,7 @@ function UndoImport({ lastImport, onUndo, undone }) {
       await onUndo()
       setStep("idle")
     } catch (err) {
-      setError(`Import se nepodařilo vrátit: ${err?.message || "neznámá chyba"}`)
+      setError(`Import se nepodařilo vrátit: ${err?.message || t("neznámá chyba")}`)
       setStep("confirm")
     }
   }
@@ -658,13 +659,13 @@ function UndoImport({ lastImport, onUndo, undone }) {
   if (!lastImport) {
     return (
       <p className="import-undo muted small" role="status">
-        Import vrácen: smazáno {plural(undone, "trénink", "tréninky", "tréninků")}.
+        Import vrácen: smazáno {plural(undone, t("trénink"), t("tréninky"), t("tréninků"))}.
       </p>
     )
   }
 
   const when = new Date(lastImport.at).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })
-  const what = plural(lastImport.count, "trénink", "tréninky", "tréninků")
+  const what = plural(lastImport.count, t("trénink"), t("tréninky"), t("tréninků"))
   return (
     <div className="import-undo">
       <p className="muted small">
@@ -672,13 +673,13 @@ function UndoImport({ lastImport, onUndo, undone }) {
       </p>
       {step === "idle" ? (
         <button ref={undoRef} type="button" className="btn btn-ghost btn-small" onClick={() => setStep("confirm")}>
-          Vrátit import
+          {t("Vrátit import")}
         </button>
       ) : (
         <div
           className="delete-confirm"
           role="group"
-          aria-label="Potvrzení vrácení importu"
+          aria-label={t("Potvrzení vrácení importu")}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               e.stopPropagation()
@@ -689,10 +690,10 @@ function UndoImport({ lastImport, onUndo, undone }) {
           <span className="delete-confirm-text">Smazat {what} z tohoto importu? Nejde to vrátit.</span>
           <div className="delete-confirm-actions">
             <button type="button" className="btn btn-ghost btn-small" onClick={cancel} disabled={step === "busy"} autoFocus>
-              Zrušit
+              {t("Zrušit")}
             </button>
             <button type="button" className="btn btn-danger btn-small" onClick={run} disabled={step === "busy"}>
-              {step === "busy" ? "Mažu…" : "Smazat"}
+              {step === "busy" ? t("Mažu…") : t("Smazat")}
             </button>
           </div>
         </div>
@@ -715,13 +716,13 @@ function NameMapping({ names, map, known, onChange, disabled }) {
   return (
     <fieldset className="import-names">
       <legend>
-        Názvy cviků: {matched} spárováno, {names.length - matched} {names.length - matched === 1 ? "nový" : "nových"}
+        Názvy cviků: {matched} spárováno, {names.length - matched} {names.length - matched === 1 ? t("nový") : t("nových")}
       </legend>
       <p className="import-names-hint">
         Spárovaný cvik naváže na tvou historii, návrhy a rekordy.{" "}
         {recalled > 0
-          ? `${recalled === names.length ? "Všechny volby" : `${recalled} z ${names.length} voleb`} jsou z minulého importu, ostatní aplikace odhadla podle názvu.`
-          : "Předvyplněné páry aplikace odhadla podle názvu."}{" "}
+          ? `${recalled === names.length ? t("Všechny volby") : `${recalled} z ${names.length} voleb`} jsou z minulého importu, ostatní aplikace odhadla podle názvu.`
+          : t("Předvyplněné páry aplikace odhadla podle názvu.")}{" "}
         Volby si zapamatuje pro příští import.
       </p>
       <ul>
@@ -730,12 +731,12 @@ function NameMapping({ names, map, known, onChange, disabled }) {
             <span className="import-name-from">{name}</span>
             <select
               className="input input-select input-compact"
-              aria-label={`Uložit „${name}“ jako`}
+              aria-label={t("Uložit „{name}“ jako", { name })}
               value={map[name] ?? ""}
               onChange={(e) => onChange(name, e.target.value)}
               disabled={disabled}
             >
-              <option value="">Nový cvik (ponechat název)</option>
+              <option value="">{t("Nový cvik (ponechat název)")}</option>
               {options.map((k) => (
                 <option key={k} value={k}>
                   {k}
@@ -755,7 +756,7 @@ function plural(count, one, few, many) {
 }
 
 function countLabel(count) {
-  return plural(count, "trénink", "tréninky", "tréninků")
+  return plural(count, t("trénink"), t("tréninky"), t("tréninků"))
 }
 
 // What a Strong or Hevy file had that the app doesn't store, or "".
@@ -763,10 +764,10 @@ function skippedSummary(skipped) {
   if (!skipped) return ""
   const parts = []
   if (skipped.noReps) {
-    parts.push(`${plural(skipped.noReps, "série", "série", "sérií")} bez opakování (kardio, výdrž)`)
+    parts.push(`${plural(skipped.noReps, t("série"), t("série"), t("sérií"))} bez opakování (kardio, výdrž)`)
   }
-  if (skipped.assisted) parts.push(`${plural(skipped.assisted, "série", "série", "sérií")} s asistencí`)
-  if (skipped.restTimer) parts.push(plural(skipped.restTimer, "záznam pauzy", "záznamy pauzy", "záznamů pauzy"))
+  if (skipped.assisted) parts.push(`${plural(skipped.assisted, t("série"), t("série"), t("sérií"))} s asistencí`)
+  if (skipped.restTimer) parts.push(plural(skipped.restTimer, t("záznam pauzy"), t("záznamy pauzy"), t("záznamů pauzy")))
   if (skipped.workouts) parts.push(`${countLabel(skipped.workouts)} bez silových cviků`)
   return parts.length ? `Vynechá se: ${parts.join(", ")}.` : ""
 }
@@ -781,15 +782,15 @@ function importHint(state) {
     if (!state.fresh.length) return `${parts.join(", ")}. Nic nového k importu.`
     return `${parts.join(", ")}. Nové tréninky se přidají k historii.`
   }
-  return "CSV z „Stáhnout CSV“ (i po úpravě v Excelu), ze Strongu nebo z Hevy. Tréninky, které už máš, se přeskočí."
+  return t("CSV z „Stáhnout CSV“ (i po úpravě v Excelu), ze Strongu nebo z Hevy. Tréninky, které už máš, se přeskočí.")
 }
 
 // from: { time, partial } when the account couldn't be loaded and these are the browser's copy.
 function exportHint(count, from) {
-  if (count === 0) return "Zatím není co exportovat."
-  const noun = count === 1 ? "trénink" : count < 5 ? "tréninky" : "tréninků"
-  const source = from ? ` Jen to, co je uložené v zařízení z ${from.time}${from.partial ? ", bez nejstarších tréninků" : ""}.` : ""
-  return `${count} ${noun} jako tabulka pro Excel nebo Google Sheets. Váhy jsou v kg.${source}`
+  if (count === 0) return t("Zatím není co exportovat.")
+  const noun = count === 1 ? t("trénink") : count < 5 ? t("tréninky") : t("tréninků")
+  const source = from ? ` Jen to, co je uložené v zařízení z ${from.time}${from.partial ? t(", bez nejstarších tréninků") : ""}.` : ""
+  return t("{count} {noun} jako tabulka pro Excel nebo Google Sheets. Váhy jsou v kg.{source}", { count, noun, source })
 }
 
 // Saves the CSV through a temporary link, so no server is involved. The URL is

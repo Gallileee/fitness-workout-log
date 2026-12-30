@@ -1,5 +1,6 @@
 // src/lib/format.js
 import { parseLocalDate } from "./stats.js"
+import { t } from "./i18n.js"
 
 // Creating a formatter is most of what toLocaleString() costs, and the chart formats a date for every
 // workout, so each kind is made once. There are only as many as the app has formats.
@@ -29,13 +30,13 @@ export const formatShortDate = (iso) => SHORT_DATE.format(asUtcDay(parseLocalDat
 // Falls back to the raw value when it isn't a valid date.
 export function formatWorkoutDate(value, { withYear = false } = {}) {
   const date = parseLocalDate(value)
-  if (!date) return value || "Bez data"
+  if (!date) return value || t("Bez data")
   return (withYear ? WORKOUT_DATE_YEAR : WORKOUT_DATE).format(asUtcDay(date))
 }
 
 // 1 trénink, 2 tréninky, 5 tréninků.
 export function workoutsWord(n) {
-  if (n === 1) return "trénink"
-  if (n >= 2 && n <= 4) return "tréninky"
-  return "tréninků"
+  if (n === 1) return t("trénink")
+  if (n >= 2 && n <= 4) return t("tréninky")
+  return t("tréninků")
 }

@@ -9,20 +9,21 @@ import { MUSCLES, TARGET_SETS, assignedIn, firstWeek, muscleTrend, muscleTrends,
 import { startOfWeek, toIsoDate } from "../lib/adherence"
 import { formatNumber, formatWorkoutDate } from "../lib/format"
 import Icon from "./Icon"
+import { msg, t } from "../lib/i18n.js"
 
-const ZONE_TEXT = { below: "pod pásmem", within: "v pásmu", above: "nad pásmem" }
+const ZONE_TEXT = { below: msg("pod pásmem"), within: msg("v pásmu"), above: msg("nad pásmem") }
 
 const number = (n) => formatNumber(n, 1, "cs-CZ")
 
 // Czech plural for "série" (1 série, 2–4 série, 5 sérií, 1,5 série).
 function setsWord(n) {
-  if (!Number.isInteger(n)) return "série"
-  if (n >= 1 && n <= 4) return "série"
-  return "sérií"
+  if (!Number.isInteger(n)) return t("série")
+  if (n >= 1 && n <= 4) return t("série")
+  return t("sérií")
 }
 
 const MUSCLE_LABEL = Object.fromEntries(MUSCLES.map(({ id, label }) => [id, label]))
-const assignedLabel = (muscle) => (muscle === "none" ? "nepočítat" : MUSCLE_LABEL[muscle])
+const assignedLabel = (muscle) => (muscle === "none" ? t("nepočítat") : MUSCLE_LABEL[muscle])
 const keyOf = (name) => name.toLowerCase()
 const weeksBack = (date, weeks) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - 7 * weeks)
 
@@ -82,8 +83,8 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
   }
 
   const range = `${formatWorkoutDate(thisWeek.from)} – ${formatWorkoutDate(thisWeek.to)}`
-  const weekName = back === 0 ? "Tento týden" : back === 1 ? "Minulý týden" : "Týden"
-  const beforeName = back === 0 ? "minulý týden" : "týden předtím"
+  const weekName = back === 0 ? t("Tento týden") : back === 1 ? t("Minulý týden") : t("Týden")
+  const beforeName = back === 0 ? t("minulý týden") : t("týden předtím")
 
   const head = (
     <div className="muscles-head">
@@ -94,14 +95,14 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
         <span className="muscles-nav">
           {back > 0 && (
             <button type="button" className="btn btn-ghost btn-small" onClick={() => go(0)}>
-              Tento týden
+              {t("Tento týden")}
             </button>
           )}
           <button
             type="button"
             className="icon-btn"
-            aria-label="Předchozí týden"
-            title="Předchozí týden"
+            aria-label={t("Předchozí týden")}
+            title={t("Předchozí týden")}
             data-focus="week:prev"
             disabled={isOldest(back)}
             onClick={() => go(back + 1)}
@@ -111,8 +112,8 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
           <button
             type="button"
             className="icon-btn"
-            aria-label="Další týden"
-            title="Další týden"
+            aria-label={t("Další týden")}
+            title={t("Další týden")}
             data-focus="week:next"
             disabled={back === 0}
             onClick={() => go(back - 1)}
@@ -127,8 +128,8 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
   if (!anything) {
     const text =
       back === 0
-        ? "Tento ani minulý týden žádné série. Po prvním tréninku tu uvidíš, kolik sérií dostala každá partie."
-        : "V tomto ani předchozím týdnu žádné série."
+        ? t("Tento ani minulý týden žádné série. Po prvním tréninku tu uvidíš, kolik sérií dostala každá partie.")
+        : t("V tomto ani předchozím týdnu žádné série.")
     if (!picker) return <p className="empty">{text}</p>
     return (
       <div className="muscles" ref={root}>
@@ -157,7 +158,7 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
 
       <ul
         className="muscles-list"
-        aria-label={back === 0 ? `Série na partii, tento týden (${range})` : `Série na partii, týden ${range}`}
+        aria-label={back === 0 ? t("Série na partii, tento týden ({range})", { range }) : t("Série na partii, týden {range}", { range })}
       >
         {MUSCLES.map(({ id, label }) => {
           const sets = thisWeek.totals[id]
@@ -210,9 +211,9 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
       {unknown.length > 0 && (
         <div className="muscles-extra">
           <p className="muscles-note">
-            Nezapočítáno, neznámá partie{onAssign ? ". Vyber ji a série se začnou počítat:" : ":"}
+            Nezapočítáno, neznámá partie{onAssign ? t(". Vyber ji a série se začnou počítat:") : ":"}
           </p>
-          <ul className="muscles-extra-list" aria-label="Nezapočítáno, neznámá partie">
+          <ul className="muscles-extra-list" aria-label={t("Nezapočítáno, neznámá partie")}>
             {unknown.map((u) => (
               <li key={keyOf(u.name)} className="muscles-extra-row">
                 <span className="muscles-extra-name">
@@ -226,13 +227,13 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
                     value=""
                     onChange={(e) => e.target.value && assign(u.name, e.target.value)}
                   >
-                    <option value="">Přiřadit partii…</option>
+                    <option value="">{t("Přiřadit partii…")}</option>
                     {MUSCLES.map(({ id, label }) => (
                       <option key={id} value={id}>
                         {label}
                       </option>
                     ))}
-                    <option value="none">Nepočítat (kondice)</option>
+                    <option value="none">{t("Nepočítat (kondice)")}</option>
                   </select>
                 )}
               </li>
@@ -243,8 +244,8 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
 
       {manual.length > 0 && (
         <div className="muscles-extra">
-          <p className="muscles-note">Přiřazeno ručně:</p>
-          <ul className="muscles-extra-list" aria-label="Přiřazeno ručně">
+          <p className="muscles-note">{t("Přiřazeno ručně:")}</p>
+          <ul className="muscles-extra-list" aria-label={t("Přiřazeno ručně")}>
             {manual.map(({ name, muscle }) => (
               <li key={keyOf(name)} className="muscles-extra-row">
                 <span className="muscles-extra-name">
@@ -254,11 +255,11 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
                   <button
                     type="button"
                     className="btn btn-ghost btn-small muscles-extra-control"
-                    aria-label={`Zrušit přiřazení ${name}`}
+                    aria-label={t("Zrušit přiřazení {name}", { name })}
                     data-focus={`undo:${keyOf(name)}`}
                     onClick={() => undo(name)}
                   >
-                    Zrušit
+                    {t("Zrušit")}
                   </button>
                 )}
               </li>
@@ -268,7 +269,7 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
       )}
       <p className="muscles-note">
         Hlavní sval počítá sérii celou, pomocný napůl (4 série přítahů = 4 záda + 2 biceps). Svislá čárka je{" "}
-        {back === 0 ? "minulý týden" : "týden předtím"}.
+        {back === 0 ? t("minulý týden") : t("týden předtím")}.
       </p>
     </div>
   )
@@ -292,7 +293,7 @@ function MuscleTrend({ id, workouts, muscle, onPick, today, assigned }) {
   return (
     <div className="muscle-trend" id={id}>
       <div className="muscle-trend-head">
-        <label htmlFor={selectId}>Trend partie</label>
+        <label htmlFor={selectId}>{t("Trend partie")}</label>
         <select
           id={selectId}
           className="input input-select input-compact"
@@ -309,7 +310,7 @@ function MuscleTrend({ id, workouts, muscle, onPick, today, assigned }) {
       </div>
       <ol
         className="muscle-trend-bars"
-        aria-label={`Série na partii ${label} za ${TREND_WEEKS} týdnů`}
+        aria-label={t("Série na partii {label} za {TREND_WEEKS} týdnů", { label, TREND_WEEKS })}
         style={{
           "--band-top": 1 - share(TARGET_SETS.max),
           "--band-height": share(TARGET_SETS.max) - share(TARGET_SETS.min),
@@ -319,7 +320,7 @@ function MuscleTrend({ id, workouts, muscle, onPick, today, assigned }) {
           const empty = w.sets === null
           const zone = empty ? "empty" : targetZone(w.sets)
           const shown = i === trend.length - 1
-          const result = empty ? "bez záznamu" : `${number(w.sets)} ${setsWord(w.sets)}, ${ZONE_TEXT[zone]}`
+          const result = empty ? t("bez záznamu") : `${number(w.sets)} ${setsWord(w.sets)}, ${ZONE_TEXT[zone]}`
           return (
             <li key={w.from} className={`muscle-trend-week is-${zone}${shown ? " is-shown" : ""}`}>
               <span className="muscle-trend-track" aria-hidden="true">
@@ -359,7 +360,7 @@ function AllTrends({ workouts, today, assigned }) {
         <thead>
           <tr>
             <th scope="col">
-              <span className="visually-hidden">Partie</span>
+              <span className="visually-hidden">{t("Partie")}</span>
             </th>
             {weeks.map(({ from }) => (
               <th key={from} scope="col">
@@ -383,7 +384,7 @@ function AllTrends({ workouts, today, assigned }) {
                   return (
                     <td key={weeks[i].from} className="is-empty">
                       <span aria-hidden="true">–</span>
-                      <span className="visually-hidden">bez záznamu</span>
+                      <span className="visually-hidden">{t("bez záznamu")}</span>
                     </td>
                   )
                 }

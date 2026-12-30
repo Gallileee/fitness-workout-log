@@ -9,12 +9,13 @@
 // (the dev server) it is registered once the setting is on.
 import { useCallback, useEffect, useState } from "react"
 import { WORKER_URL } from "./appUpdate"
+import { msg } from "./i18n.js"
 
 export const NOTIFICATION_TAG = "rest-timer"
 
-const TITLE = "Pauza skončila"
+const TITLE = msg("Pauza skončila")
 const OPTIONS = {
-  body: "Čas na další sérii.",
+  body: msg("Čas na další sérii."),
   tag: NOTIFICATION_TAG,
   // Replacing an older one (same tag) should still buzz.
   renotify: true,

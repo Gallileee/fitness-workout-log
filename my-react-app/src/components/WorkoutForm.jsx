@@ -37,6 +37,7 @@ import { DEFAULT_REST_SECONDS } from "../lib/restTimer"
 import { formatWorkoutDate, workoutsWord } from "../lib/format"
 import { DEFAULT_PLATES, defaultLoading, exerciseKey, loadingFor } from "../lib/plates"
 import { draftRestoredText } from "../lib/workoutDraft"
+import { t } from "../lib/i18n.js"
 
 const DEFAULT_WEIGHT = { metric: 60, imperial: 135 }
 
@@ -58,14 +59,14 @@ const isWholeNumberInRange = (value, min, max) => {
   return value !== "" && Number.isInteger(n) && n >= min && n <= max
 }
 
-const REPS_ERROR = `Opakování musí být celé číslo od 1 do ${MAX_SETS_REPS}.`
-const weightError = (unit) => `Váha musí být číslo od 0 do ${MAX_WEIGHT} ${unit} (0 = vlastní váha).`
+const REPS_ERROR = t("Opakování musí být celé číslo od 1 do {MAX_SETS_REPS}.", { MAX_SETS_REPS })
+const weightError = (unit) => t("Váha musí být číslo od 0 do {MAX_WEIGHT} {unit} (0 = vlastní váha).", { MAX_WEIGHT, unit })
 
 // Returns an error message for the "add exercise" fields, or "" when they are valid.
 // The inputs' min/step attributes aren't enforced, because "Přidat cvik" isn't a submit button.
 function exerciseError({ name, sets, reps, weight, unit }) {
-  if (!name) return "Vyber nebo zadej název cviku."
-  if (!isWholeNumberInRange(sets, 1, MAX_SETS_REPS)) return `Série musí být celé číslo od 1 do ${MAX_SETS_REPS}.`
+  if (!name) return t("Vyber nebo zadej název cviku.")
+  if (!isWholeNumberInRange(sets, 1, MAX_SETS_REPS)) return t("Série musí být celé číslo od 1 do {MAX_SETS_REPS}.", { MAX_SETS_REPS })
   if (!isWholeNumberInRange(reps, 1, MAX_SETS_REPS)) return REPS_ERROR
   const w = Number(weight)
   if (weight === "" || !Number.isFinite(w) || w < 0 || w > MAX_WEIGHT) {
@@ -226,12 +227,12 @@ function WorkoutForm({
   else if (working && progress.lighter) suggestion = { ...workingSets(progress.before), reason: "back" }
   else if (last) suggestion = suggestProgression(working, { repRange: exerciseRange, units })
   const suggestionReason = {
-    reps: "+1 opakování",
+    reps: t("+1 opakování"),
     weight: `horní hranice ${rangeLabel(exerciseRange)} → přidej váhu`,
-    sets: "nejdřív všechny série s touhle váhou",
-    bodyweight: "+1 opakování",
+    sets: t("nejdřív všechny série s touhle váhou"),
+    bodyweight: t("+1 opakování"),
     stalled: `${progress.attempts} ${workoutsWord(progress.attempts)} bez zlepšení, jednou zlehka`,
-    back: "zpátky po lehčím tréninku",
+    back: t("zpátky po lehčím tréninku"),
   }[suggestion?.reason]
 
   const fillIn = (entry) => {
@@ -336,7 +337,7 @@ function WorkoutForm({
     if (saving) return
 
     const badSet = groups.map((group) => setErrors[group.entries[0].id]).find(Boolean)
-    const message = !date ? "Vyber datum tréninku." : exercises.length === 0 ? "Přidej aspoň jeden cvik." : (badSet ?? "")
+    const message = !date ? t("Vyber datum tréninku.") : exercises.length === 0 ? t("Přidej aspoň jeden cvik.") : (badSet ?? "")
     setError(message)
     if (message) return
 
@@ -372,7 +373,7 @@ function WorkoutForm({
     setCustomExerciseName(name)
     fillInFor(name)
   }
-  const title = isEditing ? "Upravit trénink" : "Nový trénink"
+  const title = isEditing ? t("Upravit trénink") : t("Nový trénink")
 
   return (
     <div ref={dialogRef} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
@@ -380,7 +381,7 @@ function WorkoutForm({
         <h2 id={`${id}-title`} className="dialog-title">
           {title}
         </h2>
-        <button type="button" className="icon-btn" onClick={onCancel} aria-label="Zavřít">
+        <button type="button" className="icon-btn" onClick={onCancel} aria-label={t("Zavřít")}>
           <Icon name="close" />
         </button>
       </header>
@@ -392,7 +393,7 @@ function WorkoutForm({
             <p role="status">{draftRestoredText(restoredDraft.savedAt)}</p>
             {onDiscardDraft && (
               <button type="button" className="btn btn-ghost btn-small" onClick={onDiscardDraft}>
-                Zahodit
+                {t("Zahodit")}
               </button>
             )}
           </div>
@@ -401,7 +402,7 @@ function WorkoutForm({
           <div className="template-pick">
             <div className="field">
               <label className="label" htmlFor={`${id}-template`}>
-                Šablona
+                {t("Šablona")}
               </label>
               <select
                 id={`${id}-template`}
@@ -409,10 +410,10 @@ function WorkoutForm({
                 value={templateId}
                 onChange={(e) => pickTemplate(e.target.value)}
               >
-                <option value="">Bez šablony</option>
+                <option value="">{t("Bez šablony")}</option>
                 {templates.map((t) => (
                   <option key={t.id} value={String(t.id)}>
-                    {t.name} ({t.exercises.length} {t.exercises.length === 1 ? "cvik" : t.exercises.length < 5 ? "cviky" : "cviků"})
+                    {t.name} ({t.exercises.length} {t.exercises.length === 1 ? "cvik" : t.exercises.length < 5 ? "cviky" : t("cviků")})
                   </option>
                 ))}
               </select>
@@ -420,10 +421,10 @@ function WorkoutForm({
           </div>
         )}
         <div className="form-row">
-          <DatePicker label="Datum" value={date} onChange={setDate} required />
+          <DatePicker label={t("Datum")} value={date} onChange={setDate} required />
           <div className="field">
             <label className="label" htmlFor={`${id}-type`}>
-              Typ tréninku
+              {t("Typ tréninku")}
             </label>
             <select
               id={`${id}-type`}
@@ -441,11 +442,11 @@ function WorkoutForm({
         </div>
 
         {/* No visible heading: the "Přidat cvik" button below already says what this part is for. */}
-        <fieldset className="subcard" aria-label="Přidat cvik">
+        <fieldset className="subcard" aria-label={t("Přidat cvik")}>
           {chipNames.length > 0 && (
             <div className="planned" role="group" aria-labelledby={`${id}-planned`}>
               <span id={`${id}-planned`} className="label">
-                {template ? `Cviky ze šablony ${template.name}` : "Dnešní cviky"}
+                {template ? `Cviky ze šablony ${template.name}` : t("Dnešní cviky")}
               </span>
               <div className="planned-list">
                 {chipNames.map((name) => {
@@ -457,7 +458,7 @@ function WorkoutForm({
                       type="button"
                       className={`chip ${done ? "is-done" : ""} ${selected ? "is-selected" : ""}`}
                       aria-pressed={selected}
-                      aria-label={done ? `${name} (přidáno)` : name}
+                      aria-label={done ? t("{name} (přidáno)", { name }) : name}
                       onClick={() => handlePlannedPick(name)}
                     >
                       {done && <span aria-hidden="true">✓ </span>}
@@ -475,19 +476,19 @@ function WorkoutForm({
               checked={useCustomExercise}
               onChange={(e) => setUseCustomExercise(e.target.checked)}
             />
-            Vlastní název cviku
+            {t("Vlastní název cviku")}
           </label>
 
           <div className="field">
             <label className="label" htmlFor={`${id}-exercise`}>
-              Cvik
+              {t("Cvik")}
             </label>
             {useCustomExercise ? (
               <input
                 id={`${id}-exercise`}
                 className="input"
                 type="text"
-                placeholder="Např. Bulgarian split squat"
+                placeholder={t("Např. Bulgarian split squat")}
                 value={customExerciseName}
                 onChange={(e) => setCustomExerciseName(e.target.value)}
               />
@@ -498,7 +499,7 @@ function WorkoutForm({
                 value={exerciseName}
                 onChange={(e) => handleExerciseSelect(e.target.value)}
               >
-                <option value="">Vyber cvik…</option>
+                <option value="">{t("Vyber cvik…")}</option>
                 {filteredExercises.map((name) => (
                   <option key={name} value={name}>
                     {name}
@@ -519,9 +520,9 @@ function WorkoutForm({
                     type="button"
                     className="btn btn-ghost btn-small"
                     onClick={() => fillIn(templateEntry)}
-                    aria-label="Použít čísla ze šablony"
+                    aria-label={t("Použít čísla ze šablony")}
                   >
-                    Použít
+                    {t("Použít")}
                   </button>
                 </p>
               )}
@@ -534,11 +535,11 @@ function WorkoutForm({
                   <span className="last-time-actions">
                     {onOpenExercise && (
                       <button type="button" className="btn btn-ghost btn-small" aria-haspopup="dialog" onClick={() => onOpenExercise(currentName)}>
-                        Historie
+                        {t("Historie")}
                       </button>
                     )}
                     <button type="button" className="btn btn-ghost btn-small" onClick={() => applyLast(last)}>
-                      Použít
+                      {t("Použít")}
                     </button>
                   </span>
                 </p>
@@ -548,12 +549,12 @@ function WorkoutForm({
                   {/* Always one line, so the fields below don't move while numbers are typed. */}
                   {beaten === "e1rm" ? (
                     <span>
-                      <span className="last-time-label">Rekord 1RM:</span> {formatKg(best.e1rm)},{" "}
+                      <span className="last-time-label">{t("Rekord 1RM:")}</span> {formatKg(best.e1rm)},{" "}
                       <strong>nově {formatKg(estimateOneRepMax(typed.weight, typed.reps))}</strong>
                     </span>
                   ) : (
                     <span>
-                      <span className="last-time-label">Rekord:</span> {formatKg(best.weight)}
+                      <span className="last-time-label">{t("Rekord:")}</span> {formatKg(best.weight)}
                       {beaten ? (
                         <>
                           , <strong>nově {formatKg(typed.weight)}</strong>
@@ -568,18 +569,18 @@ function WorkoutForm({
               {suggestion && (
                 <p className="last-time-row">
                   <span>
-                    <span className="last-time-label">Návrh:</span> {formatEntry(suggestion)}{" "}
+                    <span className="last-time-label">{t("Návrh:")}</span> {formatEntry(suggestion)}{" "}
                     <span className="muted">({suggestionReason})</span>
                   </span>
                   <button type="button" className="btn btn-secondary btn-small" onClick={() => fillIn(suggestion)}>
-                    Použít návrh
+                    {t("Použít návrh")}
                   </button>
                 </p>
               )}
               {suggestion && suggestion.reason !== "bodyweight" && onRepRangeChange && (
                 <p className="last-time-row">
                   <label className="last-time-label" htmlFor={`${id}-rep-range`}>
-                    Rozsah pro tento cvik
+                    {t("Rozsah pro tento cvik")}
                   </label>
                   <select
                     id={`${id}-rep-range`}
@@ -600,11 +601,11 @@ function WorkoutForm({
           )}
 
           <div className="form-row form-row-3">
-            <NumberStepper id={`${id}-sets`} label="Série" value={sets} onChange={setSets} min={1} />
-            <NumberStepper id={`${id}-reps`} label="Opakování" value={reps} onChange={setReps} min={1} />
+            <NumberStepper id={`${id}-sets`} label={t("Série")} value={sets} onChange={setSets} min={1} />
+            <NumberStepper id={`${id}-reps`} label={t("Opakování")} value={reps} onChange={setReps} min={1} />
             <NumberStepper
               id={`${id}-weight`}
-              label={`Váha (${unit})`}
+              label={t("Váha ({unit})", { unit })}
               value={weight}
               onChange={setWeight}
               step={WEIGHT_STEP[units] ?? 2.5}
@@ -625,19 +626,19 @@ function WorkoutForm({
 
           <label className="check check-tall">
             <input type="checkbox" checked={warmup} onChange={(e) => setWarmup(e.target.checked)} />
-            Rozcvičovací série
+            {t("Rozcvičovací série")}
           </label>
 
           <button type="button" className="btn btn-secondary btn-block" onClick={handleAddExercise}>
             <Icon name="plus" size={18} />
-            {warmup ? "Přidat rozcvičku" : "Přidat cvik"}
+            {warmup ? t("Přidat rozcvičku") : t("Přidat cvik")}
           </button>
         </fieldset>
 
-        <section aria-label="Cviky v tréninku">
+        <section aria-label={t("Cviky v tréninku")}>
           <h3 className="subcard-title">Cviky v tréninku ({groups.length})</h3>
           {exercises.length === 0 ? (
-            <p className="empty">Zatím žádný cvik.</p>
+            <p className="empty">{t("Zatím žádný cvik.")}</p>
           ) : (
             <ul className="form-exercises">
               {groups.map((group) => {
@@ -699,13 +700,13 @@ function WorkoutForm({
 
         <div className="field">
           <label className="label" htmlFor={`${id}-note`}>
-            Poznámka
+            {t("Poznámka")}
           </label>
           <textarea
             id={`${id}-note`}
             className="input"
             rows={3}
-            placeholder="Jak ses cítil, RPE, poznámky k výkonu…"
+            placeholder={t("Jak ses cítil, RPE, poznámky k výkonu…")}
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
@@ -732,11 +733,11 @@ function WorkoutForm({
         )}
         {/* Hidden on phones, where the × in the header does the same and the row is needed for the timer. */}
         <button type="button" className="btn btn-ghost dialog-cancel" onClick={onCancel}>
-          Zrušit
+          {t("Zrušit")}
         </button>
         {/* aria-disabled, not disabled: the focus stays on it. */}
         <button type="submit" form={`${id}-form`} className="btn btn-primary" aria-disabled={saving || undefined}>
-          {saving ? "Ukládám…" : isEditing ? "Uložit změny" : "Uložit trénink"}
+          {saving ? t("Ukládám…") : isEditing ? t("Uložit změny") : t("Uložit trénink")}
         </button>
       </footer>
     </div>

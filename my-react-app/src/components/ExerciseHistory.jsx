@@ -13,6 +13,7 @@ import { formatSets, workingSets } from "../lib/setLog"
 import { liftProgress, lighterWorkout } from "../lib/stall"
 import { oneRepMaxHistory } from "../lib/stats"
 import { workoutTypeLabel } from "../lib/workoutTypes"
+import { t } from "../lib/i18n.js"
 
 const PAGE_SIZE = 10
 const fullDate = (date) => formatWorkoutDate(date, { withYear: true })
@@ -50,7 +51,7 @@ function ExerciseHistory({ name, workouts, records, units, today = null, onClose
         <h2 id={`${id}-title`} className="dialog-title">
           {name}
         </h2>
-        <button type="button" className="icon-btn" onClick={close} aria-label="Zavřít historii">
+        <button type="button" className="icon-btn" onClick={close} aria-label={t("Zavřít historii")}>
           <Icon name="close" />
         </button>
       </header>
@@ -67,20 +68,20 @@ function ExerciseHistory({ name, workouts, records, units, today = null, onClose
 
         {best.length > 0 && (
           <section>
-            <h3 className="history-title">Nejlepší série</h3>
-            <p className="muted small">Žádná jiná série neměla stejnou nebo vyšší váhu a zároveň aspoň tolik opakování.</p>
+            <h3 className="history-title">{t("Nejlepší série")}</h3>
+            <p className="muted small">{t("Žádná jiná série neměla stejnou nebo vyšší váhu a zároveň aspoň tolik opakování.")}</p>
             <table className="records-table">
               <thead>
                 <tr>
-                  <th scope="col">Váha</th>
-                  <th scope="col">Opakování</th>
-                  <th scope="col">Kdy</th>
+                  <th scope="col">{t("Váha")}</th>
+                  <th scope="col">{t("Opakování")}</th>
+                  <th scope="col">{t("Kdy")}</th>
                 </tr>
               </thead>
               <tbody>
                 {best.map((set) => (
                   <tr key={set.reps}>
-                    <th scope="row">{set.weight > 0 ? formatWeight(set.weight, units, { locale: "cs-CZ" }) : "bez zátěže"}</th>
+                    <th scope="row">{set.weight > 0 ? formatWeight(set.weight, units, { locale: "cs-CZ" }) : t("bez zátěže")}</th>
                     <td>{set.reps}</td>
                     <td>{fullDate(set.date)}</td>
                   </tr>
@@ -93,7 +94,7 @@ function ExerciseHistory({ name, workouts, records, units, today = null, onClose
         {oneRepMax.length > 1 && (
           <section>
             <OneRepMaxChart history={oneRepMax} exercise={name} units={units}>
-              <h3 className="history-title">Vývoj odhadu 1RM</h3>
+              <h3 className="history-title">{t("Vývoj odhadu 1RM")}</h3>
             </OneRepMaxChart>
           </section>
         )}
@@ -101,7 +102,7 @@ function ExerciseHistory({ name, workouts, records, units, today = null, onClose
         {sessions.length > 0 && (
           <section>
             <h3 id={`${id}-sessions`} className="history-title">
-              Tréninky
+              {t("Tréninky")}
             </h3>
             <ul className="history-sessions" aria-labelledby={`${id}-sessions`}>
               {sessions.slice(0, shown).map((s) => (
@@ -130,10 +131,10 @@ function ExerciseHistory({ name, workouts, records, units, today = null, onClose
 }
 
 function summary(sessions) {
-  if (!sessions.length) return "V historii už tenhle cvik není."
+  if (!sessions.length) return t("V historii už tenhle cvik není.")
   const first = fullDate(sessions.at(-1).date)
   const count = `${sessions.length} ${workoutsWord(sessions.length)}`
-  return sessions.length === 1 ? `${count}, ${first}` : `${count}, první ${first}`
+  return sessions.length === 1 ? `${count}, ${first}` : t("{count}, první {first}", { count, first })
 }
 
 export default memo(ExerciseHistory)

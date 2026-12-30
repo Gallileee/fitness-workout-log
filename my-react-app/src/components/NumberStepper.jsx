@@ -2,6 +2,7 @@
 // A labelled number input with − / + buttons, so common changes take one tap
 // instead of opening the keyboard. The input stays editable for any other value.
 import { stepNumber } from "../lib/history"
+import { t } from "../lib/i18n.js"
 
 function NumberStepper({ id, label, value, onChange, step = 1, min = 0, inputMode = "numeric" }) {
   const stepText = step.toLocaleString("cs-CZ")
@@ -32,7 +33,7 @@ function NumberStepper({ id, label, value, onChange, step = 1, min = 0, inputMod
         <button
           type="button"
           className="stepper-btn"
-          aria-label={`${label}: přidat ${stepText}`}
+          aria-label={t("{label}: přidat {stepText}", { label, stepText })}
           onClick={() => onChange(stepNumber(value, step, { min }))}
         >
           +

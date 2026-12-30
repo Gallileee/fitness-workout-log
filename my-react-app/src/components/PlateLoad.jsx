@@ -4,14 +4,15 @@
 // (leg press: no bar to count) and a landmine (T-bar row: all plates on one end).
 import { useId } from "react"
 import { barWeight, groupPlates, loadBar } from "../lib/plates"
+import { msg, t } from "../lib/i18n.js"
 
 const formatNumber = (value) => value.toLocaleString("cs-CZ", { maximumFractionDigits: 2 })
 
 const LOADING_LABELS = {
-  barbell: "Osa",
-  machine: "Stroj (bez osy)",
-  landmine: "Jeden konec",
-  none: "Nezobrazovat",
+  barbell: msg("Osa"),
+  machine: msg("Stroj (bez osy)"),
+  landmine: msg("Jeden konec"),
+  none: msg("Nezobrazovat"),
 }
 
 const NBSP = "\u00a0"
@@ -27,7 +28,7 @@ function plateText(perSide, unit) {
 
 // What the plates don't include: the bar's weight is part of the total, a machine's sled and
 // a landmine's bar aren't counted.
-const NOT_COUNTED = { machine: "váha stroje se nepočítá", landmine: "osa se nepočítá" }
+const NOT_COUNTED = { machine: msg("váha stroje se nepočítá"), landmine: msg("osa se nepočítá") }
 
 // The sentence for a load result, e.g. "Na každou stranu: 2 × 25 + 15 kg (osa 20 kg)."
 // Weights in the sentence keep their number and unit on one line ("osa 20 kg").
@@ -36,8 +37,8 @@ function describeLoad(result, { loading, barTotal, unit }) {
   if (result.status === "belowBar") return `Lehčí než prázdná osa (${amount(barTotal)}).`
   if (result.perSide.length === 0 && result.status === "exact") return `Jen prázdná osa (${amount(barTotal)}).`
 
-  const where = loading === "landmine" ? "Na jeden konec" : "Na každou stranu"
-  const plates = result.perSide.length > 0 ? plateText(result.perSide, unit) : "nic"
+  const where = loading === "landmine" ? t("Na jeden konec") : t("Na každou stranu")
+  const plates = result.perSide.length > 0 ? plateText(result.perSide, unit) : t("nic")
   const what = loading === "barbell" ? `osa${NBSP}${amount(barTotal)}` : NOT_COUNTED[loading]
   let text = `${where}: ${plates} (${what})`
   if (result.status === "under") {
@@ -60,7 +61,7 @@ function PlateLoad({ weight, units = "metric", bar = "standard", plates = [], lo
 
   const picker = onLoadingChange && (
     <label className="plate-loading-picker" htmlFor={`${id}-loading`}>
-      <span className="visually-hidden">Naložení kotoučů</span>
+      <span className="visually-hidden">{t("Naložení kotoučů")}</span>
       <select id={`${id}-loading`} className="input input-select" value={loading} onChange={(e) => onLoadingChange(e.target.value)}>
         {Object.entries(LOADING_LABELS).map(([value, label]) => (
           <option key={value} value={value}>
@@ -76,7 +77,7 @@ function PlateLoad({ weight, units = "metric", bar = "standard", plates = [], lo
     return (
       <div className="plate-load plate-load-off">
         <p className="plate-load-text">
-          <span className="last-time-label">Kotouče:</span> {loading === "none" ? "nezobrazují se." : "zadej váhu."}
+          <span className="last-time-label">{t("Kotouče:")}</span> {loading === "none" ? t("nezobrazují se.") : t("zadej váhu.")}
         </p>
         {picker}
       </div>
@@ -108,7 +109,7 @@ function PlateLoad({ weight, units = "metric", bar = "standard", plates = [], lo
         </div>
       )}
       <p className="plate-load-text">
-        <span className="last-time-label">Kotouče:</span> {text}
+        <span className="last-time-label">{t("Kotouče:")}</span> {text}
       </p>
       {picker}
     </div>

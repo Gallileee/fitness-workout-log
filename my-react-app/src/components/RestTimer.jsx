@@ -5,15 +5,16 @@
 import Icon from "./Icon"
 import RestClock from "./RestClock"
 import { formatClock } from "../lib/restTimer"
+import { t } from "../lib/i18n.js"
 
 function RestTimer({ timer, defaultSeconds, compact = false }) {
   if (timer.finished) {
     return (
       <div className="rest-timer is-finished" role="status">
         <Icon name="timer" size={18} />
-        <span>Pauza skončila</span>
+        <span>{t("Pauza skončila")}</span>
         <button type="button" className="btn btn-ghost btn-small" onClick={timer.dismiss}>
-          OK
+          {t("OK")}
         </button>
       </div>
     )
@@ -28,11 +29,11 @@ function RestTimer({ timer, defaultSeconds, compact = false }) {
           type="button"
           className="btn btn-ghost btn-small rest-timer-extend"
           onClick={() => timer.addTime(30)}
-          title="Prodloužit pauzu"
+          title={t("Prodloužit pauzu")}
         >
-          +30 s
+          {t("+30 s")}
         </button>
-        <button type="button" className="icon-btn" onClick={timer.stop} aria-label="Zastavit pauzu">
+        <button type="button" className="icon-btn" onClick={timer.stop} aria-label={t("Zastavit pauzu")}>
           <Icon name="close" size={16} />
         </button>
       </div>

@@ -8,19 +8,20 @@
 import { parseLocalDate } from "./stats.js"
 import { startOfWeek, toIsoDate } from "./adherence.js"
 import { isWarmup } from "./warmups.js"
+import { msg } from "./i18n.js"
 
 // In the order they are shown: upper body front to back, then legs, then core.
 export const MUSCLES = [
-  { id: "chest", label: "Hrudník" },
-  { id: "shoulders", label: "Ramena" },
-  { id: "triceps", label: "Triceps" },
-  { id: "back", label: "Záda" },
-  { id: "biceps", label: "Biceps" },
-  { id: "quads", label: "Kvadricepsy" },
-  { id: "hamstrings", label: "Hamstringy" },
-  { id: "glutes", label: "Hýždě" },
-  { id: "calves", label: "Lýtka" },
-  { id: "abs", label: "Břicho" },
+  { id: "chest", label: msg("Hrudník") },
+  { id: "shoulders", label: msg("Ramena") },
+  { id: "triceps", label: msg("Triceps") },
+  { id: "back", label: msg("Záda") },
+  { id: "biceps", label: msg("Biceps") },
+  { id: "quads", label: msg("Kvadricepsy") },
+  { id: "hamstrings", label: msg("Hamstringy") },
+  { id: "glutes", label: msg("Hýždě") },
+  { id: "calves", label: msg("Lýtka") },
+  { id: "abs", label: msg("Břicho") },
 ]
 
 // What a name can be assigned by hand: a muscle, or "none" (conditioning, counted for nothing).

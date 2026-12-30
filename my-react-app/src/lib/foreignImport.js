@@ -23,6 +23,7 @@
 import { fromDisplayWeight } from "./preferences.js"
 import { setFields } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
+import { t } from "./i18n.js"
 
 const COLUMNS = {
   strong: {
@@ -137,11 +138,11 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
     const name = get(fields, "exercise").trim()
     const date = parseWorkoutDate(rawDate)
     if (!date) {
-      errors.push({ line, message: `datum tréninku „${rawDate}“ neumím přečíst.` })
+      errors.push({ line, message: t("datum tréninku „{rawDate}“ neumím přečíst.", { rawDate }) })
       continue
     }
     if (!name) {
-      errors.push({ line, message: "chybí název cviku." })
+      errors.push({ line, message: t("chybí název cviku.") })
       continue
     }
 
@@ -161,7 +162,7 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
       continue
     }
     if (weight === null) {
-      errors.push({ line, message: "váha musí být číslo." })
+      errors.push({ line, message: t("váha musí být číslo.") })
       continue
     }
 

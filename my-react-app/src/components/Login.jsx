@@ -3,6 +3,7 @@ import { useState } from "react"
 import { supabase } from "../supabaseClient"
 import Icon from "./Icon"
 import { DEMO_LINK } from "../lib/demoMode"
+import { t } from "../lib/i18n.js"
 
 function Login({ onLogin }) {
   const [email, setEmail] = useState("")
@@ -29,7 +30,7 @@ function Login({ onLogin }) {
         email: user.email,
       })
     } catch (err) {
-      setError("Chyba při přihlášení: " + err.message)
+      setError(t("Chyba při přihlášení: ") + err.message)
     } finally {
       setLoading(false)
     }
@@ -48,7 +49,7 @@ function Login({ onLogin }) {
 
       const user = data.user
       if (!user) {
-        setInfo("Registrace proběhla, ale nelze se přihlásit. Zkontroluj email pro ověření.")
+        setInfo(t("Registrace proběhla, ale nelze se přihlásit. Zkontroluj email pro ověření."))
         return
       }
 
@@ -57,7 +58,7 @@ function Login({ onLogin }) {
         email: user.email,
       })
     } catch (err) {
-      setError("Chyba při registraci: " + err.message)
+      setError(t("Chyba při registraci: ") + err.message)
     } finally {
       setLoading(false)
     }
@@ -70,14 +71,14 @@ function Login({ onLogin }) {
           <span className="brand-mark">
             <Icon name="brand" size={22} />
           </span>
-          Fitness tracker
+          {t("Fitness tracker")}
         </div>
-        <p className="muted">Přihlas se a zapisuj tréninky, rekordy a týdenní plán.</p>
+        <p className="muted">{t("Přihlas se a zapisuj tréninky, rekordy a týdenní plán.")}</p>
 
         <form className="form" onSubmit={handleSubmit}>
           <div className="field">
             <label className="label" htmlFor="login-email">
-              Email
+              {t("Email")}
             </label>
             <input
               id="login-email"
@@ -92,7 +93,7 @@ function Login({ onLogin }) {
 
           <div className="field">
             <label className="label" htmlFor="login-password">
-              Heslo
+              {t("Heslo")}
             </label>
             <input
               id="login-password"
@@ -118,18 +119,18 @@ function Login({ onLogin }) {
 
           <div className="auth-actions">
             <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
-              {loading ? "Probíhá…" : "Přihlásit se"}
+              {loading ? t("Probíhá…") : t("Přihlásit se")}
             </button>
             <button type="button" className="btn btn-ghost btn-block" onClick={handleRegister} disabled={loading}>
-              Vytvořit účet
+              {t("Vytvořit účet")}
             </button>
           </div>
         </form>
 
         <div className="auth-demo">
-          <p className="muted small">Chceš se nejdřív podívat? Ukázka má půl roku vymyšlených tréninků a nepotřebuje účet.</p>
+          <p className="muted small">{t("Chceš se nejdřív podívat? Ukázka má půl roku vymyšlených tréninků a nepotřebuje účet.")}</p>
           <a className="btn btn-secondary btn-block" href={DEMO_LINK}>
-            Vyzkoušet s ukázkovými daty
+            {t("Vyzkoušet s ukázkovými daty")}
           </a>
         </div>
       </div>

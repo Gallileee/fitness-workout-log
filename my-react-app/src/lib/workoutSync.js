@@ -14,6 +14,7 @@ import {
   versionOf,
 } from "./pendingChanges"
 import { requireSession } from "./session"
+import { t } from "./i18n.js"
 
 // Conditions travel in the address. Servers commonly refuse one over 8 kB.
 const MAX_CONDITIONS = 6000
@@ -25,8 +26,8 @@ async function answer(query) {
   // PostgREST's errors have a code. One without came from something in front of it.
   const foreign = Boolean(status) && !error.code
   const page = foreign && (!error.message || /<\/?[a-z!]/i.test(error.message))
-  const message = page ? `server vrátil chybu ${status}, požadavek nejspíš cestou něco zablokovalo` : error.message
-  throw Object.assign(new Error(message || "neznámá chyba"), { status, foreign })
+  const message = page ? t("server vrátil chybu {status}, požadavek nejspíš cestou něco zablokovalo", { status }) : error.message
+  throw Object.assign(new Error(message || t("neznámá chyba")), { status, foreign })
 }
 
 // The write may have been stopped for the text in its address: by a firewall that takes a note
@@ -105,7 +106,7 @@ export async function applyChange(supabase, userId, change) {
     if (written?.length) return { row: next ? written[0] : null }
     look = true
   }
-  throw new Error("trénink se v účtu nepovedlo změnit, zkus to za chvíli")
+  throw new Error(t("trénink se v účtu nepovedlo změnit, zkus to za chvíli"))
 }
 
 const oldestFirst = (a, b) => (a.queuedAt || "").localeCompare(b.queuedAt || "")

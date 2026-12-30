@@ -4,6 +4,7 @@
 // the same for everybody.
 import { replaceTable, supabase } from "./demoSupabaseClient.js"
 import { DEMO_USER } from "../lib/demoMode.js"
+import { msg } from "../lib/i18n.js"
 
 const WEEKS = 26
 const HOLIDAY = 12 // the week without training
@@ -34,13 +35,13 @@ const LIFTS = {
 }
 
 const NOTES = {
-  4: "Málo spánku, poslední série už nešla.",
-  7: "Lehčí týden.",
-  11: "Před dovolenou.",
-  13: "První trénink po dovolené, opatrně.",
-  16: "Lehčí týden.",
-  21: "Nejlepší trénink za dlouhou dobu.",
-  24: "Technika mnohem lepší, příště přidat.",
+  4: msg("Málo spánku, poslední série už nešla."),
+  7: msg("Lehčí týden."),
+  11: msg("Před dovolenou."),
+  13: msg("První trénink po dovolené, opatrně."),
+  16: msg("Lehčí týden."),
+  21: msg("Nejlepší trénink za dlouhou dobu."),
+  24: msg("Technika mnohem lepší, příště přidat."),
 }
 
 const toIso = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`

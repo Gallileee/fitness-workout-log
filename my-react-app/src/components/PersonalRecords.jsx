@@ -5,6 +5,7 @@ import { exerciseSessions } from "../lib/exerciseHistory"
 import { liftProgress } from "../lib/stall"
 import { personalRecords, MAX_REPS_FOR_1RM } from "../lib/stats"
 import { formatWeight } from "../lib/preferences"
+import { t } from "../lib/i18n.js"
 
 const MAX_ROWS = 8
 
@@ -17,17 +18,17 @@ function PersonalRecords({ workouts, log = workouts, today, units, onOpenExercis
   const weight = (kg) => formatWeight(kg, units, { locale: "cs-CZ" })
 
   if (records.length === 0) {
-    return <p className="empty">Zatím žádné cviky se zátěží.</p>
+    return <p className="empty">{t("Zatím žádné cviky se zátěží.")}</p>
   }
 
   return (
     <table className="records-table">
       <thead>
         <tr>
-          <th scope="col">Cvik</th>
-          <th scope="col">Max váha</th>
-          <th scope="col" title={`Epley: váha × (1 + opakování / 30), jen série do ${MAX_REPS_FOR_1RM} opakování`}>
-            Odhad 1RM
+          <th scope="col">{t("Cvik")}</th>
+          <th scope="col">{t("Max váha")}</th>
+          <th scope="col" title={t("Epley: váha × (1 + opakování / 30), jen série do {MAX_REPS_FOR_1RM} opakování", { MAX_REPS_FOR_1RM })}>
+            {t("Odhad 1RM")}
           </th>
         </tr>
       </thead>
@@ -39,7 +40,7 @@ function PersonalRecords({ workouts, log = workouts, today, units, onOpenExercis
               {liftProgress(exerciseSessions(log, r.name), { on: today }).stalled && (
                 <>
                   {" "}
-                  <span className="stall-mark">Stojí</span>
+                  <span className="stall-mark">{t("Stojí")}</span>
                 </>
               )}
             </th>
