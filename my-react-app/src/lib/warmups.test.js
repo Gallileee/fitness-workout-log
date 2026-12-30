@@ -168,7 +168,7 @@ describe("CSV", () => {
 
   test("goes out and comes back", () => {
     const csv = workoutsToCsv([workout])
-    expect(csv).toContain(`${day};push;${BENCH};0;10;200;;2;\r\n`)
+    expect(csv).toContain(`${day};push;${BENCH};0;10;200;;2;;\r\n`)
     const { workouts, errors } = csvToWorkouts(csv)
     expect(errors).toEqual([])
     expect(workouts[0].exercises.map((ex) => ({ ...ex, id: undefined }))).toEqual(withoutIds)

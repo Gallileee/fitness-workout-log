@@ -8,8 +8,10 @@ import { workoutTypeLabel } from "../lib/workoutTypes"
 import ExerciseName from "./ExerciseName"
 import ExerciseSets from "./ExerciseSets"
 import RecordMark from "./RecordMark"
+import SupersetTag from "./SupersetTag"
 import { groupRecord } from "../lib/records"
 import { groupExercises } from "../lib/setLog"
+import { supersetLabels } from "../lib/supersets"
 import { queueMark } from "../lib/pendingChanges"
 import { findTemplate, templateNameError, MAX_TEMPLATE_NAME } from "../lib/templates"
 import { t } from "../lib/i18n.js"
@@ -85,11 +87,14 @@ function TemplateForm({ form, replaces, onName, onSubmit, onCancel }) {
 }
 
 function ExerciseList({ workout, units, records, onOpenExercise }) {
+  const groups = groupExercises(workout.exercises)
+  const supersets = supersetLabels(groups)
   return (
     <ul className="exercise-list">
-      {groupExercises(workout.exercises).map((group) => (
+      {groups.map((group, i) => (
         <li key={group.entries[0].id ?? group.start}>
           <span className="exercise-name">
+            <SupersetTag label={supersets[i]} />
             <ExerciseName name={group.name} onOpen={onOpenExercise} />
             <RecordMark kind={groupRecord(records, group)} />
           </span>

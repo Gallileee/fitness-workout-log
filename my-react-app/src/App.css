@@ -2740,6 +2740,43 @@ button.calendar-day[aria-pressed="true"] {
   overflow-wrap: anywhere;
 }
 
+/* Supersets: a line along the exercises and a button between each two. */
+.superset-tag {
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+}
+
+.superset-turn {
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.form-exercises .in-superset {
+  scroll-margin-block: var(--space-3);
+  border-left: 3px solid var(--accent);
+}
+
+.form-exercises .superset-link {
+  justify-content: center;
+  padding: 0;
+  margin: calc(-1 * var(--space-1)) 0;
+  background: none;
+  border: 0;
+}
+
+.superset-link button {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.superset-link.is-joined button {
+  color: var(--accent);
+}
+
 /* One button per set, and the open set under them. */
 .set-list {
   flex: 0 0 100%;

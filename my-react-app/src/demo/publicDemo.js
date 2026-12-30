@@ -6,6 +6,7 @@ import { replaceTable, supabase } from "./demoSupabaseClient.js"
 import { DEMO_USER, demoStorage } from "../lib/demoMode.js"
 import { exerciseNotes } from "../lib/exerciseNotes.js"
 import { goalsKey } from "../lib/goals.js"
+import { supersetField } from "../lib/supersets.js"
 import { msg, t } from "../lib/i18n.js"
 
 const WEEKS = 26
@@ -21,8 +22,8 @@ const LIFTS = {
   push: [
     { name: "Bench Press (Barbell)", sets: 4, reps: 6, from: 60, to: 90, heavy: true, warmups: [[10, 20], [5, 42.5], [3, 60]] },
     { name: "Overhead Press (Barbell)", sets: 3, reps: 8, from: 35, to: 50, stuckFrom: 19 }, // the demo shows what the app says about it
-    { name: "Lateral Raise (Dumbbell)", sets: 3, reps: 12, from: 6.25, to: 15, step: 1.25, steady: true },
-    { name: "Triceps Pushdown (Cable)", sets: 3, reps: 10, from: 20, to: 42.5, steady: true },
+    { name: "Lateral Raise (Dumbbell)", sets: 3, reps: 12, from: 6.25, to: 15, step: 1.25, steady: true, superset: "1" },
+    { name: "Triceps Pushdown (Cable)", sets: 3, reps: 10, from: 20, to: 42.5, steady: true, superset: "1" },
   ],
   pull: [
     { name: "Deadlift (Conventional)", sets: 3, reps: 5, from: 90, to: 145, heavy: true, warmups: [[8, 60], [4, 90]] },
@@ -85,7 +86,7 @@ function entriesOf(lift, week, random) {
   while (!lighter && !stuck && more < reached && weightIn(lift, reached - more - 1) === weight) more++
   const reps = lift.to ? lift.reps + more : lift.reps + Math.floor(week / 3)
   const sets = lift.sets - (lighter ? 1 : 0)
-  const entry = (count, r, w) => ({ name: lift.name, sets: count, reps: r, weight: w })
+  const entry = (count, r, w) => ({ name: lift.name, sets: count, reps: r, weight: w, ...(week >= WEEKS - 8 && supersetField(lift)) })
 
   const warmups = week >= WEEKS - 6 ? (lift.warmups ?? []).map(([r, w]) => ({ ...entry(0, r, w), warmupSets: 1 })) : []
   const withReserve = (list, left) => {

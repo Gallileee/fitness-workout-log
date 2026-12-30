@@ -15,6 +15,7 @@
 //   (4 × 6 at 80 kg, then 1 × 5 at 80 kg = two entries), so volume is kept.
 // - The effort (RPE) is kept where it is one (effort.js), else left out: neither app asks for it.
 // - Warm-up sets are kept as warm-ups (warmups.js), which count for nothing.
+// - Hevy's supersets are kept (supersets.js); Strong's file doesn't have them.
 // - Skipped, and counted for the preview: sets without reps
 //   (cardio, planks and other timed sets), Strong's "Rest Timer" rows and sets
 //   with a negative weight (assisted exercises). A workout left with no
@@ -23,6 +24,7 @@
 //   other); for "other", the name is kept in the note.
 import { fromDisplayWeight } from "./preferences.js"
 import { effortField, parseRpe } from "./effort.js"
+import { supersetField } from "./supersets.js"
 import { setFields } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 import { t } from "./i18n.js"
@@ -50,6 +52,7 @@ const COLUMNS = {
     notes: "description",
     setType: "set_type",
     rpe: "rpe",
+    superset: "superset_id",
   },
 }
 
@@ -172,10 +175,11 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
 
     const key = `${rawDate}\u0000${title}`
     if (!byKey.has(key)) {
-      byKey.set(key, { date, title, notes: get(fields, "notes").trim(), sets: new Map() })
+      byKey.set(key, { date, title, notes: get(fields, "notes").trim(), sets: new Map(), supersets: new Map() })
     }
     const workout = byKey.get(key)
     if (!workout.sets.has(name)) workout.sets.set(name, [])
+    if (!workout.supersets.get(name)) workout.supersets.set(name, get(fields, "superset"))
 
     if (reps <= 0) skipped.noReps++
     else if (weight < 0) skipped.assisted++
@@ -193,7 +197,7 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
         else runs.push({ ...set, count: 1 })
       }
       for (const { count, warmup, reps, weight, rpe } of runs) {
-        exercises.push({ name, ...setFields(count, warmup), reps, weight, ...(!warmup && effortField(rpe)) })
+        exercises.push({ name, ...setFields(count, warmup), reps, weight, ...(!warmup && effortField(rpe)), ...supersetField({ superset: w.supersets.get(name) }) })
       }
     }
     if (!exercises.length) {

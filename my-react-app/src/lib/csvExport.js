@@ -13,6 +13,8 @@
 // doesn't know the column refuses the row instead of counting it. Weight is always in kg, as stored, whatever unit the app displays.
 import { effortField } from "./effort.js"
 import { getLanguage } from "./i18n.js"
+import { groupExercises } from "./setLog.js"
+import { supersetLabels } from "./supersets.js"
 import { isWarmup, setsIn } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 
@@ -20,6 +22,7 @@ import { parseLocalDate } from "./stats.js"
 export const CSV_COLUMNS = ["date", "workout_type", "exercise", "sets", "reps", "weight_kg", "note"]
 export const WARMUP_COLUMN = "warmup_sets"
 export const EFFORT_COLUMN = "rpe" // lib/effort.js
+export const SUPERSET_COLUMN = "superset" // lib/supersets.js: "A" at the exercises of the first one of a workout
 
 // A text cell starting with one of these is run as a formula by Excel,
 // LibreOffice and Google Sheets ("CSV injection", see OWASP). Exercise names
@@ -45,8 +48,10 @@ function workoutRows(workout) {
   const date = parseLocalDate(workout?.date) ? workout.date : ""
   const common = { date, type: workout?.type || "", note: workout?.note || "" }
   const exercises = (workout?.exercises || []).filter(Boolean)
-  if (!exercises.length) return [[common.date, common.type, "", "", "", "", common.note, "", ""]]
-  return exercises.map((ex) => [
+  if (!exercises.length) return [[common.date, common.type, "", "", "", "", common.note, "", "", ""]]
+  const groups = groupExercises(exercises)
+  const labels = supersetLabels(groups)
+  return groups.flatMap((group, i) => group.entries.map((ex) => [
     common.date,
     common.type,
     ex.name || "",
@@ -56,7 +61,8 @@ function workoutRows(workout) {
     common.note,
     isWarmup(ex) ? numberField(setsIn(ex)) : "",
     numberField(effortField(ex.rpe).rpe),
-  ])
+    (labels[i] ?? "").charAt(0),
+  ]))
 }
 
 // Columns 3–5 (sets, reps, weight) 7 (warm-up sets) and 8 (effort) are numbers; the rest is text.
@@ -71,7 +77,7 @@ export function workoutsToCsv(workouts, { language = getLanguage() } = {}) {
     const db = parseLocalDate(b?.date) ? b.date : "￿"
     return da < db ? -1 : da > db ? 1 : 0
   })
-  const lines = [[...CSV_COLUMNS, WARMUP_COLUMN, EFFORT_COLUMN].join(field)]
+  const lines = [[...CSV_COLUMNS, WARMUP_COLUMN, EFFORT_COLUMN, SUPERSET_COLUMN].join(field)]
   for (const workout of sorted) {
     for (const row of workoutRows(workout)) {
       lines.push(row.map((cell, i) => (NUMBER_COLUMNS.has(i) ? cell.replace(".", decimal) : escapeCsvField(cell))).join(field))

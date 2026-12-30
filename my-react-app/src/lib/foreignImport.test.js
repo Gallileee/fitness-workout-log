@@ -174,11 +174,11 @@ describe("Hevy files", () => {
         type: "pull",
         note: "Good pump",
         exercises: [
-          { name: "Lat Pulldown (Cable)", sets: 0, warmupSets: 1, reps: 12, weight: 30 },
-          { name: "Lat Pulldown (Cable)", sets: 1, reps: 10, weight: 60, rpe: 8 },
-          { name: "Lat Pulldown (Cable)", sets: 1, reps: 10, weight: 60, rpe: 10 },
-          { name: "Bicep Curl (Dumbbell)", sets: 1, reps: 12, weight: 12.5 },
-          { name: "Bicep Curl (Dumbbell)", sets: 1, reps: 12, weight: 10 },
+          { name: "Lat Pulldown (Cable)", sets: 0, warmupSets: 1, reps: 12, weight: 30, superset: "0" },
+          { name: "Lat Pulldown (Cable)", sets: 1, reps: 10, weight: 60, rpe: 8, superset: "0" },
+          { name: "Lat Pulldown (Cable)", sets: 1, reps: 10, weight: 60, rpe: 10, superset: "0" },
+          { name: "Bicep Curl (Dumbbell)", sets: 1, reps: 12, weight: 12.5, superset: "0" },
+          { name: "Bicep Curl (Dumbbell)", sets: 1, reps: 12, weight: 10, superset: "0" },
         ],
       },
     ])
