@@ -40,7 +40,7 @@ function bestOf(sessions, timed) {
     for (const ex of workingEntries(entries)) {
       if (isTimed(ex) !== timed) continue
       const reps = Number(ex.reps)
-      const weight = Math.max(0, Number(ex.weight) || 0)
+      const weight = Number(ex.weight) || 0
       if (!(Number(ex.sets) >= 1 && Number.isInteger(reps) && reps >= 1)) continue
       const held = heaviest.get(reps)
       if (!held || weight - held.weight > SAME_WEIGHT) heaviest.set(reps, { reps, weight, date, ...timedField(ex) })

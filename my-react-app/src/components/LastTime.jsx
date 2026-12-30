@@ -57,6 +57,7 @@ function LastTime({ name, date, history, soFar, typed, warmup, units, template, 
     stalled: t("{workouts} bez zlepšení, jednou zlehka", { workouts: workoutCount(progress.attempts) }),
     back: t("zpátky po lehčím tréninku"),
     easy: t("minule v rezervě {reps} → přidej váhu", { reps: reserveLabel(working?.reserve ?? 0) }),
+    help: t("horní hranice {range} → uber dopomoc", { range: rangeLabel(exerciseRange) }),
     limit: t("minule na doraz, zopakuj to"),
   }[suggestion?.reason]
 

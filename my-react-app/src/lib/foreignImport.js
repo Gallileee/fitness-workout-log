@@ -18,9 +18,9 @@
 // - Hevy's supersets are kept (supersets.js); Strong's file doesn't have them.
 // - A set with a time and neither repetitions nor a distance is a timed one (timed.js), up to MAX_HOLD: a longer
 //   one is a treadmill.
-// - Skipped, and counted for the preview: other sets without reps (cardio), Strong's "Rest Timer" rows and sets
-//   with a negative weight (assisted exercises). A workout left with no
-//   exercises is skipped too.
+// - A negative weight is help (assisted.js).
+// - Skipped, and counted for the preview: other sets without reps (cardio) and Strong's "Rest
+//   Timer" rows. A workout left with no exercises is skipped too.
 // - The workout type is guessed from its name (Push Day → push, Upper A →
 //   other); for "other", the name is kept in the note.
 import { fromDisplayWeight } from "./preferences.js"
@@ -139,7 +139,7 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
   const col = Object.fromEntries(Object.entries(COLUMNS[format]).map(([key, name]) => [key, header.indexOf(name)]))
   const get = (fields, key) => (col[key] >= 0 ? (fields[col[key]] ?? "") : "")
   const errors = []
-  const skipped = { noReps: 0, restTimer: 0, assisted: 0, workouts: 0 }
+  const skipped = { noReps: 0, restTimer: 0, workouts: 0 }
   const byKey = new Map()
 
   for (const { line, fields } of rows.slice(1)) {
@@ -192,7 +192,6 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
     const seconds = Math.round(number(get(fields, "seconds")) ?? 0)
     const timed = reps === 0 && seconds >= 1 && seconds <= MAX_HOLD && number(get(fields, "distance")) === 0
     if (reps <= 0 && !timed) skipped.noReps++
-    else if (weight < 0) skipped.assisted++
     else workout.sets.get(name).push({ reps: timed ? seconds : reps, timed, weight, warmup: isWarmupRow(setOrder, get(fields, "setType")), rpe: parseRpe(get(fields, "rpe")) ?? undefined })
   }
 

@@ -85,7 +85,6 @@ describe("suggestProgression (double progression)", () => {
     expect(suggestProgression(null)).toBeNull()
     expect(suggestProgression({ sets: 0, reps: 8, weight: 50 })).toBeNull()
     expect(suggestProgression({ sets: 3, reps: 0, weight: 50 })).toBeNull()
-    expect(suggestProgression({ sets: 3, reps: 8, weight: -5 })).toBeNull()
     expect(suggestProgression({ sets: "x", reps: 8, weight: 50 })).toBeNull()
   })
 })

@@ -36,12 +36,13 @@ const reserveWith = (weight, last) => 30 * ((last.weight / weight) * (1 + (last.
 //         "bodyweight" no weight logged: one more rep
 //         "easy"       at least 3 repetitions were left (last.reserve, lib/effort.js), enough for more weight already
 //         "time"       a timed set (lib/timed.js): a few seconds more
+//         "help"       the same with help (lib/assisted.js): less of it, back to the bottom of the range
 //         "limit"      nothing was left: the same again, before asking for more
 export function suggestProgression(last, { repRange = "6-10", units = "metric" } = {}) {
   const sets = Math.trunc(Number(last?.sets))
   const reps = Math.trunc(Number(last?.reps))
   const weight = Number(last?.weight) || 0
-  if (!(sets >= 1) || !(reps >= 1) || weight < 0) return null
+  if (!(sets >= 1) || !(reps >= 1) ) return null
 
   if (isTimed(last)) return reps + TIME_STEP > MAX_SECONDS ? null : { sets, reps: reps + TIME_STEP, weight, timed: true, reason: "time" }
 
@@ -58,5 +59,6 @@ export function suggestProgression(last, { repRange = "6-10", units = "metric" }
 
   if (last.lighter > 0) return { sets, reps: max, weight, reason: "sets" }
 
+  if (weight < 0) return { sets, reps: min, weight: heavier || 0, reason: "help" }
   return { sets, reps: min, weight: heavier, reason: "weight" }
 }

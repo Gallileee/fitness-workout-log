@@ -37,7 +37,7 @@ describe("normalizeTemplate", () => {
         id: 7,
         name: "  Push A ",
         type: "push",
-        exercises: [{ id: 1, name: " Bench Press (Barbell) ", sets: "4", reps: 6, weight: "85" }, { name: "", sets: 3 }, { name: "Dips", sets: 0, reps: -2, weight: -5 }],
+        exercises: [{ id: 1, name: " Bench Press (Barbell) ", sets: "4", reps: 6, weight: "85" }, { name: "", sets: 3 }, { name: "Dips", sets: 0, reps: -2, weight: "x" }],
       }),
     ).toEqual({
       id: 7,

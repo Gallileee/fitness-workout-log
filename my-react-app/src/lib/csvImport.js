@@ -9,6 +9,7 @@
 // Workouts that are already in the account (same date, type and working sets) are
 // skipped, so importing the same file twice doesn't double the history.
 import { CSV_COLUMNS, EFFORT_COLUMN, SECONDS_COLUMN, SUPERSET_COLUMN, WARMUP_COLUMN } from "./csvExport.js"
+import { isAssisted } from "./assisted.js"
 import { effortField, parseRpe } from "./effort.js"
 import { supersetField } from "./supersets.js"
 import { MAX_SECONDS, isTimed, timedField } from "./timed.js"
@@ -147,7 +148,7 @@ function exerciseFrom(fields, col, errors, line) {
   const rpe = parseRpe(effortText)
   if (!Number.isInteger(sets) || sets < 1) errors.push({ line, message: t("série musí být celé číslo od 1 (je „{value}“).", { value: raw.sets }) })
   else if (!Number.isInteger(reps) || reps < 1) errors.push({ line, message: t("opakování musí být celé číslo od 1 (je „{value}“).", { value: raw.reps }) })
-  else if (weight === null || weight < 0) errors.push({ line, message: t("váha musí být číslo od 0 v kg (je „{value}“).", { value: raw.weight }) })
+  else if (weight === null) errors.push({ line, message: t("váha musí být číslo v kg (je „{value}“).", { value: raw.weight }) })
   else if (rpe === null) errors.push({ line, message: t("rpe musí být číslo od 1 do 10 po polovinách (je „{value}“).", { value: effortText }) })
   else return { name, ...setFields(sets, warmupSets > 0), reps, weight, ...timedField({ timed: seconds > 0 }), ...(!warmupSets && effortField(rpe)), ...supersetField({ superset: fields[col[SUPERSET_COLUMN]] }) }
   return null
@@ -231,11 +232,11 @@ function appRowsToWorkouts(rows, header) {
 // sets in order (name, sets, reps, weight). The note doesn't count, so a
 // workout whose note was edited later isn't imported again. Neither do
 // warm-ups: an earlier version left them out of a Strong or Hevy file, and the
-// same file must not add its whole history again. The same goes for timed sets. A workout with nothing else
+// same file must not add its whole history again. The same goes for timed and assisted sets. A workout with nothing else
 // is compared by them.
 export function workoutSignature(workout) {
   const all = workout?.exercises || []
-  const working = workingEntries(all).filter((ex) => !isTimed(ex))
+  const working = workingEntries(all).filter((ex) => !isTimed(ex) && !isAssisted(ex))
   const exercises = []
   for (const ex of working.length ? working : all) {
     const [name, sets, reps, weight] = [String(ex?.name ?? "").trim(), Number(ex?.sets), isTimed(ex) ? `${ex.reps} s` : Number(ex?.reps), Number(ex?.weight)]

@@ -11,6 +11,7 @@ import { lastPerformance } from "../lib/history"
 import { workingSets } from "../lib/setLog"
 import { isWarmup, setFields } from "../lib/warmups"
 import { TIME_STEP, isHeld, isTimed, timedField } from "../lib/timed"
+import { canBeHelped, isAssisted, isHelped, signed } from "../lib/assisted"
 import { WEIGHT_STEP } from "../lib/progression"
 import { defaultLoading, loadingFor } from "../lib/plates"
 import { t } from "../lib/i18n.js"
@@ -18,6 +19,7 @@ import { exerciseError } from "../lib/exerciseFields"
 import { allExerciseNames, exerciseChoices, recognize } from "../lib/exerciseChoices"
 
 const DEFAULT_SETS = 3
+const DEFAULT_HELP = { metric: 20, imperial: 45 }
 const DEFAULT_REPS = 10
 const DEFAULT_SECONDS = 30
 const DEFAULT_WEIGHT = { metric: 60, imperial: 135 }
@@ -59,6 +61,7 @@ function AddExercise({
   const [reps, setReps] = useState(DEFAULT_REPS) // or seconds
   const [timed, setTimed] = useState(false)
   const [weight, setWeight] = useState(DEFAULT_WEIGHT[units] ?? 60)
+  const [assisted, setAssisted] = useState(false) // the weight is help (lib/assisted.js)
   const [warmup, setWarmup] = useState(false)
 
   const [useCustomExercise, setUseCustomExercise] = useState(false)
@@ -73,6 +76,12 @@ function AddExercise({
     setWeight(on ? 0 : (DEFAULT_WEIGHT[units] ?? 60))
   }
 
+  const switchHelp = (name) => {
+    setAssisted(isHelped(name))
+    const usual = isHelped(name) ? DEFAULT_HELP : DEFAULT_WEIGHT
+    setWeight(isHeld(name) ? 0 : (usual[units] ?? usual.metric))
+  }
+
   const resetExerciseForm = () => {
     filledFor.current = ""
     setExerciseName("")
@@ -80,34 +89,40 @@ function AddExercise({
     setUseCustomExercise(false)
     setSets(DEFAULT_SETS)
     switchTimed(false)
+    setAssisted(false)
   }
 
   // Workouts after this one's date don't count.
   const findLast = (name) => lastPerformance(history, name, { onOrBefore: date })
   const currentName = useCustomExercise ? customExerciseName.trim() : exerciseName
-  const typed = { weight: fromDisplayWeight(weight, units), reps: Number(reps), ...timedField({ timed }) }
+  const typed = { weight: signed(fromDisplayWeight(weight, units), assisted), reps: Number(reps), ...timedField({ timed }) }
   // The plate calculator shows for exercises loaded with plates; one hidden by the user keeps
   // its picker, so it can be shown again.
   const loading = loadingFor(currentName, plateLoading)
-  const showPlates = Boolean(currentName) && (loading !== "none" || defaultLoading(currentName) !== "none")
+  const showPlates = Boolean(currentName) && !assisted && (loading !== "none" || defaultLoading(currentName) !== "none")
 
-  const fillIn = (entry) => {
+  const fillIn = (entry, name = currentName) => {
     setSets(entry.sets || 1)
     setReps(entry.reps || 1)
     setTimed(isTimed(entry))
-    setWeight(toDisplayWeight(entry.weight, units))
+    setWeight(Math.abs(toDisplayWeight(entry.weight, units)))
+    // By its name: before there was help here, it was written as a weight.
+    setAssisted(isAssisted(entry) || (isHelped(name) && entry.weight > 0))
   }
 
   // Fills in last time's working sets.
-  const applyLast = (performance) => fillIn(workingSets(performance.entries) ?? performance.entries[0])
+  const applyLast = (performance, name) => fillIn(workingSets(performance.entries) ?? performance.entries[0], name)
 
   // Last time's numbers when there are some, else the template's target.
   const fillInFor = (name) => {
     filledFor.current = name
     const performance = findLast(name)
-    if (performance) applyLast(performance)
-    else if (templateEntryFor(name)) fillIn(templateEntryFor(name))
-    else if (isHeld(name) !== timed) switchTimed(isHeld(name))
+    if (performance) applyLast(performance, name)
+    else if (templateEntryFor(name)) fillIn(templateEntryFor(name), name)
+    else {
+      if (isHeld(name) !== timed) switchTimed(isHeld(name))
+      if (isHelped(name) !== assisted) switchHelp(name)
+    }
   }
 
   const handleExerciseSelect = (name) => {
@@ -129,7 +144,7 @@ function AddExercise({
       name: finalName,
       ...setFields(Number(sets), warmup),
       reps: Number(reps),
-      weight: fromDisplayWeight(weight, units),
+      weight: signed(fromDisplayWeight(weight, units), assisted),
       ...timedField({ timed }),
     }
 
@@ -159,7 +174,9 @@ function AddExercise({
       filledFor.current = ""
       setSets(DEFAULT_SETS)
       switchTimed(isHeld(name))
-    } else if (isHeld(name) && !isHeld(customExerciseName) && !timed) switchTimed(true) // a box ticked by hand stays
+      switchHelp(name)
+    } else if (isHelped(name) && !isHelped(customExerciseName) && !assisted) switchHelp(name)
+    else if (isHeld(name) && !isHeld(customExerciseName) && !timed) switchTimed(true) // a box ticked by hand stays
   }
 
   const templateEntry = currentName ? templateEntryFor(currentName) : null
@@ -291,8 +308,8 @@ function AddExercise({
         exerciseRepRanges={exerciseRepRanges}
         onRepRangeChange={onRepRangeChange}
         onOpenExercise={onOpenExercise}
-        onUse={fillIn}
-        onUseLast={applyLast}
+        onUse={(entry) => fillIn(entry)}
+        onUseLast={(performance) => applyLast(performance)}
       />
 
       <div className="form-row form-row-3">
@@ -300,7 +317,7 @@ function AddExercise({
         <NumberStepper id={`${id}-reps`} label={timed ? t("Čas (s)") : t("Opakování")} value={reps} onChange={setReps} step={timed ? TIME_STEP : 1} min={1} />
         <NumberStepper
           id={`${id}-weight`}
-          label={t("Váha ({unit})", { unit })}
+          label={assisted ? t("Dopomoc ({unit})", { unit }) : t("Váha ({unit})", { unit })}
           value={weight}
           onChange={setWeight}
           step={WEIGHT_STEP[units] ?? 2.5}
@@ -323,6 +340,13 @@ function AddExercise({
         <input type="checkbox" checked={timed} onChange={(e) => switchTimed(e.target.checked)} />
         {t("Na čas (výdrž)")}
       </label>
+
+      {(assisted || canBeHelped(currentName)) && (
+        <label className="check check-tall">
+          <input type="checkbox" checked={assisted} onChange={(e) => setAssisted(e.target.checked)} />
+          {t("S dopomocí (stroj, guma)")}
+        </label>
+      )}
 
       <label className="check check-tall">
         <input type="checkbox" checked={warmup} onChange={(e) => setWarmup(e.target.checked)} />

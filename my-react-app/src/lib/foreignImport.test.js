@@ -82,13 +82,13 @@ describe("Strong files", () => {
     const result = csvToWorkouts(file, { weightUnit: "kg" })
     assert.deepEqual(result.errors, [])
     assert.equal(result.format, "strong")
-    assert.deepEqual(result.skipped, { noReps: 1, restTimer: 1, assisted: 1, workouts: 1 })
+    assert.deepEqual(result.skipped, { noReps: 1, restTimer: 1, workouts: 1 })
     assert.deepEqual(result.workouts, [
       {
         date: "2025-11-22",
         type: "other",
         note: "Upper A",
-        exercises: [{ name: "Barbell Row", sets: 1, reps: 8, weight: 135 }],
+        exercises: [{ name: "Pull Up (Assisted)", sets: 1, reps: 8, weight: -20 }, { name: "Barbell Row", sets: 1, reps: 8, weight: 135 }],
       },
       {
         date: "2025-11-24",
@@ -107,7 +107,7 @@ describe("Strong files", () => {
 
   test("converts pounds to kg when the owner says the file is in lb", () => {
     const { workouts } = csvToWorkouts(file, { weightUnit: "lb" })
-    assert.deepEqual(workouts[0].exercises, [{ name: "Barbell Row", sets: 1, reps: 8, weight: 61.23 }])
+    assert.deepEqual(workouts[0].exercises, [{ name: "Pull Up (Assisted)", sets: 1, reps: 8, weight: -9.07 }, { name: "Barbell Row", sets: 1, reps: 8, weight: 61.23 }])
   })
 
   test("a Strong 'Set Type' column marks warm-ups too", () => {
@@ -168,7 +168,7 @@ describe("Hevy files", () => {
     )
     assert.deepEqual(result.errors, [])
     assert.equal(result.format, "hevy")
-    assert.deepEqual(result.skipped, { noReps: 0, restTimer: 0, assisted: 0, workouts: 0 })
+    assert.deepEqual(result.skipped, { noReps: 0, restTimer: 0, workouts: 0 })
     assert.deepEqual(result.workouts, [
       {
         date: "2025-06-30",

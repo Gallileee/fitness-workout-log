@@ -497,7 +497,6 @@ export default {
   "Uložit „{name}“ jako": "Save “{name}” as",
   "Nový cvik (ponechat název)": "New exercise (keep the name)",
   "{n} série bez opakování (kardio)": ["{n} set without reps (cardio)", "{n} sets without reps (cardio)"],
-  "{n} série s asistencí": ["{n} assisted set", "{n} assisted sets"],
   "{n} záznam pauzy": ["{n} rest timer row", "{n} rest timer rows"],
   "{n} trénink bez silových cviků": ["{n} workout without strength exercises", "{n} workouts without strength exercises"],
   "Vynechá se: {parts}.": "Left out: {parts}.",
@@ -516,7 +515,7 @@ export default {
   "řádek má série i rozcvičovací série, rozděl ho na dva.": "the row has both sets and warm-up sets, so split it in two.",
   "série musí být celé číslo od 1 (je „{value}“).": "sets must be a whole number from 1 (it is “{value}”).",
   "opakování musí být celé číslo od 1 (je „{value}“).": "reps must be a whole number from 1 (it is “{value}”).",
-  "váha musí být číslo od 0 v kg (je „{value}“).": "weight must be a number from 0 in kg (it is “{value}”).",
+  "váha musí být číslo v kg (je „{value}“).": "weight must be a number in kg (it is “{value}”).",
   "Soubor je prázdný.": "The file is empty.",
   "chybí sloupce {columns}. Importovat jde soubor z „Stáhnout CSV“, ze Strongu nebo z Hevy.":
     "columns are missing: {columns}. You can import a file from “Download CSV”, from Strong or from Hevy.",
@@ -672,6 +671,13 @@ export default {
   "Tvoje cviky": "Your exercises",
   "Další: {type}": "More: {type}",
   "Nemyslíš {name}? Historie pak zůstane pohromadě.": "Do you mean {name}? Its history then stays in one place.",
+
+  // Exercises with help
+  "dopomoc {weight}": "{weight} help",
+  "(dopomoc)": "(help)",
+  "Dopomoc ({unit})": "Help ({unit})",
+  "S dopomocí (stroj, guma)": "With help (a machine, a band)",
+  "horní hranice {range} → uber dopomoc": "top of {range} → take less help",
 
   // Timed sets
   "{n} s": "{n} s",

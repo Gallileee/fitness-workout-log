@@ -12,7 +12,7 @@ import RenameExercise from "./RenameExercise"
 import { bestSets, exerciseSessions } from "../lib/exerciseHistory"
 import { formatWorkoutDate, workoutCount } from "../lib/format"
 import { goalProgress } from "../lib/goals"
-import { formatWeight } from "../lib/preferences"
+import { weightText } from "../lib/assisted"
 import { formatSets, workingSets } from "../lib/setLog"
 import { liftProgress, lighterWorkout } from "../lib/stall"
 import { isTimed, repsText } from "../lib/timed"
@@ -102,7 +102,7 @@ function ExerciseHistory({ name, workouts, records, units, today = null, goal = 
               <tbody>
                 {best.map((set) => (
                   <tr key={repsText(set)}>
-                    <th scope="row">{set.weight > 0 ? formatWeight(set.weight, units) : t("bez zátěže")}</th>
+                    <th scope="row">{weightText(set.weight, units) || t("bez zátěže")}</th>
                     <td>{repsText(set)}</td>
                     <td>{fullDate(set.date)}</td>
                   </tr>

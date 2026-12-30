@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react"
 import Icon from "./Icon"
 import NumberStepper from "./NumberStepper"
 import ReservePicker from "./ReservePicker"
+import { isAssisted, signed } from "../lib/assisted"
 import { inReserve, reserveOf, rpeOf } from "../lib/effort"
 import { formatNumber } from "../lib/format"
 import { hasLaterSets, setTitle } from "../lib/setLog"
@@ -27,7 +28,7 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
   // Has the text of the button in it ("8×80"), so that whoever controls the phone by voice can say what they see.
   const describe = (set, i) =>
     `${setTitle(sets, i)}, ${name}: ${repsText(set)}` +
-    (set.weight > 0 ? `×${formatWeight(set.weight, units)}` : isTimed(set) ? "" : t(" opakování")) +
+    (set.weight > 0 ? `×${formatWeight(set.weight, units)}` : isAssisted(set) ? ` ${formatWeight(set.weight, units)} ${t("(dopomoc)")}` : isTimed(set) ? "" : t(" opakování")) +
     (reserveOf(set) !== null ? `, ${inReserve(reserveOf(set))}` : "") +
     (done !== null && i < done ? t(", hotová") : "")
 
@@ -62,6 +63,7 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
           >
             <span>
               {repsText(set)}
+              {isAssisted(set) && <span className="set-chip-weight"> {formatNumber(toDisplayWeight(set.weight, units), 1)}</span>}
               {set.weight > 0 && <span className="set-chip-weight">×{formatNumber(toDisplayWeight(set.weight, units), 1)}</span>}
             </span>
           </button>
@@ -110,7 +112,8 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
 // possible too (the 1 of 12, or of 101), so what isn't possible puts back the value from before the change.
 function SetEditor({ id, title, label, set, units, unit, weightStep, limits, errors, onError, onChange, onRepeat, onRemove }) {
   const [reps, setReps] = useState(set.reps)
-  const [weight, setWeight] = useState(() => toDisplayWeight(set.weight, units))
+  const [weight, setWeight] = useState(() => Math.abs(toDisplayWeight(set.weight, units)))
+  const [assisted] = useState(isAssisted(set)) // stays so while the field is empty
   const [wrong, setWrong] = useState({ reps: false, weight: false })
   // The set as it was when the focus came to the field.
   const before = useRef(set)
@@ -138,11 +141,11 @@ function SetEditor({ id, title, label, set, units, unit, weightStep, limits, err
   const changeWeight = (value) => {
     setWeight(value)
     const n = Number(value)
-    change("weight", value, value !== "" && Number.isFinite(n) && n >= 0 && n <= limits.weight, () => fromDisplayWeight(n, units))
+    change("weight", value, value !== "" && Number.isFinite(n) && n >= 0 && n <= limits.weight, () => signed(fromDisplayWeight(n, units), assisted))
   }
   const leave = () => {
     if (reps === "") setReps(set.reps)
-    if (weight === "") setWeight(toDisplayWeight(set.weight, units))
+    if (weight === "") setWeight(Math.abs(toDisplayWeight(set.weight, units)))
   }
   // Enter would save the whole workout.
   const handleKeyDown = (e) => {
@@ -156,7 +159,7 @@ function SetEditor({ id, title, label, set, units, unit, weightStep, limits, err
         <NumberStepper id={`${id}-reps`} label={isTimed(set) ? t("Čas (s)") : t("Opakování")} value={reps} onChange={changeReps} step={isTimed(set) ? TIME_STEP : 1} min={1} />
         <NumberStepper
           id={`${id}-weight`}
-          label={t("Váha ({unit})", { unit })}
+          label={assisted ? t("Dopomoc ({unit})", { unit }) : t("Váha ({unit})", { unit })}
           value={weight}
           onChange={changeWeight}
           step={weightStep}

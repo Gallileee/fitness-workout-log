@@ -47,7 +47,7 @@ function sanitizeExercises(list) {
     const reps = Number(ex.reps)
     const weight = Number(ex.weight)
     if (!name || !wholeInRange(sets, 1, MAX_SETS_REPS) || !wholeInRange(reps, 1, isTimed(ex) ? MAX_SECONDS : MAX_SETS_REPS)) continue
-    if (!Number.isFinite(weight) || weight < 0 || weight > MAX_WEIGHT_KG) continue
+    if (!Number.isFinite(weight) || Math.abs(weight) > MAX_WEIGHT_KG) continue
     // The form keys its list by id, so ids must be there and distinct.
     let id = Number.isFinite(ex.id) || (typeof ex.id === "string" && ex.id) ? ex.id : null
     if (id === null || seen.has(id)) id = Date.now() + Math.random()
