@@ -35,6 +35,17 @@ describe("trainingCalendar", () => {
     expect(day(calendar([{ date: "2026-12-29", type: "other", exercises: null }]), "2026-12-29").level).toBe(1)
   })
 
+  test("today counts", () => {
+    expect(day(calendar([workout("2026-12-30", 4)]), "2026-12-30")).toMatchObject({ sets: 4, level: 4 })
+  })
+
+  test("days are put in order by their number of sets", () => {
+    const sizes = [100, 9, 80, 8, 70, 60, 50, 40, 30, 20]
+    const result = calendar(sizes.map((sets, i) => workout(`2026-12-${10 + i}`, sets)))
+    // The 90th percentile is 80, so 40 is a half.
+    expect(["2026-12-10", "2026-12-12", "2026-12-17", "2026-12-13"].map((date) => day(result, date).level)).toEqual([4, 4, 2, 1])
+  })
+
   test("how often, and the longest time without", () => {
     const result = calendar(["2026-12-14", "2026-12-16", "2026-12-28"].map((date) => workout(date)))
     expect(result.longestGap).toBe(11)

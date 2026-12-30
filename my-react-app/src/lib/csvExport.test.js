@@ -1,7 +1,9 @@
 import { test, describe } from "vitest"
 import assert from "node:assert/strict"
-import { escapeCsvField, workoutsToCsv, exportFileName, csvBlob } from "./csvExport.js"
+import { escapeCsvField, workoutsToCsv as toCsv, exportFileName, csvBlob } from "./csvExport.js"
+import { csvToWorkouts } from "./csvImport.js"
 
+const workoutsToCsv = (workouts) => toCsv(workouts, { language: "en" })
 const HEADER = "date,workout_type,exercise,sets,reps,weight_kg,note,warmup_sets,rpe"
 const lines = (csv) => csv.split("\r\n").slice(0, -1)
 
@@ -80,6 +82,27 @@ describe("workoutsToCsv", () => {
       { date: "2026-10-03", type: "other", note: "=1+1", exercises: [{ name: "@evil", sets: 1, reps: 1, weight: 10 }] },
     ])
     assert.equal(lines(csv)[1], "2026-10-03,other,'@evil,1,1,10,'=1+1,,")
+  })
+})
+
+describe("for a Czech spreadsheet", () => {
+  const log = [
+    { date: "2026-10-31", type: "push", note: "a, b; c", exercises: [{ name: "Bench; Press", sets: 3, reps: 5, weight: 87.5, rpe: 8.5 }, { name: "Dips", sets: 0, warmupSets: 2, reps: 10, weight: 0 }] },
+  ]
+
+  test("semicolons and decimal commas, so that Excel makes columns and numbers of it", () => {
+    assert.deepEqual(lines(toCsv(log)), [
+      HEADER.replaceAll(",", ";"),
+      '2026-10-31;push;"Bench; Press";3;5;87,5;"a, b; c";;8,5',
+      '2026-10-31;push;Dips;0;10;0;"a, b; c";2;',
+    ])
+  })
+
+  test("the import reads both kinds as the same workouts", () => {
+    const [czech, english] = ["cs", "en"].map((language) => csvToWorkouts(toCsv(log, { language })))
+    assert.deepEqual(czech.errors, [])
+    assert.deepEqual(czech.workouts, english.workouts)
+    assert.deepEqual(czech.workouts[0].exercises, log[0].exercises)
   })
 })
 

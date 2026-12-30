@@ -19,6 +19,9 @@ describe("summarizeWorkout", () => {
     const change = (...sets) => lift(today(...sets)).change
     expect([change(ex("bench ", 1, 6, 100)), change(ex("Bench", 1, 5, 100.1)), change(ex("Bench", 5, 5, 97.5)), change(ex("Bench", 1, 12, 90))]).toEqual(["up", "same", "down", "up"])
     expect([change(ex("Dips", 1, 11, 0)), change(ex("Dips", 3, 9, 0))]).toEqual(["up", "down"])
+    // By the formula: 100×5 is 116.7, 90×9 is 117 and 90×8 is 114; 0.5 % either way is the same.
+    expect([change(ex("Bench", 1, 10, 90)), change(ex("Bench", 1, 9, 90)), change(ex("Bench", 1, 8, 90)), change(ex("Bench", 1, 1, 116))]).toEqual(["up", "same", "down", "down"])
+    expect(change(ex("Bench", 1, 1, 120))).toBe("up")
     // With a belt this time: nothing to compare. A new exercise neither.
     expect([change(ex("Dips", 3, 5, 20)), change(ex("Squat", 3, 5, 100))]).toEqual([null, null])
   })
@@ -26,6 +29,7 @@ describe("summarizeWorkout", () => {
   test("a record says what it was before; the first time is none", () => {
     expect(lift(today(ex("Bench", 1, 1, 110))).record).toEqual({ kind: "weight", was: 100 })
     expect(lift(today(ex("Bench", 1, 8, 100))).record).toEqual({ kind: "e1rm", was: 116.7 })
+    expect(lift(today(ex("Bench", 1, 5, 80), ex("Bench", 1, 5, 105))).record).toEqual({ kind: "weight", was: 100 })
     expect(lift(today(ex("Bench", 3, 5, 100))).record).toBeNull()
     expect(lift(today(ex("Squat", 3, 5, 100))).record).toBeNull()
   })
@@ -42,6 +46,12 @@ describe("summarizeWorkout", () => {
     const summary = summarizeWorkout(old, LOG)
     expect(summary.lifts.map((l) => [l.name, l.entries.length, l.before?.date ?? null])).toEqual([["Bench", 2, "2026-12-01"], ["Dips", 1, null]])
     expect(summary.lifts[0].record).toEqual({ kind: "weight", was: 95 })
+  })
+
+  test("the second workout of a day is compared with the first", () => {
+    const morning = { ...today(ex("Bench", 1, 5, 102.5)), id: "morning" }
+    const summary = summarizeWorkout(today(ex("Bench", 1, 5, 105)), [morning, ...LOG])
+    expect([summary.previous.date, summary.lifts[0].before.entries[0].weight]).toEqual(["2026-12-15", 102.5])
   })
 
   test("only a note, only warm-ups or damaged sets: nothing to say, and no crash", () => {

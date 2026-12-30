@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest"
-import { goalFor, goalProgress, goalsKey, loadGoals, saveGoal } from "./goals"
+import { goalFor, goalProgress, goalsKey, isReached, loadGoals, reaches, saveGoal } from "./goals"
 import { exerciseSessions } from "./exerciseHistory"
 import { estimateOneRepMax, oneRepMaxHistory } from "./stats"
 
@@ -36,6 +36,15 @@ describe("keeping goals", () => {
     expect(goalFor(undefined, "squat")).toBeNull()
   })
 
+  test("the limits of a goal, and of a set that reaches it", () => {
+    const kept = (weight, reps) => goalFor(saveGoal(localStorage, "me", "x", { weight, reps }) && loadGoals(localStorage, "me"), "x") !== null
+    expect([kept(1000, 10), kept(0.5, 1), kept(1000.1, 1), kept(0, 5), kept(-5, 5), kept(100, 0)]).toEqual([true, true, false, false, false, false])
+    const goal = { weight: 100, reps: 5 }
+    expect([[100, 5], [99.95, 5], [99.9, 5], [120, 4], [100, 6]].map(([weight, reps]) => reaches({ weight, reps }, goal))).toEqual([true, true, false, false, true])
+    const single = (sets) => [{ date: "2026-01-01", entries: [{ sets, reps: 5, weight: 100 }] }]
+    expect([isReached(single(1), goal), isReached(single(0), goal), isReached([], goal)]).toEqual([true, false, false])
+  })
+
   test("says when the browser can't keep them", () => {
     const full = { getItem: () => null, setItem: () => { throw new Error("full") } }
     expect(saveGoal(full, "me", "squat", { weight: 100, reps: 1 })).toBeNull()
@@ -63,6 +72,35 @@ describe("when a goal could be reached", () => {
     expect(progress(weekly(12, (w) => 100 + w), goal, 77 + 29).state).toBe("old")
     const back = [...weekly(8, (w) => 100 + w), [80, 80], [87, 85], [94, 90]]
     expect(progress(back, goal).state).toBe("few")
+  })
+
+  test("exactly how much training is enough", () => {
+    const goal = { weight: 150, reps: 1 }
+    const days = (...list) => list.map((day, i) => [day, 100 + i])
+    const state = (items, on) => progress(items, goal, on).state
+    expect(state(days(0, 5, 10, 15, 20, 28))).toBe("open") // six in four weeks
+    expect(state(days(0, 5, 10, 15, 20, 27))).toBe("few")
+    expect(state(days(0, 7, 14, 21, 28))).toBe("few")
+    expect(state(days(0, 5, 10, 15, 20, 28), 56)).toBe("open") // four weeks ago to the day
+    expect(state(days(0, 5, 10, 15, 20, 28), 57)).toBe("old")
+    expect(state(days(0, 5, 10, 31, 36, 41))).toBe("open") // three weeks off isn't a break yet
+    expect(state(days(0, 5, 10, 32, 37, 42))).toBe("few")
+  })
+
+  test("the dates of one log, so that a changed constant is noticed, and none before tomorrow", () => {
+    const log = weekly(13, (w) => 100 + 1.5 * w - (w % 3 === 1 ? 2 : 0))
+    expect(progress(log, { weight: 122.5, reps: 5 })).toEqual({ state: "range", needed: 142.9, level: expect.closeTo(137.5, 0), from: iso(98), to: iso(126) })
+    const later = progress(log, { weight: 119, reps: 5 }, 84 + 27)
+    expect(dayOf(later.from)).toBe(84 + 28)
+    // Older weeks don't count: a year of nothing before changes no date.
+    const longer = [...weekly(40, () => 60).map(([day, weight]) => [day - 280, weight]), ...log]
+    expect(progress(longer, { weight: 122.5, reps: 5 })).toEqual(progress(log, { weight: 122.5, reps: 5 }))
+  })
+
+  test("reached on the earliest day, whatever the order of the log", () => {
+    const set = [{ sets: 1, reps: 5, weight: 100 }]
+    const sessions = ["2026-03-01", "2026-01-05", "2026-02-01"].map((date) => ({ date, entries: set }))
+    for (const list of [sessions, [...sessions].reverse()]) expect(goalProgress(list, [], { weight: 100, reps: 5 }, { on: local(90) }).date).toBe("2026-01-05")
   })
 
   test("no progress gives no date, a steady one a range that starts after today", () => {

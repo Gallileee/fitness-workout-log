@@ -4,13 +4,15 @@
 // Settings.
 //
 // Format (RFC 4180): comma separated, CRLF line endings, fields quoted only
-// when they contain a comma, a quote or a line break. One row per exercise
+// when they contain a separator, a quote or a line break. In Czech it is separated by semicolons and has
+// decimal commas: a Czech Excel puts anything else into one column, and reads 8.5 as the 8th of May. One row per exercise
 // entry (the app stores sets × reps × weight, not single sets), oldest first.
 // A workout without exercises still gets one row, so its date and note aren't
 // lost. Warm-ups are rows with 0 sets and their number in the last column, so a
 // sum of sets × reps × weight leaves them out, and a version of the app that
 // doesn't know the column refuses the row instead of counting it. Weight is always in kg, as stored, whatever unit the app displays.
 import { effortField } from "./effort.js"
+import { getLanguage } from "./i18n.js"
 import { isWarmup, setsIn } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 
@@ -27,11 +29,12 @@ const FORMULA_START = /^[=+\-@\t\r]/
 export function escapeCsvField(value, { text = true } = {}) {
   let s = value == null ? "" : String(value)
   if (text && FORMULA_START.test(s)) s = `'${s}`
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  return /[",;\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-// A number cell: finite numbers as they are (dot as decimal separator),
-// anything else empty.
+const SEPARATORS = { cs: { field: ";", decimal: "," }, en: { field: ",", decimal: "." } }
+
+// A number cell: finite numbers with a dot, anything else empty.
 function numberField(value) {
   if (value === "" || value == null) return ""
   const n = Number(value)
@@ -59,17 +62,19 @@ function workoutRows(workout) {
 // Columns 3–5 (sets, reps, weight) 7 (warm-up sets) and 8 (effort) are numbers; the rest is text.
 const NUMBER_COLUMNS = new Set([3, 4, 5, 7, 8])
 
-export function workoutsToCsv(workouts) {
+// language: whose spreadsheet it is for. The import reads both.
+export function workoutsToCsv(workouts, { language = getLanguage() } = {}) {
+  const { field, decimal } = SEPARATORS[language]
   // Oldest first; workouts without a valid date go last, in their original order.
   const sorted = [...(workouts || [])].sort((a, b) => {
     const da = parseLocalDate(a?.date) ? a.date : "￿"
     const db = parseLocalDate(b?.date) ? b.date : "￿"
     return da < db ? -1 : da > db ? 1 : 0
   })
-  const lines = [[...CSV_COLUMNS, WARMUP_COLUMN, EFFORT_COLUMN].join(",")]
+  const lines = [[...CSV_COLUMNS, WARMUP_COLUMN, EFFORT_COLUMN].join(field)]
   for (const workout of sorted) {
     for (const row of workoutRows(workout)) {
-      lines.push(row.map((cell, i) => (NUMBER_COLUMNS.has(i) ? cell : escapeCsvField(cell))).join(","))
+      lines.push(row.map((cell, i) => (NUMBER_COLUMNS.has(i) ? cell.replace(".", decimal) : escapeCsvField(cell))).join(field))
     }
   }
   return lines.join("\r\n") + "\r\n"
