@@ -6,6 +6,7 @@
 // fake instead of a real Supabase project.
 import { groupExercises, workingSets } from "./setLog.js"
 import { supersetField, supersetsOf } from "./supersets.js"
+import { timedField } from "./timed.js"
 import { workingEntries } from "./warmups.js"
 import { WORKOUT_TYPES } from "./workoutTypes.js"
 import { getLanguage, t } from "./i18n.js"
@@ -29,6 +30,7 @@ export function normalizeTemplate(row) {
       sets: positiveInt(ex?.sets),
       reps: positiveInt(ex?.reps),
       weight: weightKg(ex?.weight),
+      ...timedField(ex),
       ...supersetField(ex),
     }))
     .filter((ex) => ex.name)

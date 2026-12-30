@@ -6,6 +6,7 @@ import { KG_PER_LB, fromDisplayWeight } from "./preferences.js"
 import { WEIGHT_STEP } from "./progression.js"
 import { workingSets } from "./setLog.js"
 import { parseLocalDate } from "./stats.js"
+import { isTimed, timedField } from "./timed.js"
 import { workingEntries } from "./warmups.js"
 
 const ATTEMPTS = 4 // sessions in a row that weren't better
@@ -17,7 +18,7 @@ const ROUNDING = 0.01 // a weight in lb is stored to 0.01 kg: 180 lb is a little
 const MORE_WORK = 1.01 // so that a weight rounded to 0.1 kg isn't progress
 
 const daysBetween = (from, to) => Math.round((to - from) / 86_400_000)
-const sameSet = (a, b) => a.reps === b.reps && a.weight === b.weight
+const sameSet = (a, b) => a.reps === b.reps && a.weight === b.weight && isTimed(a) === isTimed(b)
 // Repetitions alone where there is no weight.
 const workOf = (entries) => workingEntries(entries).reduce((sum, ex) => sum + ex.sets * ex.reps * (Number(ex.weight) || 1), 0)
 
@@ -60,11 +61,11 @@ export function liftProgress(sessions, { on }) {
 }
 
 // From the working sets of the last session (workingSets in lib/setLog.js).
-export function lighterWorkout({ sets, reps, weight }, units) {
+export function lighterWorkout({ sets, reps, weight, timed }, units) {
   const step = WEIGHT_STEP[units] ?? WEIGHT_STEP.metric
   const target = weight * LIGHTER
   // Not through toDisplayWeight(): 2.475 rounded to 2.5 wouldn't be lighter enough. A weight in lb is stored to 0.01 kg.
   const shown = units === "imperial" ? target / KG_PER_LB : target
   const onPlates = fromDisplayWeight(Math.floor(shown / step + 0.005) * step, units)
-  return { sets: Math.min(sets, Math.max(2, sets - 1)), reps, weight: onPlates > 0 ? onPlates : target }
+  return { sets: Math.min(sets, Math.max(2, sets - 1)), reps, weight: onPlates > 0 ? onPlates : target, ...timedField({ timed }) }
 }

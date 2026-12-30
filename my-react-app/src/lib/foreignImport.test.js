@@ -82,7 +82,7 @@ describe("Strong files", () => {
     const result = csvToWorkouts(file, { weightUnit: "kg" })
     assert.deepEqual(result.errors, [])
     assert.equal(result.format, "strong")
-    assert.deepEqual(result.skipped, { noReps: 2, restTimer: 1, assisted: 1, workouts: 1 })
+    assert.deepEqual(result.skipped, { noReps: 1, restTimer: 1, assisted: 1, workouts: 1 })
     assert.deepEqual(result.workouts, [
       {
         date: "2025-11-22",
@@ -99,6 +99,7 @@ describe("Strong files", () => {
           { name: "Bench Press (Barbell)", sets: 2, reps: 6, weight: 80, rpe: 8 },
           { name: "Bench Press (Barbell)", sets: 1, reps: 5, weight: 80, rpe: 9 },
           { name: "Dips", sets: 1, reps: 12, weight: 0 },
+          { name: "Plank", sets: 1, reps: 60, weight: 0, timed: true },
         ],
       },
     ])

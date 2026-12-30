@@ -35,6 +35,7 @@ const LIFTS = {
     { name: "Squat (Barbell Back)", sets: 4, reps: 5, from: 75, to: 120, heavy: true, warmups: [[10, 20], [5, 50], [3, 75]] },
     { name: "Romanian Deadlift", sets: 3, reps: 8, from: 60, to: 97.5, steady: true },
     { name: "Standing Calf Raise", sets: 4, reps: 12, from: 40, to: 80, steady: true },
+    { name: "Plank", sets: 3, reps: 30, from: 0, to: 0, timed: true },
   ],
 }
 
@@ -77,6 +78,7 @@ const weightIn = (lift, week, part = 1) =>
 
 // The entries of one lift in week `week` (0 is the oldest).
 function entriesOf(lift, week, random) {
+  if (lift.timed) return [{ name: lift.name, sets: lift.sets, reps: lift.reps + 5 * Math.floor(week / 2), weight: 0, timed: true }]
   const lighter = LIGHTER.includes(week)
   const stuck = week > lift.stuckFrom
   const reached = stuck ? lift.stuckFrom : week

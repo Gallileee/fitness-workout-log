@@ -809,9 +809,9 @@ function skippedSummary(skipped) {
     parts.push(
       plural(
         skipped.noReps,
-        "{n} série bez opakování (kardio, výdrž)",
-        "{n} série bez opakování (kardio, výdrž)",
-        "{n} sérií bez opakování (kardio, výdrž)",
+        "{n} série bez opakování (kardio)",
+        "{n} série bez opakování (kardio)",
+        "{n} sérií bez opakování (kardio)",
       ),
     )
   }

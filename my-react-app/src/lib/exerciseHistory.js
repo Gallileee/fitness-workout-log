@@ -3,6 +3,7 @@
 // like personal records. Pure functions, tested with Vitest.
 import { SAME_WEIGHT, topRecord } from "./records.js"
 import { parseLocalDate } from "./stats.js"
+import { isTimed, timedField } from "./timed.js"
 import { workingEntries } from "./warmups.js"
 
 const keyOf = (name) => String(name ?? "").trim().toLowerCase()
@@ -29,16 +30,20 @@ export function exerciseSessions(workouts, exerciseName, records) {
 }
 
 // The sets no other set beats: [{ reps, weight, date }], heaviest first. A set is left out when another had at
-// least as many repetitions with at least the same weight. A tie stays with the earlier day.
-export function bestSets(sessions) {
+// least as many repetitions with at least the same weight. A tie stays with the earlier day. Timed sets are
+// compared only with each other and come last.
+export const bestSets = (sessions) => [...bestOf(sessions, false), ...bestOf(sessions, true)]
+
+function bestOf(sessions, timed) {
   const heaviest = new Map() // repetitions -> the heaviest set with exactly that many
   for (const { date, entries } of [...sessions].reverse()) {
     for (const ex of workingEntries(entries)) {
+      if (isTimed(ex) !== timed) continue
       const reps = Number(ex.reps)
       const weight = Math.max(0, Number(ex.weight) || 0)
       if (!(Number(ex.sets) >= 1 && Number.isInteger(reps) && reps >= 1)) continue
       const held = heaviest.get(reps)
-      if (!held || weight - held.weight > SAME_WEIGHT) heaviest.set(reps, { reps, weight, date })
+      if (!held || weight - held.weight > SAME_WEIGHT) heaviest.set(reps, { reps, weight, date, ...timedField(ex) })
     }
   }
   // From the most repetitions down, only a heavier weight is worth a row.

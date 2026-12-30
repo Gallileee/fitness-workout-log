@@ -3,6 +3,23 @@ import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import WorkoutForm from "./WorkoutForm"
 
+test("a plank starts in seconds without a weight, and the next exercise in repetitions with one", async () => {
+  const { user } = setup({ initialType: "core" })
+  await user.selectOptions(screen.getByLabelText("Cvik"), "Plank")
+  expect([screen.getByLabelText("Čas (s)").value, screen.getByLabelText("Váha (kg)").value]).toEqual(["30", "0"])
+  await user.selectOptions(screen.getByLabelText("Cvik"), "Hanging Leg Raise")
+  expect([screen.getByLabelText("Opakování").value, screen.getByLabelText("Váha (kg)").value]).toEqual(["10", "60"])
+})
+
+test("a time over an hour isn't one", async () => {
+  const { user } = setup({ initialType: "core" })
+  await user.selectOptions(screen.getByLabelText("Cvik"), "Plank")
+  await user.clear(screen.getByLabelText("Čas (s)"))
+  await user.type(screen.getByLabelText("Čas (s)"), "3601")
+  await user.click(screen.getByRole("button", { name: "Přidat cvik" }))
+  expect(screen.getByText("Čas musí být celé číslo od 1 do 3600 sekund.")).toBeTruthy()
+})
+
 function setup(props = {}) {
   const onSave = vi.fn()
   const user = userEvent.setup()

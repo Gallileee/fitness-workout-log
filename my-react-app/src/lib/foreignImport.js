@@ -16,8 +16,9 @@
 // - The effort (RPE) is kept where it is one (effort.js), else left out: neither app asks for it.
 // - Warm-up sets are kept as warm-ups (warmups.js), which count for nothing.
 // - Hevy's supersets are kept (supersets.js); Strong's file doesn't have them.
-// - Skipped, and counted for the preview: sets without reps
-//   (cardio, planks and other timed sets), Strong's "Rest Timer" rows and sets
+// - A set with a time and neither repetitions nor a distance is a timed one (timed.js), up to MAX_HOLD: a longer
+//   one is a treadmill.
+// - Skipped, and counted for the preview: other sets without reps (cardio), Strong's "Rest Timer" rows and sets
 //   with a negative weight (assisted exercises). A workout left with no
 //   exercises is skipped too.
 // - The workout type is guessed from its name (Push Day → push, Upper A →
@@ -25,6 +26,7 @@
 import { fromDisplayWeight } from "./preferences.js"
 import { effortField, parseRpe } from "./effort.js"
 import { supersetField } from "./supersets.js"
+import { timedField } from "./timed.js"
 import { setFields } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 import { t } from "./i18n.js"
@@ -37,6 +39,8 @@ const COLUMNS = {
     set: "set order",
     reps: "reps",
     weight: "weight",
+    seconds: "seconds",
+    distance: "distance",
     notes: "workout notes",
     setType: "set type",
     rpe: "rpe",
@@ -49,6 +53,8 @@ const COLUMNS = {
     reps: "reps",
     weightKg: "weight_kg",
     weightLbs: "weight_lbs",
+    seconds: "duration_seconds",
+    distance: "distance_km",
     notes: "description",
     setType: "set_type",
     rpe: "rpe",
@@ -123,6 +129,8 @@ function isWarmupRow(setOrder, setType) {
   return setOrder.trim().toUpperCase() === "W" || ["warm up", "warm-up", "warmup", "2"].includes(type)
 }
 
+const MAX_HOLD = 600 // seconds
+
 // rows: [{ line, fields }] with the header first, as parseCsv returns them.
 // weightUnit: "kg" or "lb", for Strong, whose file doesn't say (Hevy names the
 // unit in its column). Returns { workouts, errors, skipped }.
@@ -181,9 +189,11 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
     if (!workout.sets.has(name)) workout.sets.set(name, [])
     if (!workout.supersets.get(name)) workout.supersets.set(name, get(fields, "superset"))
 
-    if (reps <= 0) skipped.noReps++
+    const seconds = Math.round(number(get(fields, "seconds")) ?? 0)
+    const timed = reps === 0 && seconds >= 1 && seconds <= MAX_HOLD && number(get(fields, "distance")) === 0
+    if (reps <= 0 && !timed) skipped.noReps++
     else if (weight < 0) skipped.assisted++
-    else workout.sets.get(name).push({ reps, weight, warmup: isWarmupRow(setOrder, get(fields, "setType")), rpe: parseRpe(get(fields, "rpe")) ?? undefined })
+    else workout.sets.get(name).push({ reps: timed ? seconds : reps, timed, weight, warmup: isWarmupRow(setOrder, get(fields, "setType")), rpe: parseRpe(get(fields, "rpe")) ?? undefined })
   }
 
   const workouts = []
@@ -193,11 +203,11 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
       const runs = []
       for (const set of sets) {
         const last = runs.at(-1)
-        if (last && last.reps === set.reps && last.weight === set.weight && last.warmup === set.warmup && last.rpe === set.rpe) last.count++
+        if (last && last.reps === set.reps && last.timed === set.timed && last.weight === set.weight && last.warmup === set.warmup && last.rpe === set.rpe) last.count++
         else runs.push({ ...set, count: 1 })
       }
-      for (const { count, warmup, reps, weight, rpe } of runs) {
-        exercises.push({ name, ...setFields(count, warmup), reps, weight, ...(!warmup && effortField(rpe)), ...supersetField({ superset: w.supersets.get(name) }) })
+      for (const { count, warmup, reps, timed, weight, rpe } of runs) {
+        exercises.push({ name, ...setFields(count, warmup), reps, weight, ...timedField({ timed }), ...(!warmup && effortField(rpe)), ...supersetField({ superset: w.supersets.get(name) }) })
       }
     }
     if (!exercises.length) {

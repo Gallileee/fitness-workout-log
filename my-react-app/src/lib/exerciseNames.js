@@ -11,6 +11,7 @@
 // matches one with it ("Lat Pulldown (Cable)" = "Lat Pulldown"). A match is
 // only made when exactly one known name fits; anything else is left to the
 // owner in the import preview.
+import { isTimed } from "./timed.js"
 import { exercises as builtIn } from "../data/exercises.js"
 import { isWarmup, setFields, setsIn } from "./warmups.js"
 
@@ -113,7 +114,7 @@ export function renameExercises(imported, map) {
     for (const ex of w.exercises) {
       const name = map[ex.name] || ex.name
       const last = exercises.at(-1)
-      if (last && last.name === name && last.reps === ex.reps && last.weight === ex.weight && isWarmup(last) === isWarmup(ex)) {
+      if (last && last.name === name && last.reps === ex.reps && last.weight === ex.weight && isTimed(last) === isTimed(ex) && isWarmup(last) === isWarmup(ex)) {
         Object.assign(last, setFields(setsIn(last) + setsIn(ex), isWarmup(ex)))
       } else {
         exercises.push({ ...ex, name })

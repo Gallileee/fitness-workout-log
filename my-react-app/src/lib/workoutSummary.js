@@ -6,6 +6,7 @@ import { goalFor, isReached } from "./goals.js"
 import { bestLifts, standingRecords } from "./records.js"
 import { groupExercises, setCount } from "./setLog.js"
 import { parseLocalDate, workoutVolume } from "./stats.js"
+import { isTimed } from "./timed.js"
 import { workingEntries } from "./warmups.js"
 
 const keyOf = (name) => String(name ?? "").trim().toLowerCase()
@@ -13,15 +14,18 @@ const SAME = 0.005 // half a percent: weights are rounded to 0.1 kg
 
 // How strong the best set was, by the same formula as the 1RM estimate, but without its limit of repetitions: only two
 // workouts of one exercise are compared. Repetitions where there is no weight. The weight isn't compared with none.
+// Nor is a time with repetitions.
 function strength(entries) {
-  const sets = workingEntries(entries).filter((ex) => Number(ex.sets) >= 1 && Number(ex.reps) >= 1)
+  const all = workingEntries(entries).filter((ex) => Number(ex.sets) >= 1 && Number(ex.reps) >= 1)
+  const timed = all.length > 0 && all.every(isTimed)
+  const sets = all.filter((ex) => isTimed(ex) === timed)
   const weighted = sets.filter((ex) => Number(ex.weight) > 0)
-  if (weighted.length) return { weighted: true, value: Math.max(...weighted.map((ex) => ex.weight * (Number(ex.reps) === 1 ? 1 : 1 + ex.reps / 30))) }
-  return sets.length ? { weighted: false, value: Math.max(...sets.map((ex) => Number(ex.reps))) } : null
+  if (weighted.length) return { timed, weighted: true, value: Math.max(...weighted.map((ex) => ex.weight * (Number(ex.reps) === 1 ? 1 : 1 + ex.reps / 30))) }
+  return sets.length ? { timed, weighted: false, value: Math.max(...sets.map((ex) => Number(ex.reps))) } : null
 }
 
 function compare(now, before) {
-  if (!now || !before || now.weighted !== before.weighted) return null
+  if (!now || !before || now.weighted !== before.weighted || now.timed !== before.timed) return null
   const change = now.value / before.value - 1
   return change > SAME ? "up" : change < -SAME ? "down" : "same"
 }

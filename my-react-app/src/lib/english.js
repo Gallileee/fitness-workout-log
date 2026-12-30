@@ -496,7 +496,7 @@ export default {
   "Volby si zapamatuje pro příští import.": "It will remember your choices for the next import.",
   "Uložit „{name}“ jako": "Save “{name}” as",
   "Nový cvik (ponechat název)": "New exercise (keep the name)",
-  "{n} série bez opakování (kardio, výdrž)": ["{n} set without reps (cardio, holds)", "{n} sets without reps (cardio, holds)"],
+  "{n} série bez opakování (kardio)": ["{n} set without reps (cardio)", "{n} sets without reps (cardio)"],
   "{n} série s asistencí": ["{n} assisted set", "{n} assisted sets"],
   "{n} záznam pauzy": ["{n} rest timer row", "{n} rest timer rows"],
   "{n} trénink bez silových cviků": ["{n} workout without strength exercises", "{n} workouts without strength exercises"],
@@ -662,6 +662,17 @@ export default {
   "Zahodit trénink? Je jen v tomhle prohlížeči. Nejde to vrátit.": "Discard the workout? It is only in this browser. This can't be undone.",
   "Smazat celý trénink? Nejde to vrátit.": "Delete the whole workout? This can't be undone.",
   "Uloženo jako šablona „{name}“. Najdeš ji v novém tréninku.": "Saved as the template “{name}”. You will find it in a new workout.",
+
+  // Timed sets
+  "{n} s": "{n} s",
+  "+{n} s": "+{n} s",
+  "Čas": "Time",
+  "Čas (s)": "Time (s)",
+  "Na čas (výdrž)": "Timed (a hold)",
+  "Čas musí být celé číslo od 1 do {max} sekund.": "The time must be a whole number from 1 to {max} seconds.",
+  "Žádná jiná série neměla stejnou nebo vyšší váhu a zároveň aspoň takový čas.": "No other set had the same or a higher weight and at least as long a time.",
+  "sekundy musí být celé číslo od 0 do {max} (je „{value}“).": "seconds must be a whole number from 0 to {max} (it is “{value}”).",
+  "řádek má opakování i sekundy, nech jen jedno.": "the row has both reps and seconds, keep only one.",
 
   // Supersets
   "Superset": "Superset",

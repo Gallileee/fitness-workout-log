@@ -8,11 +8,13 @@ import ReservePicker from "./ReservePicker"
 import { inReserve, reserveOf, rpeOf } from "../lib/effort"
 import { formatNumber } from "../lib/format"
 import { hasLaterSets, setTitle } from "../lib/setLog"
+import { TIME_STEP, isTimed, repsText } from "../lib/timed"
 import { formatWeight, fromDisplayWeight, toDisplayWeight } from "../lib/preferences"
 import { t } from "../lib/i18n.js"
 
 // sets: [{ reps, weight (kg), warmup }]. done: how many are ticked off, or null when they aren't tracked.
-// limits: { sets, reps, weight } maximums; errors: { reps, weight } what to say when they aren't kept.
+// A timed set (lib/timed.js) has seconds in `reps`.
+// limits: { sets, reps, seconds, weight } maximums; errors: { reps, seconds, weight } what to say when they aren't kept.
 // onError(message): the open set has a value that can't be saved ("" when it is gone). onChange(index, { reps } | { weight } | { warmup } | { rpe }), onRepeat(index), onAdd(), onRemove(index).
 // onWarmUp(): puts proposed warm-ups before the sets; null when there are none to propose.
 function SetList({ name, sets, done, units, unit, weightStep, limits, errors, onError, onChange, onRepeat, onAdd, onRemove, onWarmUp }) {
@@ -24,8 +26,8 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
 
   // Has the text of the button in it ("8×80"), so that whoever controls the phone by voice can say what they see.
   const describe = (set, i) =>
-    `${setTitle(sets, i)}, ${name}: ${set.reps}` +
-    (set.weight > 0 ? `×${formatWeight(set.weight, units)}` : t(" opakování")) +
+    `${setTitle(sets, i)}, ${name}: ${repsText(set)}` +
+    (set.weight > 0 ? `×${formatWeight(set.weight, units)}` : isTimed(set) ? "" : t(" opakování")) +
     (reserveOf(set) !== null ? `, ${inReserve(reserveOf(set))}` : "") +
     (done !== null && i < done ? t(", hotová") : "")
 
@@ -59,7 +61,7 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
             onClick={() => setOpen(i === index ? null : i)}
           >
             <span>
-              {set.reps}
+              {repsText(set)}
               {set.weight > 0 && <span className="set-chip-weight">×{formatNumber(toDisplayWeight(set.weight, units), 1)}</span>}
             </span>
           </button>
@@ -113,7 +115,7 @@ function SetEditor({ id, title, label, set, units, unit, weightStep, limits, err
   // The set as it was when the focus came to the field.
   const before = useRef(set)
 
-  const message = wrong.reps ? errors.reps : wrong.weight ? errors.weight : ""
+  const message = wrong.reps ? (isTimed(set) ? errors.seconds : errors.reps) : wrong.weight ? errors.weight : ""
   const report = useRef(onError)
   useEffect(() => {
     report.current = onError
@@ -131,7 +133,7 @@ function SetEditor({ id, title, label, set, units, unit, weightStep, limits, err
   const changeReps = (value) => {
     setReps(value)
     const n = Number(value)
-    change("reps", value, value !== "" && Number.isInteger(n) && n >= 1 && n <= limits.reps, () => n)
+    change("reps", value, value !== "" && Number.isInteger(n) && n >= 1 && n <= (isTimed(set) ? limits.seconds : limits.reps), () => n)
   }
   const changeWeight = (value) => {
     setWeight(value)
@@ -151,7 +153,7 @@ function SetEditor({ id, title, label, set, units, unit, weightStep, limits, err
     <div id={id} className="set-editor" role="group" aria-label={label} onFocus={() => (before.current = set)} onBlur={leave} onKeyDown={handleKeyDown}>
       <div className="set-editor-title">{title}</div>
       <div className="form-row set-editor-fields">
-        <NumberStepper id={`${id}-reps`} label={t("Opakování")} value={reps} onChange={changeReps} min={1} />
+        <NumberStepper id={`${id}-reps`} label={isTimed(set) ? t("Čas (s)") : t("Opakování")} value={reps} onChange={changeReps} step={isTimed(set) ? TIME_STEP : 1} min={1} />
         <NumberStepper
           id={`${id}-weight`}
           label={t("Váha ({unit})", { unit })}
@@ -170,7 +172,7 @@ function SetEditor({ id, title, label, set, units, unit, weightStep, limits, err
         <input type="checkbox" checked={Boolean(set.warmup)} onChange={(e) => onChange({ warmup: e.target.checked })} />
         {t("Rozcvičovací série")}
       </label>
-      {!set.warmup && (
+      {!set.warmup && !isTimed(set) && (
         <ReservePicker
           title={t("Opakování v rezervě")}
           label={t("Opakování v rezervě, {name}", { name: label })}

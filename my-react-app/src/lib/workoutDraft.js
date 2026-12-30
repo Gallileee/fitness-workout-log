@@ -7,6 +7,7 @@ import { groupExercises, setCount } from "./setLog"
 import { isWarmup, setFields, setsIn } from "./warmups"
 import { WORKOUT_TYPES } from "./workoutTypes"
 import { effortField } from "./effort"
+import { MAX_SECONDS, isTimed, timedField } from "./timed"
 import { supersetField } from "./supersets"
 import { toIsoDate } from "./adherence"
 import { formatShortDate } from "./format"
@@ -45,13 +46,13 @@ function sanitizeExercises(list) {
     const sets = warmup ? setsIn(ex) : Number(ex.sets)
     const reps = Number(ex.reps)
     const weight = Number(ex.weight)
-    if (!name || !wholeInRange(sets, 1, MAX_SETS_REPS) || !wholeInRange(reps, 1, MAX_SETS_REPS)) continue
+    if (!name || !wholeInRange(sets, 1, MAX_SETS_REPS) || !wholeInRange(reps, 1, isTimed(ex) ? MAX_SECONDS : MAX_SETS_REPS)) continue
     if (!Number.isFinite(weight) || weight < 0 || weight > MAX_WEIGHT_KG) continue
     // The form keys its list by id, so ids must be there and distinct.
     let id = Number.isFinite(ex.id) || (typeof ex.id === "string" && ex.id) ? ex.id : null
     if (id === null || seen.has(id)) id = Date.now() + Math.random()
     seen.add(id)
-    out.push({ id, name, ...setFields(sets, warmup), reps, weight, ...(!warmup && effortField(ex.rpe)), ...supersetField(ex) })
+    out.push({ id, name, ...setFields(sets, warmup), reps, weight, ...timedField(ex), ...(!warmup && effortField(ex.rpe)), ...supersetField(ex) })
   }
   return out
 }
