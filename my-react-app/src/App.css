@@ -2139,6 +2139,15 @@ button.calendar-day[aria-pressed="true"] {
   overflow-wrap: anywhere;
 }
 
+.similar-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
 .move-exercise {
   display: flex;
 }

@@ -1,8 +1,7 @@
 // src/components/AddExercise.jsx
 // The part of the workout form that adds an exercise: which one, how many sets, and what helps to decide (LastTime.jsx).
 // What is typed here is nobody else's until it is added, so typing doesn't draw the rest of the form again.
-import { useId, useState } from "react"
-import { exercises as exercisesDb } from "../data/exercises.js"
+import { useId, useMemo, useRef, useState } from "react"
 import NumberStepper from "./NumberStepper"
 import Icon from "./Icon"
 import PlateLoad from "./PlateLoad"
@@ -16,7 +15,9 @@ import { WEIGHT_STEP } from "../lib/progression"
 import { defaultLoading, loadingFor } from "../lib/plates"
 import { t } from "../lib/i18n.js"
 import { exerciseError } from "../lib/exerciseFields"
+import { allExerciseNames, exerciseChoices, recognize } from "../lib/exerciseChoices"
 
+const DEFAULT_SETS = 3
 const DEFAULT_REPS = 10
 const DEFAULT_SECONDS = 30
 const DEFAULT_WEIGHT = { metric: 60, imperial: 135 }
@@ -51,8 +52,10 @@ function AddExercise({
 }) {
   const id = useId()
   const unit = weightUnit(units)
+  const { own, more } = useMemo(() => exerciseChoices(history, type), [history, type])
+  const allNames = useMemo(() => allExerciseNames(history), [history])
   const [exerciseName, setExerciseName] = useState("")
-  const [sets, setSets] = useState(3)
+  const [sets, setSets] = useState(DEFAULT_SETS)
   const [reps, setReps] = useState(DEFAULT_REPS) // or seconds
   const [timed, setTimed] = useState(false)
   const [weight, setWeight] = useState(DEFAULT_WEIGHT[units] ?? 60)
@@ -60,6 +63,8 @@ function AddExercise({
 
   const [useCustomExercise, setUseCustomExercise] = useState(false)
   const [customExerciseName, setCustomExerciseName] = useState("")
+
+  const filledFor = useRef("") // the typed name the numbers are already for
 
   // Ten repetitions aren't ten seconds. A hold is mostly without a weight.
   const switchTimed = (on) => {
@@ -69,10 +74,11 @@ function AddExercise({
   }
 
   const resetExerciseForm = () => {
+    filledFor.current = ""
     setExerciseName("")
     setCustomExerciseName("")
     setUseCustomExercise(false)
-    setSets(3)
+    setSets(DEFAULT_SETS)
     switchTimed(false)
   }
 
@@ -97,6 +103,7 @@ function AddExercise({
 
   // Last time's numbers when there are some, else the template's target.
   const fillInFor = (name) => {
+    filledFor.current = name
     const performance = findLast(name)
     if (performance) applyLast(performance)
     else if (templateEntryFor(name)) fillIn(templateEntryFor(name))
@@ -111,7 +118,8 @@ function AddExercise({
   const handleAddExercise = (e) => {
     e.preventDefault()
 
-    const finalName = useCustomExercise ? customExerciseName.trim() : exerciseName
+    const typedName = customExerciseName.trim()
+    const finalName = useCustomExercise ? (recognize(typedName, allNames).known ?? typedName) : exerciseName
     const message = exerciseError({ name: finalName, sets, reps, timed, weight, unit })
     onError(message)
     if (message) return
@@ -133,7 +141,26 @@ function AddExercise({
     } else resetExerciseForm()
   }
 
-  const filteredExercises = exercisesDb[type] || []
+  const offered = [...own, ...more.flatMap(({ names }) => names)]
+  const { similar } = useCustomExercise ? recognize(customExerciseName, allNames) : {}
+
+  const pickTyped = (name) => {
+    setCustomExerciseName(name)
+    if (filledFor.current !== name) fillInFor(name)
+  }
+  // The numbers come as soon as the name is a known one, and go when it becomes another ("Row", "Rowing"). Not when the
+  // field is left: what is under it would move away from the finger that is just pressing a button there.
+  const handleTyped = (name) => {
+    setCustomExerciseName(name)
+    const { known } = recognize(name, allNames)
+    if (known) {
+      if (filledFor.current !== known) fillInFor(known)
+    } else if (filledFor.current) {
+      filledFor.current = ""
+      setSets(DEFAULT_SETS)
+      switchTimed(isHeld(name))
+    } else if (isHeld(name) && !isHeld(customExerciseName) && !timed) switchTimed(true) // a box ticked by hand stays
+  }
 
   const templateEntry = currentName ? templateEntryFor(currentName) : null
   const chipNames = template ? [...new Set(template.exercises.map((ex) => ex.name))] : plannedExercises
@@ -144,7 +171,7 @@ function AddExercise({
   // custom name. Either way last time's numbers are filled in.
   const handlePlannedPick = (name) => {
     onError("")
-    if (filteredExercises.includes(name)) {
+    if (offered.includes(name)) {
       setUseCustomExercise(false)
       handleExerciseSelect(name)
       return
@@ -201,13 +228,11 @@ function AddExercise({
             id={`${id}-exercise`}
             className="input"
             type="text"
+            list={`${id}-names`}
+            autoComplete="off"
             placeholder={t("Např. Bulgarian split squat")}
             value={customExerciseName}
-            onChange={(e) => {
-              setCustomExerciseName(e.target.value)
-              // Only when the name says so: a box ticked by hand stays.
-              if (isHeld(e.target.value) && !isHeld(customExerciseName) && !timed) switchTimed(true)
-            }}
+            onChange={(e) => handleTyped(e.target.value)}
           />
         ) : (
           <select
@@ -217,12 +242,36 @@ function AddExercise({
             onChange={(e) => handleExerciseSelect(e.target.value)}
           >
             <option value="">{t("Vyber cvik…")}</option>
-            {filteredExercises.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
+            {own.length > 0 && (
+              <optgroup label={t("Tvoje cviky")}>
+                {own.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </optgroup>
+            )}
+            {more.map(({ label, names }) => (
+              <optgroup key={label} label={own.length > 0 ? t("Další: {type}", { type: label }) : label}>
+                {names.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </optgroup>
             ))}
           </select>
+        )}
+        {useCustomExercise && (
+          <datalist id={`${id}-names`}>
+            {allNames.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        )}
+        {similar && (
+          <p className="similar-name small" role="status">
+            <span>{t("Nemyslíš {name}? Historie pak zůstane pohromadě.", { name: similar })}</span>
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => pickTyped(similar)}>
+              {t("Použít")}
+            </button>
+          </p>
         )}
       </div>
 
