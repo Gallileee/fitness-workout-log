@@ -304,6 +304,16 @@ export default {
   "Rozcvička {number}": "Warm-up {number}",
   "Série": "Sets",
 
+  "v rezervě {reps}": "{reps} in reserve",
+  "na doraz": "to the limit",
+  "nevím": "not known",
+  "Opakování v rezervě": "Reps in reserve",
+  "Opakování v rezervě, {name}": "Reps in reserve, {name}",
+  "Kolik opakování ještě zbývalo?": "How many reps were left?",
+  "Kolik opakování ještě zbývalo v poslední sérii, {name}": "How many reps were left in the last set, {name}",
+  "minule v rezervě {reps} → přidej váhu": "{reps} in reserve last time → add weight",
+  "minule na doraz, zopakuj to": "that was the limit last time, do it again",
+
   // Settings
   "Olympijská": "Olympic",
   "Lehká": "Light",
@@ -461,6 +471,7 @@ export default {
   "V souboru nejsou žádné tréninky.": "There are no workouts in the file.",
   "datum musí být RRRR-MM-DD (je „{date}“).": "the date must be YYYY-MM-DD (it is “{date}”).",
   "neznámý typ tréninku „{type}“.": "unknown workout type “{type}”.",
+  "rpe musí být číslo od 1 do 10 po polovinách (je „{value}“).": "rpe must be a number from 1 to 10 in halves (it is “{value}”).",
   "Řádek {line}": "Line {line}",
   "… a {n} další chyba.": ["… and {n} more error.", "… and {n} more errors."],
   "datum tréninku „{rawDate}“ neumím přečíst.": "the workout's date “{rawDate}” can't be read.",

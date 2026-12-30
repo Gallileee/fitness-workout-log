@@ -4,6 +4,8 @@
 import { useEffect, useId, useRef, useState } from "react"
 import Icon from "./Icon"
 import NumberStepper from "./NumberStepper"
+import ReservePicker from "./ReservePicker"
+import { inReserve, reserveOf, rpeOf } from "../lib/effort"
 import { formatNumber } from "../lib/format"
 import { hasLaterSets, setTitle } from "../lib/setLog"
 import { formatWeight, fromDisplayWeight, toDisplayWeight } from "../lib/preferences"
@@ -11,7 +13,7 @@ import { t } from "../lib/i18n.js"
 
 // sets: [{ reps, weight (kg), warmup }]. done: how many are ticked off, or null when they aren't tracked.
 // limits: { sets, reps, weight } maximums; errors: { reps, weight } what to say when they aren't kept.
-// onError(message): the open set has a value that can't be saved ("" when it is gone). onChange(index, { reps } | { weight } | { warmup }), onRepeat(index), onAdd(), onRemove(index).
+// onError(message): the open set has a value that can't be saved ("" when it is gone). onChange(index, { reps } | { weight } | { warmup } | { rpe }), onRepeat(index), onAdd(), onRemove(index).
 // onWarmUp(): puts proposed warm-ups before the sets; null when there are none to propose.
 function SetList({ name, sets, done, units, unit, weightStep, limits, errors, onError, onChange, onRepeat, onAdd, onRemove, onWarmUp }) {
   const id = useId()
@@ -24,6 +26,7 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
   const describe = (set, i) =>
     `${setTitle(sets, i)}, ${name}: ${set.reps}` +
     (set.weight > 0 ? `×${formatWeight(set.weight, units)}` : t(" opakování")) +
+    (reserveOf(set) !== null ? `, ${inReserve(reserveOf(set))}` : "") +
     (done !== null && i < done ? t(", hotová") : "")
 
   const remove = () => {
@@ -167,6 +170,14 @@ function SetEditor({ id, title, label, set, units, unit, weightStep, limits, err
         <input type="checkbox" checked={Boolean(set.warmup)} onChange={(e) => onChange({ warmup: e.target.checked })} />
         {t("Rozcvičovací série")}
       </label>
+      {!set.warmup && (
+        <ReservePicker
+          title={t("Opakování v rezervě")}
+          label={t("Opakování v rezervě, {name}", { name: label })}
+          value={reserveOf(set)}
+          onChange={(reserve) => onChange({ rpe: reserve === null ? undefined : rpeOf(reserve) })}
+        />
+      )}
       {(onRepeat || onRemove) && (
         <div className="set-editor-actions">
           {onRepeat && (

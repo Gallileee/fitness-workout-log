@@ -10,12 +10,14 @@
 // lost. Warm-ups are rows with 0 sets and their number in the last column, so a
 // sum of sets × reps × weight leaves them out, and a version of the app that
 // doesn't know the column refuses the row instead of counting it. Weight is always in kg, as stored, whatever unit the app displays.
+import { effortField } from "./effort.js"
 import { isWarmup, setsIn } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 
 // What a file to import must have; exports from before warm-ups end here.
 export const CSV_COLUMNS = ["date", "workout_type", "exercise", "sets", "reps", "weight_kg", "note"]
 export const WARMUP_COLUMN = "warmup_sets"
+export const EFFORT_COLUMN = "rpe" // lib/effort.js
 
 // A text cell starting with one of these is run as a formula by Excel,
 // LibreOffice and Google Sheets ("CSV injection", see OWASP). Exercise names
@@ -40,7 +42,7 @@ function workoutRows(workout) {
   const date = parseLocalDate(workout?.date) ? workout.date : ""
   const common = { date, type: workout?.type || "", note: workout?.note || "" }
   const exercises = (workout?.exercises || []).filter(Boolean)
-  if (!exercises.length) return [[common.date, common.type, "", "", "", "", common.note, ""]]
+  if (!exercises.length) return [[common.date, common.type, "", "", "", "", common.note, "", ""]]
   return exercises.map((ex) => [
     common.date,
     common.type,
@@ -50,11 +52,12 @@ function workoutRows(workout) {
     numberField(ex.weight),
     common.note,
     isWarmup(ex) ? numberField(setsIn(ex)) : "",
+    numberField(effortField(ex.rpe).rpe),
   ])
 }
 
-// Columns 3–5 (sets, reps, weight) and 7 (warm-up sets) are numbers; the rest is text.
-const NUMBER_COLUMNS = new Set([3, 4, 5, 7])
+// Columns 3–5 (sets, reps, weight) 7 (warm-up sets) and 8 (effort) are numbers; the rest is text.
+const NUMBER_COLUMNS = new Set([3, 4, 5, 7, 8])
 
 export function workoutsToCsv(workouts) {
   // Oldest first; workouts without a valid date go last, in their original order.
@@ -63,7 +66,7 @@ export function workoutsToCsv(workouts) {
     const db = parseLocalDate(b?.date) ? b.date : "￿"
     return da < db ? -1 : da > db ? 1 : 0
   })
-  const lines = [[...CSV_COLUMNS, WARMUP_COLUMN].join(",")]
+  const lines = [[...CSV_COLUMNS, WARMUP_COLUMN, EFFORT_COLUMN].join(",")]
   for (const workout of sorted) {
     for (const row of workoutRows(workout)) {
       lines.push(row.map((cell, i) => (NUMBER_COLUMNS.has(i) ? cell : escapeCsvField(cell))).join(","))

@@ -6,6 +6,7 @@ import NumberStepper from "./NumberStepper"
 import SetTracker from "./SetTracker"
 import SetList from "./SetList"
 import ExerciseSets from "./ExerciseSets"
+import ReservePicker from "./ReservePicker"
 import RestTimer from "./RestTimer"
 import Icon from "./Icon"
 import PlateLoad from "./PlateLoad"
@@ -29,6 +30,7 @@ import { isWarmup, setFields, setsIn } from "../lib/warmups"
 import { proposeWarmups } from "../lib/warmupPlan"
 import { beats, bestLifts, groupRecord, standingRecords } from "../lib/records"
 import { estimateOneRepMax, parseLocalDate } from "../lib/stats"
+import { reserveLabel, reserveOf, reserveText, rpeOf } from "../lib/effort"
 import { exerciseSessions } from "../lib/exerciseHistory"
 import { goalFor, goalText, isReached, reaches } from "../lib/goals"
 import { liftProgress, lighterWorkout } from "../lib/stall"
@@ -236,6 +238,8 @@ function WorkoutForm({
     bodyweight: t("+1 opakování"),
     stalled: t("{workouts} bez zlepšení, jednou zlehka", { workouts: workoutCount(progress.attempts) }),
     back: t("zpátky po lehčím tréninku"),
+    easy: t("minule v rezervě {reps} → přidej váhu", { reps: reserveLabel(working?.reserve ?? 0) }),
+    limit: t("minule na doraz, zopakuj to"),
   }[suggestion?.reason]
 
   const fillIn = (entry) => {
@@ -533,7 +537,7 @@ function WorkoutForm({
                 <p className="last-time-row">
                   <span>
                     <span className="last-time-label">{t("Minule ({date})", { date: formatWorkoutDate(last.date) })}:</span>{" "}
-                    {formatSets(last.entries, units)}
+                    {[formatSets(last.entries, units), reserveText(last.entries)].filter(Boolean).join(", ")}
                   </span>
                   <span className="last-time-actions">
                     {onOpenExercise && (
@@ -658,6 +662,7 @@ function WorkoutForm({
             <ul className="form-exercises">
               {groups.map((group) => {
                 const sets = setsOf(group.entries)
+                const lastWorking = sets.findLastIndex((set) => !set.warmup)
                 const warmups = warmupsFor(group)
                 return (
                 <li key={group.entries[0].id}>
@@ -701,6 +706,15 @@ function WorkoutForm({
                       done={doneOf(group)}
                       next={doneOf(group) < sets.length ? setTitle(sets, doneOf(group)) : ""}
                       onChange={(count) => handleDoneChange(group, count)}
+                    />
+                  )}
+                  {/* The last set tells the most, and right after it is when one knows. */}
+                  {tracksSets && lastWorking >= 0 && doneOf(group) >= sets.length && hasSetButtons(group.entries) && (
+                    <ReservePicker
+                      title={t("Kolik opakování ještě zbývalo?")}
+                      label={t("Kolik opakování ještě zbývalo v poslední sérii, {name}", { name: group.name })}
+                      value={reserveOf(sets[lastWorking])}
+                      onChange={(reserve) => updateSets(group, changeSet, lastWorking, { rpe: reserve === null ? undefined : rpeOf(reserve) })}
                     />
                   )}
                 </li>

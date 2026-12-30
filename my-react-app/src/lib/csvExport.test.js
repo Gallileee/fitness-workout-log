@@ -2,7 +2,7 @@ import { test, describe } from "vitest"
 import assert from "node:assert/strict"
 import { escapeCsvField, workoutsToCsv, exportFileName, csvBlob } from "./csvExport.js"
 
-const HEADER = "date,workout_type,exercise,sets,reps,weight_kg,note,warmup_sets"
+const HEADER = "date,workout_type,exercise,sets,reps,weight_kg,note,warmup_sets,rpe"
 const lines = (csv) => csv.split("\r\n").slice(0, -1)
 
 describe("escapeCsvField", () => {
@@ -54,16 +54,16 @@ describe("workoutsToCsv", () => {
     ])
     assert.deepEqual(lines(csv), [
       HEADER,
-      "2026-10-27,pull,Pull-up,3,8,,,",
-      "2026-10-31,push,Bench Press,4,6,87.5,\"Těžké, ale dobré\",",
-      "2026-10-31,push,Dips,3,10,0,\"Těžké, ale dobré\",",
+      "2026-10-27,pull,Pull-up,3,8,,,,",
+      "2026-10-31,push,Bench Press,4,6,87.5,\"Těžké, ale dobré\",,",
+      "2026-10-31,push,Dips,3,10,0,\"Těžké, ale dobré\",,",
     ])
   })
 
   test("keeps a workout without exercises as one row", () => {
     assert.deepEqual(lines(workoutsToCsv([{ date: "2026-10-01", type: "core", note: "Jen strečink", exercises: [] }])), [
       HEADER,
-      "2026-10-01,core,,,,,Jen strečink,",
+      "2026-10-01,core,,,,,Jen strečink,,",
     ])
   })
 
@@ -72,14 +72,14 @@ describe("workoutsToCsv", () => {
       { date: "not a date", type: "legs", exercises: [{ name: "Squat", sets: "x", reps: 5, weight: Infinity }] },
       { date: "2026-10-02", type: null, exercises: [null, { name: "Plank" }] },
     ])
-    assert.deepEqual(lines(csv).slice(1), ["2026-10-02,,Plank,,,,,", ",legs,Squat,,5,,,"])
+    assert.deepEqual(lines(csv).slice(1), ["2026-10-02,,Plank,,,,,,", ",legs,Squat,,5,,,,"])
   })
 
   test("user-typed formulas in names and notes are neutralised", () => {
     const csv = workoutsToCsv([
       { date: "2026-10-03", type: "other", note: "=1+1", exercises: [{ name: "@evil", sets: 1, reps: 1, weight: 10 }] },
     ])
-    assert.equal(lines(csv)[1], "2026-10-03,other,'@evil,1,1,10,'=1+1,")
+    assert.equal(lines(csv)[1], "2026-10-03,other,'@evil,1,1,10,'=1+1,,")
   })
 })
 

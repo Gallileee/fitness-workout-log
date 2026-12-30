@@ -131,9 +131,9 @@ describe("CSV export", () => {
     expect(clicked).toEqual([{ href: "blob:export", download: expect.stringMatching(/^workouts-\d{4}-\d{2}-\d{2}\.csv$/) }])
     const text = (await blob.text()).replace(/^\ufeff/, "")
     expect(text.split("\r\n")).toEqual([
-      "date,workout_type,exercise,sets,reps,weight_kg,note,warmup_sets",
-      "2026-10-27,pull,Pull-up,3,8,0,,",
-      "2026-10-31,push,Bench Press,4,6,87.5,,",
+      "date,workout_type,exercise,sets,reps,weight_kg,note,warmup_sets,rpe",
+      "2026-10-27,pull,Pull-up,3,8,0,,,",
+      "2026-10-31,push,Bench Press,4,6,87.5,,,",
       "",
     ])
     await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:export"))

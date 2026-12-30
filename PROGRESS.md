@@ -1,5 +1,14 @@
 # Progress log
 
+## 2026-12-30 (61st run): repetitions in reserve
+
+- An entry of a workout can have `rpe` (`lib/effort.js`: 10 minus the repetitions left), as Strong and Hevy write it. It is in the `exercises`
+  JSON, so there is no migration. An entry stands for equal sets, so a set with its own effort becomes an entry of its own; everything that reads
+  entries already puts equal neighbours together again, and the import compares workouts without it.
+- `suggestProgression` has two more answers: `limit` (nothing left: the same again) and `easy` (three or more left, and by Epley at least one would be left with the
+  next weight). A test goes through all weights and repetitions: it never asks for more than the last set says is possible.
+- An older release open in another tab leaves `rpe` out when it changes or sends such a workout. Only the effort is lost.
+
 ## 2026-12-30 (60th run): a training calendar
 
 - `lib/calendar.js` and `TrainingCalendar.jsx`: under the plan on the desktop (the plan stays first), under the summary on a phone. As many weeks as fit.
