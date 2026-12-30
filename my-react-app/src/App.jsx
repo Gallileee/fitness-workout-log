@@ -3,95 +3,69 @@ import { useState, useEffect, useEffectEvent, useMemo, useRef, useCallback } fro
 import "./App.css"
 import WorkoutForm from "./components/WorkoutForm"
 import WorkoutList from "./components/WorkoutList"
-import WorkoutFilters from "./components/WorkoutFilters"
 import StatsSummary from "./components/StatsSummary"
 import PersonalRecords from "./components/PersonalRecords"
 import MuscleVolume from "./components/MuscleVolume"
-import DemoNote from "./components/DemoNote"
 import ExerciseHistory from "./components/ExerciseHistory"
 import ProgressChart from "./components/ProgressChart"
 import WeeklyPlan from "./components/WeeklyPlan"
 import PlanAdherence from "./components/PlanAdherence"
 import WorkoutSummary from "./components/WorkoutSummary"
 import TrainingCalendar from "./components/TrainingCalendar"
-import TodayCard from "./components/TodayCard"
-import RestTimerPanel from "./components/RestTimerPanel"
-import RestTimer from "./components/RestTimer"
 import Settings from "./components/Settings"
 import InstallOffer from "./components/InstallOffer"
 import Login from "./components/Login"
 import DesktopLayout from "./components/DesktopLayout"
 import MobileLayout from "./components/MobileLayout"
-import Icon from "./components/Icon"
-import { createDefaultWeeklyPlan } from "./lib/weeklyPlan"
-import {
-  loadWeeklyPlan,
-  loadPlanHistory,
-  saveWeeklyPlan,
-  createLatestSaver,
-} from "./lib/weeklyPlanStore"
 import { useToday } from "./lib/useToday"
 import { useAssignedMuscles } from "./lib/useAssignedMuscles"
 import { usePerExercise } from "./lib/usePerExercise"
 import { useWeeklyPlan } from "./lib/useWeeklyPlan"
+import { OFFLINE_FULL, OFFLINE_LIST, useWorkoutLog } from "./lib/useWorkoutLog"
 import { todaysWorkout } from "./lib/todaysWorkout"
-import { useRestTimer, restSecondsFromPreference, signalRestDone, DEFAULT_REST_SECONDS } from "./lib/restTimer"
+import { useRestTimer, restSecondsFromPreference, signalRestDone } from "./lib/restTimer"
 import { loadFontTheme } from "./lib/fonts"
 import { supabase } from "./supabaseClient"
 import { filterWorkouts, parseLocalDate, EMPTY_FILTERS } from "./lib/stats"
 import { DEMO_USER, isDemo } from "./lib/demoMode"
-import { browserStorage, loadPreferences, savePreferences, resolveLayout, platesKey, withExerciseMuscle, withExerciseRepRange, withPlateLoading } from "./lib/preferences"
+import {
+  browserStorage,
+  loadPreferences,
+  savePreferences,
+  resolveLayout,
+  platesKey,
+  withExerciseRepRange,
+  withPlateLoading,
+} from "./lib/preferences"
 import { useWakeLock } from "./lib/wakeLock"
 import { useWorkoutInProgress } from "./lib/workoutSession"
 import { useRestNotifications, showRestDoneNotification, closeRestNotifications } from "./lib/restNotification"
 import { useMediaQuery } from "./lib/useMediaQuery"
-import { loadTemplates, saveTemplate, deleteTemplate, templateFromWorkout, templateSaveName, withTemplate } from "./lib/templates"
-import { browserCopyIsFromAccount, createSerialQueue, saveExerciseMuscle, syncExerciseMuscles, withEdits } from "./lib/exerciseMusclesStore"
-import { exerciseKey } from "./lib/plates"
+import { saveTemplate, withTemplate } from "./lib/templates"
+import { browserCopyIsFromAccount } from "./lib/exerciseMusclesStore"
 import { loadDraft, saveDraft, clearDraft, sanitizeDraft, dayTimeText } from "./lib/workoutDraft"
-import {
-  changeTemplatesCopy,
-  changeWorkoutsCopy,
-  clearCopies,
-  loadHistoryCopy,
-  loadPlanCopy,
-  loadTemplatesCopy,
-  loadWorkoutsCopy,
-  saveHistoryCopy,
-  savePlanCopy,
-  saveTemplatesCopy,
-  saveWorkoutsCopy,
-} from "./lib/deviceCopy"
+import { clearCopies } from "./lib/deviceCopy"
 import { standingRecords } from "./lib/records"
 import { summarizeWorkout } from "./lib/workoutSummary"
-import { goalFor, goalStore, goalsKey, loadGoals, renameGoal, saveGoal } from "./lib/goals"
+import { goalFor, goalStore } from "./lib/goals"
 import { mergeSettings } from "./lib/settingsFile"
 import { exerciseNotes } from "./lib/exerciseNotes"
 import { planRename, renameInPreferences, renameInTemplates } from "./lib/renameExercise"
-import { addPending, isNetworkError, pendingKey, pendingText, refusedText } from "./lib/pendingWorkouts"
+import { isNetworkError, pendingText, refusedText } from "./lib/pendingWorkouts"
 import {
-  changesKey,
   changesText,
   conflictsText,
   forgetChanges,
   isQueued,
   queueChange,
-  readQueue,
   refusedChangesText,
   resolveConflict,
   sameVersion,
   undoChange,
   versionOf,
-  withQueue,
 } from "./lib/pendingChanges"
-import { applyChange, sendQueue } from "./lib/workoutSync"
-import { inOneTab } from "./lib/otherTabs"
-import { isSessionUnreachable, requireSession, signOut } from "./lib/session"
+import { isSessionUnreachable, signOut } from "./lib/session"
 import { useAppUpdate } from "./lib/appUpdate"
-import { formatSets, formatWarmups, groupExercises } from "./lib/setLog"
-import { formatWorkoutDate } from "./lib/format"
-import { workoutTypeLabel } from "./lib/workoutTypes"
-import { hasWarmups } from "./lib/warmups"
 import { useOnline } from "./lib/useOnline"
 import { useInstall, OFFER_AFTER_WORKOUTS } from "./lib/installApp"
 import { loadLastImport, saveLastImport, clearLastImport, presentImportIds, deleteWorkoutsByIds, sanitizeLastImport } from "./lib/lastImport"
@@ -102,7 +76,7 @@ const NARROW_VIEWPORT = "(max-width: 760px)"
 // The history list shows this many workouts, then "Zobrazit další".
 const WORKOUTS_PAGE_SIZE = 10
 
-const OFFLINE_LIST = msg("Nejde se připojit. Uložené tréninky se načtou, až bude signál. Nový trénink si můžeš zapsat i teď.")
+
 
 // The list comes from the copy in the browser (lib/deviceCopy.js), and why the account's isn't here.
 function copyText({ at, partial }, reason) {
@@ -112,50 +86,12 @@ function copyText({ at, partial }, reason) {
   return t("{reason}. Vidíš {from}.", { reason, from })
 }
 
-// What is known about a user's account before it answers: the copy from the last visit. `workouts` is
-// { rows, at, partial }: at null means they were never loaded.
-function openAccount(userId) {
-  const copy = userId ? loadWorkoutsCopy(browserStorage(), userId) : null
-  return {
-    userId,
-    workouts: { rows: copy?.workouts ?? [], at: copy?.at ?? null, partial: copy?.partial ?? false },
-    templates: (userId && loadTemplatesCopy(browserStorage(), userId)) || [],
-  }
-}
-
 // The user is gone from this device, and the copies of the account with them.
 function forgetUser() {
   browserStorage()?.removeItem("user")
   clearCopies(browserStorage())
 }
-const OFFLINE_FULL = msg("nejde se připojit a nevešel se ani do fronty v prohlížeči. Nech formulář otevřený a zkus to znovu, až se připojíš.")
 const SAVE_AGAIN = msg("První verze je uložená. Od té doby přibyly změny, ulož je taky.")
-// Why a change couldn't be queued (queueChange in lib/pendingChanges.js).
-const QUEUE_ERRORS = {
-  full: msg("ve frontě už čeká příliš mnoho změn, nejdřív se musí odeslat"),
-  storage: msg("změna musí počkat v prohlížeči, ale jeho úložiště je plné nebo vypnuté. Uvolni ho, nebo to zkus znovu s připojením"),
-  conflict: msg("nejdřív v seznamu vyber, která verze tréninku platí"),
-}
-
-// The account has another version, but the browser can't keep both for the lifter to choose.
-function unkeptConflictText(theirs, units) {
-  const advice = t("Obě verze nejde nechat vedle sebe, úložiště prohlížeče je plné nebo vypnuté")
-  if (!theirs) return t("trénink mezitím někdo jinde smazal, proto se nic neuložilo. {advice}.", { advice })
-  const exercises = groupExercises(theirs.exercises).map(({ name, entries }) => {
-    const warmups = formatWarmups(entries, units)
-    return [name, formatSets(entries, units), warmups && t("(rozcvička {warmups})", { warmups })].filter(Boolean).join(" ")
-  })
-  const version = [formatWorkoutDate(theirs.date), workoutTypeLabel(theirs.type), ...exercises, theirs.note].filter(Boolean).join(", ")
-  return t("trénink se mezitím jinde změnil, proto se nic nepřepsalo. V účtu je: {version}. {advice}. Seznam už ukazuje verzi z účtu, změny udělej v ní.", { version, advice })
-}
-
-// Puts the account's version of a workout into the loaded ones (null: it's not there).
-function withRow(rows, id, row) {
-  const same = (w) => String(w.id) === String(id)
-  if (!row) return rows.filter((w) => !same(w))
-  return rows.some(same) ? rows.map((w) => (same(w) ? row : w)) : [row, ...rows]
-}
-
 // The last signed-in user from localStorage, so a reload shows the dashboard
 // straight away. Read once when App mounts (not in an effect, which would render
 // the login screen first). Corrupt or blocked storage means "not signed in".
@@ -170,20 +106,9 @@ function loadStoredUser() {
 }
 
 function App() {
-  // The workouts and templates as they are in the account (or were, in the browser's copy), read
-  // again whenever the user changes. What waits in the browser is laid over the workouts below.
-  const [account, setAccount] = useState(() => ({ ...openAccount(null), userId: undefined }))
-  // Counts the rows written since: a load that started before one of them has old data.
-  const writesRef = useRef(0)
   const [editingId, setEditingId] = useState(null)
   // The version the open form started from.
   const [editedVersion, setEditedVersion] = useState(null)
-  const [loading, setLoading] = useState(false)
-  const [loadError, setLoadError] = useState("")
-  // Bumped to load again what failed to load: the workouts by "Zkusit znovu", all of them
-  // when the connection comes back.
-  const [loadAttempt, setLoadAttempt] = useState(0)
-  const [templatesAttempt, setTemplatesAttempt] = useState(0)
   const online = useOnline()
   const appUpdate = useAppUpdate()
   const install = useInstall()
@@ -197,18 +122,9 @@ function App() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState("")
   const [saveNote, setSaveNote] = useState("")
-  // Saves of a workout that haven't been answered: id -> { done, versions }, the versions being the
-  // one it started from and the ones sent since. A later change of the workout builds on them.
-  const savesRef = useRef(new Map())
   // The new workout in the form: { id, sent }. It keeps its id until it's saved, so another attempt
   // can't make a second row. sent: versions that may have arrived although an error came back.
   const newWorkoutRef = useRef({ id: null, sent: [] })
-  // New workouts, edits and deletions waiting in the browser (lib/pendingChanges.js), read again
-  // whenever the user changes, and sending them: { busy, error }.
-  const [queue, setQueue] = useState(() => readQueue(browserStorage(), user?.userId ?? null))
-  const [pendingSync, setPendingSync] = useState({ busy: false, error: "" })
-  // The user whose queue is being sent.
-  const syncingRef = useRef(null)
   // An unsaved new workout from the browser that the open form started from (lib/workoutDraft.js),
   // and a counter that remounts the form for each workout, also when the draft is thrown away.
   const [restoredDraft, setRestoredDraft] = useState(null)
@@ -228,9 +144,6 @@ function App() {
   const [workoutsView, setWorkoutsView] = useState("list")
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [statsSource, setStatsSource] = useState("all")
-  // Workout templates (lib/templates.js) are in `account`; templatesError when they couldn't be
-  // loaded, e.g. before the migration is run: the app works on without them.
-  const [templatesError, setTemplatesError] = useState("")
   // The last CSV import (lib/lastImport.js) of the signed-in user, kept in the browser:
   // { userId, record }, read again whenever the user changes.
   const [lastImportState, setLastImportState] = useState({ userId: null, record: null })
@@ -255,40 +168,13 @@ function App() {
   )
 
   const queueUserId = user?.userId ?? null
-  if (queue.userId !== queueUserId) setQueue(readQueue(browserStorage(), queueUserId))
-  if (account.userId !== queueUserId) {
-    setAccount(openAccount(queueUserId))
-  }
+  const log = useWorkoutLog(user, units)
+  const { account, listed, workouts, templates, loading, loadError, templatesError, queueState: pendingSync } = log
+  const { setRows, setTemplates, applyRow, refreshQueue, syncPending, changeWorkout, insertWorkout } = log
   const handleAssignMuscle = useAssignedMuscles(user, setPreferences)
   const weekly = useWeeklyPlan(user)
   const goals = usePerExercise(goalStore, queueUserId)
   const notes = usePerExercise(exerciseNotes, queueUserId)
-  const { rows } = account.workouts
-  const { templates } = account
-  // Changes that reached the account go into the state (unless another user has signed in since)
-  // and into the browser's copy.
-  const setRows = useCallback(
-    (update) => {
-      setAccount((prev) =>
-        prev.userId === queueUserId ? { ...prev, workouts: { ...prev.workouts, rows: update(prev.workouts.rows) } } : prev,
-      )
-      changeWorkoutsCopy(browserStorage(), queueUserId, update)
-    },
-    [queueUserId],
-  )
-  const setTemplates = useCallback(
-    (update) => {
-      setAccount((prev) => (prev.userId === queueUserId ? { ...prev, templates: update(prev.templates) } : prev))
-      changeTemplatesCopy(browserStorage(), queueUserId, update)
-    },
-    [queueUserId],
-  )
-  // Everything below goes through the whole log, so it is done again only when that changes: the cards
-  // are memoized, and rendering App (the timer, the form, a tab) must give them the same props.
-  const listed = useMemo(() => withQueue(rows, queue, queueUserId), [rows, queue, queueUserId])
-  // One waiting to be deleted is only in the list, so it can be taken back.
-  const workouts = useMemo(() => listed.filter((w) => w.change !== "delete"), [listed])
-
   const filteredWorkouts = useMemo(() => filterWorkouts(workouts, filters), [workouts, filters])
   const filtersActive = filters.type !== "all" || Boolean(filters.from || filters.to)
 
@@ -362,157 +248,11 @@ function App() {
     }
     setUser(null)
     restTimer.stop()
-    setPendingSync({ busy: false, error: "" })
-    setLoadError("")
-    setTemplatesError("")
     // Once the browser's copy of the assigned muscles mirrors an account, it goes with the user.
     if (browserCopyIsFromAccount(browserStorage())) setPreferences((p) => ({ ...p, exerciseMuscles: {} }))
     setPage("overview")
     forgetUser()
   }
-
-  const applyRow = useCallback((id, row) => {
-    writesRef.current += 1
-    setRows((prev) => withRow(prev, id, row))
-  }, [setRows])
-
-  const refreshQueue = useCallback(() => setQueue(readQueue(browserStorage(), queueUserId)), [queueUserId])
-
-  // Sends what waits in the browser (lib/workoutSync.js), one run at a time. A lost connection
-  // says nothing: the list still marks what is waiting.
-  const syncPending = useCallback(async () => {
-    if (!queueUserId || syncingRef.current === queueUserId) return
-    if (globalThis.navigator?.onLine === false) return
-    const waiting = readQueue(browserStorage(), queueUserId)
-    if (!waiting.added.length && !waiting.changes.some((c) => !c.conflict)) return
-    syncingRef.current = queueUserId
-    setPendingSync({ busy: true, error: "" })
-    let message = ""
-    try {
-      // Two tabs could send the same workout, and the slower one bring it back after it was deleted.
-      await inOneTab(`fitness.sync.${queueUserId}`, () =>
-        sendQueue(supabase, browserStorage(), queueUserId, { onRow: applyRow, onQueue: refreshQueue }),
-      )
-    } catch (err) {
-      if (!isNetworkError(err)) message = t("Nepovedlo se odeslat trénink: ") + (err?.message || t("neznámá chyba"))
-    }
-    // Another user has signed in and is sending theirs.
-    if (syncingRef.current !== queueUserId) return
-    syncingRef.current = null
-    refreshQueue()
-    setPendingSync({ busy: false, error: message })
-  }, [queueUserId, applyRow, refreshQueue])
-
-  // Send the queue whenever the connection comes back (and after the workouts load, above).
-  useEffect(() => {
-    window.addEventListener("online", syncPending)
-    return () => window.removeEventListener("online", syncPending)
-  }, [syncPending])
-
-  // Another tab changed the queue. What it sent is in the account now, so load that.
-  useEffect(() => {
-    const onStorage = (e) => {
-      if (!queueUserId || ![pendingKey(queueUserId), changesKey(queueUserId), null].includes(e.key)) return
-      const next = readQueue(browserStorage(), queueUserId)
-      const left = new Set([...next.added, ...next.changes].map((item) => String(item.id)))
-      setQueue(next)
-      if ([...queue.added, ...queue.changes].some((item) => !left.has(String(item.id)))) setLoadAttempt((n) => n + 1)
-    }
-    window.addEventListener("storage", onStorage)
-    return () => window.removeEventListener("storage", onStorage)
-  }, [queueUserId, queue])
-
-  // LOAD WORKOUTS
-  useEffect(() => {
-    if (!user) return
-    // A slow answer for an earlier user or attempt must not overwrite a newer one.
-    let cancelled = false
-
-    const fetchWorkouts = async () => {
-      try {
-        setLoading(true)
-        setLoadError("")
-        await requireSession(supabase, user.userId)
-        // Something was written while the answer was on its way: it may be out of date already.
-        for (let writes = -1; !cancelled && writes !== writesRef.current; ) {
-          writes = writesRef.current
-          const { data, error } = await supabase
-            .from("workouts")
-            .select("*")
-            .eq("user_id", user.userId)
-            .order("date", { ascending: false })
-
-          if (error) throw error
-          if (!cancelled && writes === writesRef.current) {
-            const at = new Date().toISOString()
-            const loaded = { rows: data || [], at, partial: false }
-            saveWorkoutsCopy(browserStorage(), user.userId, { workouts: loaded.rows, at })
-            setAccount((prev) => (prev.userId === user.userId ? { ...prev, workouts: loaded } : prev))
-          }
-        }
-        if (!cancelled) syncPending()
-      } catch (err) {
-        console.error("Chyba při načítání:", err)
-        if (!cancelled) setLoadError(isNetworkError(err) ? OFFLINE_LIST : t("Nepovedlo se načíst tréninky: ") + (err?.message || t("neznámá chyba")))
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    }
-
-    fetchWorkouts()
-    return () => {
-      cancelled = true
-    }
-  }, [user, loadAttempt, syncPending])
-
-  // LOAD TEMPLATES
-  useEffect(() => {
-    if (!user) return
-    let cancelled = false
-    requireSession(supabase, user.userId)
-      .then(() => loadTemplates(supabase, user.userId))
-      .then((list) => {
-        if (cancelled) return
-        setAccount((prev) => (prev.userId === user.userId ? { ...prev, templates: list } : prev))
-        saveTemplatesCopy(browserStorage(), user.userId, list)
-        setTemplatesError("")
-      })
-      .catch((err) => {
-        console.error("Chyba při načítání šablon:", err)
-        if (!cancelled) setTemplatesError(err?.message || t("neznámá chyba"))
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [user, templatesAttempt])
-
-  // Saves a workout as a template under `name` (replacing one with that name).
-  // Throws on failure; the list card shows the error.
-  const handleSaveTemplate = async (workout, name) => {
-    const template = templateFromWorkout(workout, templateSaveName(templates, name))
-    if (!template) {
-      throw new Error(hasWarmups(workout) ? t("trénink má jen rozcvičovací série a ty do šablony nepatří.") : t("Trénink nemá žádné cviky."))
-    }
-    const saved = await saveTemplate(supabase, user.userId, template)
-    setTemplates((prev) => withTemplate(prev, saved))
-    setTemplatesError("")
-    return saved
-  }
-
-  const handleDeleteTemplate = async (id) => {
-    await deleteTemplate(supabase, user.userId, id)
-    setTemplates((prev) => prev.filter((t) => t.id !== id))
-  }
-
-  // The connection is back: load what couldn't be loaded without it.
-  useEffect(() => {
-    const onOnline = () => {
-      if (loadError) setLoadAttempt((n) => n + 1)
-      if (templatesError) setTemplatesAttempt((n) => n + 1)
-    }
-    window.addEventListener("online", onOnline)
-    return () => window.removeEventListener("online", onOnline)
-  }, [loadError, templatesError])
 
   const resetEditing = () => {
     formRef.current += 1
@@ -580,83 +320,6 @@ function App() {
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
   }, [dialogOpen])
-
-  // Saves a version of a workout, or deletes it (next: null): straight in the account when nothing
-  // of it waits in the browser, else through the queue. `from` is the version the lifter saw (null: a
-  // new workout), `known` others from this device that may be in the account. Only those are
-  // replaced; when the account has another one, the list asks which to keep.
-  // Returns true once it is in the account, false when it waits. Throws when neither worked.
-  const changeWorkout = async (id, from, next, known = []) => {
-    const saves = savesRef.current
-    const earlier = saves.get(String(id))
-    const seen = earlier ? earlier.versions.at(-1) : versionOf(from)
-    const versions = [...known, ...(earlier?.versions ?? [])]
-    const work = async () => {
-      // The answer to the last save decides what this one replaces.
-      await earlier?.done.catch(() => {})
-      return writeWorkout(id, seen, versionOf(next), versions)
-    }
-    const save = { versions: [...versions, seen, versionOf(next)], done: work() }
-    saves.set(String(id), save)
-    try {
-      return await save.done
-    } finally {
-      if (saves.get(String(id)) === save) saves.delete(String(id))
-    }
-  }
-
-  const writeWorkout = async (id, from, next, known) => {
-    const storage = browserStorage()
-    const keep = ({ tried = false, conflict } = {}) => {
-      if (!from && !known.length && !conflict && !isQueued(storage, user.userId, id) && !hasWarmups(next)) {
-        if (!addPending(storage, user.userId, { id, ...next }, { unsent: !tried })) throw new Error(t(OFFLINE_FULL))
-      } else {
-        const problem = queueChange(storage, user.userId, { id, from, next, known, tried, conflict })
-        if (problem && conflict) {
-          applyRow(id, conflict.theirs)
-          throw new Error(unkeptConflictText(conflict.theirs, units))
-        }
-        if (problem) throw new Error(t(QUEUE_ERRORS[problem]))
-      }
-      refreshQueue()
-      return false
-    }
-    if (isQueued(storage, user.userId, id)) {
-      keep()
-      syncPending()
-      return false
-    }
-    // Known to be offline: don't wait for a request (or a new session) that can't come.
-    if (globalThis.navigator?.onLine === false) return keep()
-
-    let sent = false
-    let result
-    try {
-      await requireSession(supabase, user.userId)
-      sent = true
-      result = await applyChange(supabase, user.userId, { id, base: from, known, next })
-    } catch (err) {
-      // The request may have arrived even though its answer didn't.
-      if (isNetworkError(err)) return keep({ tried: sent })
-      throw err
-    }
-    if (result.conflict) return keep({ conflict: result.conflict })
-    applyRow(id, result.row)
-    return true
-  }
-
-  // Without crypto.randomUUID (plain http) the database makes the id, and the workout can't be queued.
-  const insertWorkout = async (version) => {
-    await requireSession(supabase, user.userId)
-    const { data, error } = await supabase
-      .from("workouts")
-      .insert({ user_id: user.userId, ...version })
-      .select()
-      .single()
-    if (error) throw error
-    applyRow(data.id, data)
-    return data.id
-  }
 
   // The draft of a workout that is saved now, unless something was typed into it since.
   const clearSavedDraft = (id, version, isLast) => {
@@ -750,7 +413,7 @@ function App() {
       const gone = new Set(deleted.map(String))
       forgetChanges(storage, user.userId, deleted)
       refreshQueue()
-      writesRef.current += 1
+      log.touch()
       setRows((prev) => prev.filter((w) => !gone.has(String(w.id))))
     }
   }
@@ -766,7 +429,7 @@ function App() {
     const { data, error } = await supabase.from("workouts").insert(payload).select()
     if (error) throw new Error(error.message)
     const saved = data || []
-    writesRef.current += 1
+    log.touch()
     setRows((prev) => [...saved, ...prev].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)))
     const record = saveLastImport(browserStorage(), user.userId, { fileName, ids: saved.map((w) => w.id) })
     // Even if the browser couldn't store it, this session can still undo the import.
@@ -819,8 +482,8 @@ function App() {
     const workout = workouts.find((w) => w.id === id)
     if (!workout || workout.conflict) return
     // The list has the account's version; one that is just being saved is newer.
-    const onItsWay = savesRef.current.get(String(id))
-    const version = onItsWay ? onItsWay.versions.at(-1) : versionOf(workout)
+    const onItsWay = log.versionOnItsWay(id)
+    const version = onItsWay === undefined ? versionOf(workout) : onItsWay // null: it is being deleted
     if (!version) return
     resetEditing()
     setFormRound((n) => n + 1)
@@ -972,7 +635,7 @@ function App() {
           <button
             className="btn btn-secondary btn-small"
             type="button"
-            onClick={() => setLoadAttempt((n) => n + 1)}
+            onClick={log.reload}
             disabled={loading}
           >
             {t("Zkusit znovu")}
@@ -1004,7 +667,7 @@ function App() {
         onUndo={handleUndoChange}
         onResolve={handleResolveConflict}
         templates={templates}
-        onSaveTemplate={handleSaveTemplate}
+        onSaveTemplate={log.addTemplate}
         onOpenExercise={setHistoryOf}
         emptyText={emptyText}
         pageSize={WORKOUTS_PAGE_SIZE}
@@ -1053,7 +716,7 @@ function App() {
       onUndoImport={handleUndoImport}
       templates={templates}
       templatesError={templatesError}
-      onDeleteTemplate={handleDeleteTemplate}
+      onDeleteTemplate={log.removeTemplate}
       wakeLockStatus={wakeLockStatus}
       workoutActive={workout.active}
       notifyStatus={restNotify.status}
