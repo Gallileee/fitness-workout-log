@@ -1,5 +1,10 @@
 # Progress log
 
+## 2026-12-30 (70th run): the order of exercises
+
+- `moveExercise` in `lib/setLog.js` and two buttons at each exercise in the form. Buttons and not dragging: with a sweaty thumb a scroll would become a drag, and the
+  buttons work with a keyboard too. The focus stays on the button that was pressed.
+
 ## 2026-12-30 (69th run): a random lifter
 
 - `e2e/randomLifter.spec.js` checks the whole way of a workout, from the form to the account. Over 1,200 random actions of a first version and 40 rounds of

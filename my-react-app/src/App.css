@@ -2139,6 +2139,14 @@ button.calendar-day[aria-pressed="true"] {
   overflow-wrap: anywhere;
 }
 
+.move-exercise {
+  display: flex;
+}
+
+.move-exercise .icon-btn:disabled {
+  opacity: 0.35;
+}
+
 .summary-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

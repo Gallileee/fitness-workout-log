@@ -19,6 +19,7 @@ import {
   changeSet,
   formatSets,
   groupExercises,
+  moveExercise,
   removeSet,
   repeatSet,
   setCount,
@@ -315,6 +316,14 @@ function WorkoutForm({
 
   const handleRemoveExercise = (group) => {
     setExercises((prev) => prev.filter((ex) => !group.entries.includes(ex)))
+  }
+
+  // A machine is taken, so another exercise comes first. The button moves with its exercise and keeps the focus; at the
+  // end of the list it can't go on, and the other one takes it.
+  const handleMove = (group, by, button) => {
+    setExercises((prev) => moveExercise(prev, group.start, by))
+    setDoneMessage(t("{name}: přesunuto na {place}. místo", { name: group.name, place: groups.indexOf(group) + by + 1 }))
+    requestAnimationFrame(() => (button.disabled ? (button.nextElementSibling ?? button.previousElementSibling) : button).focus())
   }
 
   // change: one of the functions of lib/setLog.js that change an exercise's sets.
@@ -672,7 +681,7 @@ function WorkoutForm({
             <p className="empty">{t("Zatím žádný cvik.")}</p>
           ) : (
             <ul className="form-exercises">
-              {groups.map((group) => {
+              {groups.map((group, place) => {
                 const sets = setsOf(group.entries)
                 const lastWorking = sets.findLastIndex((set) => !set.warmup)
                 const warmups = warmupsFor(group)
@@ -685,6 +694,22 @@ function WorkoutForm({
                     </div>
                     <ExerciseSets className="muted small" entries={group.entries} units={units} />
                   </div>
+                  {groups.length > 1 && (
+                    <span className="move-exercise">
+                    {[-1, 1].map((by) => (
+                      <button
+                        key={by}
+                        type="button"
+                        className="icon-btn"
+                        disabled={place + by < 0 || place + by >= groups.length}
+                        onClick={(e) => handleMove(group, by, e.currentTarget)}
+                        aria-label={by < 0 ? t("Posunout výš: {name}", { name: group.name }) : t("Posunout níž: {name}", { name: group.name })}
+                      >
+                        <Icon name={by < 0 ? "chevronUp" : "chevronDown"} size={18} />
+                      </button>
+                    ))}
+                    </span>
+                  )}
                   <button
                     type="button"
                     className="icon-btn icon-btn-danger"
