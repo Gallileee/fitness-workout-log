@@ -1,5 +1,13 @@
 # Progress log
 
+## 2026-12-30 (79th run): the rest of App.jsx in parts
+
+`App.jsx` from 866 lines to about 570, with nothing changed for the lifter and no test changed.
+
+- `lib/useWorkoutEditor.js`: the workout in the open form, its draft and saving it. `save` returns what was saved, and `App` shows the summary.
+- `lib/useUser.js`: who is signed in. `lib/useCsvImport.js`: saving a CSV file and taking the last import back.
+- Left in `App`: what is on the screen, renaming (it touches everything), and the cards.
+
 ## 2026-12-30 (78th run): choosing an exercise
 
 - `lib/exerciseChoices.js`: the list starts with the lifter's own exercises of that type, so a name of one's own is typed only once. *Full body* had an empty list; it has all types now.

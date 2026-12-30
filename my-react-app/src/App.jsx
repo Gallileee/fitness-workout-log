@@ -1,5 +1,5 @@
 // src/App.jsx
-import { useState, useEffect, useEffectEvent, useMemo, useRef, useCallback } from "react"
+import { useState, useEffect, useEffectEvent, useMemo, useCallback } from "react"
 import "./App.css"
 import WorkoutForm from "./components/WorkoutForm"
 import WorkoutList from "./components/WorkoutList"
@@ -21,62 +21,41 @@ import { useToday } from "./lib/useToday"
 import { useAssignedMuscles } from "./lib/useAssignedMuscles"
 import { usePerExercise } from "./lib/usePerExercise"
 import { useWeeklyPlan } from "./lib/useWeeklyPlan"
-import { OFFLINE_FULL, OFFLINE_LIST, useWorkoutLog } from "./lib/useWorkoutLog"
+import { OFFLINE_LIST, useWorkoutLog } from "./lib/useWorkoutLog"
 import { todaysWorkout } from "./lib/todaysWorkout"
 import { useRestTimer, restSecondsFromPreference, signalRestDone } from "./lib/restTimer"
 import { loadFontTheme } from "./lib/fonts"
 import { supabase } from "./supabaseClient"
 import { filterWorkouts, parseLocalDate, EMPTY_FILTERS } from "./lib/stats"
-import { DEMO_USER, isDemo } from "./lib/demoMode"
-import {
-  browserStorage,
-  loadPreferences,
-  savePreferences,
-  resolveLayout,
-  platesKey,
-  withExerciseRepRange,
-  withPlateLoading,
-} from "./lib/preferences"
+import { isDemo } from "./lib/demoMode"
+import { browserStorage, loadPreferences, savePreferences, resolveLayout, platesKey, withExerciseRepRange, withPlateLoading } from "./lib/preferences"
 import { useWakeLock } from "./lib/wakeLock"
 import { useWorkoutInProgress } from "./lib/workoutSession"
 import { useRestNotifications, showRestDoneNotification, closeRestNotifications } from "./lib/restNotification"
 import { useMediaQuery } from "./lib/useMediaQuery"
 import { saveTemplate, withTemplate } from "./lib/templates"
 import { browserCopyIsFromAccount } from "./lib/exerciseMusclesStore"
-import { loadDraft, saveDraft, clearDraft, sanitizeDraft, dayTimeText } from "./lib/workoutDraft"
-import { clearCopies } from "./lib/deviceCopy"
+import { dayTimeText } from "./lib/workoutDraft"
 import { standingRecords } from "./lib/records"
 import { summarizeWorkout } from "./lib/workoutSummary"
 import { goalFor, goalStore } from "./lib/goals"
 import { mergeSettings } from "./lib/settingsFile"
 import { exerciseNotes } from "./lib/exerciseNotes"
 import { planRename, renameInPreferences, renameInTemplates } from "./lib/renameExercise"
-import { isNetworkError, pendingText, refusedText } from "./lib/pendingWorkouts"
-import {
-  changesText,
-  conflictsText,
-  forgetChanges,
-  isQueued,
-  queueChange,
-  refusedChangesText,
-  resolveConflict,
-  sameVersion,
-  undoChange,
-  versionOf,
-} from "./lib/pendingChanges"
-import { isSessionUnreachable, signOut } from "./lib/session"
+import { pendingText, refusedText } from "./lib/pendingWorkouts"
+import { changesText, conflictsText, isQueued, refusedChangesText, resolveConflict, undoChange, versionOf } from "./lib/pendingChanges"
 import { useAppUpdate } from "./lib/appUpdate"
 import { useOnline } from "./lib/useOnline"
 import { useInstall, OFFER_AFTER_WORKOUTS } from "./lib/installApp"
-import { loadLastImport, saveLastImport, clearLastImport, presentImportIds, deleteWorkoutsByIds, sanitizeLastImport } from "./lib/lastImport"
-import { msg, t, useLanguage } from "./lib/i18n.js"
+import { t, useLanguage } from "./lib/i18n.js"
+import { useUser } from "./lib/useUser"
+import { useCsvImport } from "./lib/useCsvImport"
+import { useWorkoutEditor } from "./lib/useWorkoutEditor"
 
 // Below this width "auto" layout switches to the mobile layout.
 const NARROW_VIEWPORT = "(max-width: 760px)"
 // The history list shows this many workouts, then "Zobrazit další".
 const WORKOUTS_PAGE_SIZE = 10
-
-
 
 // The list comes from the copy in the browser (lib/deviceCopy.js), and why the account's isn't here.
 function copyText({ at, partial }, reason) {
@@ -86,55 +65,12 @@ function copyText({ at, partial }, reason) {
   return t("{reason}. Vidíš {from}.", { reason, from })
 }
 
-// The user is gone from this device, and the copies of the account with them.
-function forgetUser() {
-  browserStorage()?.removeItem("user")
-  clearCopies(browserStorage())
-}
-const SAVE_AGAIN = msg("První verze je uložená. Od té doby přibyly změny, ulož je taky.")
-// The last signed-in user from localStorage, so a reload shows the dashboard
-// straight away. Read once when App mounts (not in an effect, which would render
-// the login screen first). Corrupt or blocked storage means "not signed in".
-function loadStoredUser() {
-  if (isDemo()) return DEMO_USER
-  try {
-    const stored = browserStorage().getItem("user")
-    return stored ? JSON.parse(stored) : null
-  } catch {
-    return null
-  }
-}
-
 function App() {
-  const [editingId, setEditingId] = useState(null)
-  // The version the open form started from.
-  const [editedVersion, setEditedVersion] = useState(null)
+  const { user, login, logout, loggingOut } = useUser()
   const online = useOnline()
   const appUpdate = useAppUpdate()
   const install = useInstall()
-  const [loggingOut, setLoggingOut] = useState(false)
-  const [user, setUser] = useState(loadStoredUser)
 
-  const [currentDate, setCurrentDate] = useState("")
-  const [currentType, setCurrentType] = useState("push")
-  const [currentExercises, setCurrentExercises] = useState([])
-  const [currentNote, setCurrentNote] = useState("")
-  const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState("")
-  const [saveNote, setSaveNote] = useState("")
-  // The new workout in the form: { id, sent }. It keeps its id until it's saved, so another attempt
-  // can't make a second row. sent: versions that may have arrived although an error came back.
-  const newWorkoutRef = useRef({ id: null, sent: [] })
-  // An unsaved new workout from the browser that the open form started from (lib/workoutDraft.js),
-  // and a counter that remounts the form for each workout, also when the draft is thrown away.
-  const [restoredDraft, setRestoredDraft] = useState(null)
-  const [formRound, setFormRound] = useState(0)
-  const [focusForm, setFocusForm] = useState(false)
-  // Which form is open: an answer to a save from an earlier one leaves this one alone.
-  const formRef = useRef(0)
-  const [plannedExercises, setPlannedExercises] = useState([])
-
-  const [view, setView] = useState("dashboard")
   const [page, setPage] = useState("overview")
   const [finished, setFinished] = useState(null) // the workout that was just saved, for its summary
   const [historyOf, setHistoryOf] = useState(null) // the exercise whose history is open
@@ -144,9 +80,6 @@ function App() {
   const [workoutsView, setWorkoutsView] = useState("list")
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [statsSource, setStatsSource] = useState("all")
-  // The last CSV import (lib/lastImport.js) of the signed-in user, kept in the browser:
-  // { userId, record }, read again whenever the user changes.
-  const [lastImportState, setLastImportState] = useState({ userId: null, record: null })
   // Every text on the screen is made while rendering, so another language draws everything below again (key).
   const language = useLanguage()
   const [preferences, setPreferences] = useState(() => loadPreferences(browserStorage()))
@@ -161,20 +94,15 @@ function App() {
   }, [notifyOnRestDone])
   const restTimer = useRestTimer({ onDone: handleRestDone, storage: browserStorage() })
   const restSeconds = restSecondsFromPreference(preferences.restTimer)
-  // A workout is in progress while the workout form is open or a rest is running / just ended.
-  const workout = useWorkoutInProgress(view !== "dashboard" || restTimer.running || restTimer.finished)
-  const wakeLockStatus = useWakeLock(
-    preferences.keepAwake === "on" || (preferences.keepAwake === "workout" && workout.active)
-  )
-
   const queueUserId = user?.userId ?? null
   const log = useWorkoutLog(user, units)
   const { account, listed, workouts, templates, loading, loadError, templatesError, queueState: pendingSync } = log
-  const { setRows, setTemplates, applyRow, refreshQueue, syncPending, changeWorkout, insertWorkout } = log
+  const { setTemplates, applyRow, refreshQueue, syncPending, changeWorkout } = log
   const handleAssignMuscle = useAssignedMuscles(user, setPreferences)
   const weekly = useWeeklyPlan(user)
   const goals = usePerExercise(goalStore, queueUserId)
   const notes = usePerExercise(exerciseNotes, queueUserId)
+  const csv = useCsvImport(user, log)
   const filteredWorkouts = useMemo(() => filterWorkouts(workouts, filters), [workouts, filters])
   const filtersActive = filters.type !== "all" || Boolean(filters.from || filters.to)
 
@@ -183,6 +111,13 @@ function App() {
   const todayIso = useToday()
   const todayDate = useMemo(() => parseLocalDate(todayIso), [todayIso])
   const today = useMemo(() => todaysWorkout(weekly.plan, workouts, todayDate), [weekly.plan, workouts, todayDate])
+  const editor = useWorkoutEditor(user, log, today)
+  const { view, editingId } = editor
+  // A workout is in progress while the workout form is open or a rest is running / just ended.
+  const workout = useWorkoutInProgress(view !== "dashboard" || restTimer.running || restTimer.finished)
+  const wakeLockStatus = useWakeLock(
+    preferences.keepAwake === "on" || (preferences.keepAwake === "workout" && workout.active)
+  )
   const todaysWorkouts = workouts.filter((w) => w.date === today.date)
   const records = useMemo(() => standingRecords(workouts), [workouts])
   const formHistory = useMemo(() => workouts.filter((w) => w.id !== editingId), [workouts, editingId])
@@ -201,79 +136,22 @@ function App() {
     loadFontTheme(preferences.font)
   }, [preferences.font])
 
-  // AUTH (the stored user is read in useState above; Supabase confirms or clears it here)
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (data.session) {
-        const u = data.session.user
-        const userInfo = { userId: u.id, email: u.email }
-        setUser(userInfo)
-        browserStorage()?.setItem("user", JSON.stringify(userInfo))
-      } else if (!isSessionUnreachable(error)) {
-        setUser(null)
-        forgetUser()
-      }
+  const handleSave = async (values, hasNewer) => {
+    const saved = await editor.save(values, hasNewer)
+    if (!saved) return
+    workout.finish()
+    if (!saved.isNew) return
+    const summary = summarizeWorkout(saved.workout, workouts, goals.all)
+    if (summary.lifts.length) setFinished({ workout: saved.workout, summary, waiting: isQueued(browserStorage(), user.userId, saved.workout.id) })
+  }
+
+  const handleLogout = () =>
+    logout(() => {
+      restTimer.stop()
+      // Once the browser's copy of the assigned muscles mirrors an account, it goes with the user.
+      if (browserCopyIsFromAccount(browserStorage())) setPreferences((p) => ({ ...p, exerciseMuscles: {} }))
+      setPage("overview")
     })
-
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        if (session?.user) {
-          const u = session.user
-          const userInfo = { userId: u.id, email: u.email }
-          setUser(userInfo)
-          browserStorage()?.setItem("user", JSON.stringify(userInfo))
-        } else if (event !== "INITIAL_SESSION") {
-          // INITIAL_SESSION has no session also when an old one can't be renewed offline;
-          // getSession above says which it is.
-          setUser(null)
-          forgetUser()
-        }
-      }
-    )
-
-    return () => listener.subscription.unsubscribe()
-  }, [])
-
-  const handleLogin = (userInfo) => {
-    setUser(userInfo)
-    browserStorage()?.setItem("user", JSON.stringify(userInfo))
-  }
-
-  const handleLogout = async () => {
-    setLoggingOut(true)
-    try {
-      await signOut(supabase)
-    } finally {
-      setLoggingOut(false)
-    }
-    setUser(null)
-    restTimer.stop()
-    // Once the browser's copy of the assigned muscles mirrors an account, it goes with the user.
-    if (browserCopyIsFromAccount(browserStorage())) setPreferences((p) => ({ ...p, exerciseMuscles: {} }))
-    setPage("overview")
-    forgetUser()
-  }
-
-  const resetEditing = () => {
-    formRef.current += 1
-    setSaving(false)
-    setSaveError("")
-    setSaveNote("")
-    setRestoredDraft(null)
-    setFocusForm(false)
-    setPlannedExercises([])
-    setEditingId(null)
-    setEditedVersion(null)
-    setCurrentDate("")
-    setCurrentType("push")
-    setCurrentExercises([])
-    setCurrentNote("")
-  }
-
-  const closeForm = () => {
-    resetEditing()
-    setView("dashboard")
-  }
 
   // The exercise in the open history gets another name everywhere (lib/renameExercise.js). One workout after another, each
   // written only over the version that is on the screen. Stopped half way, the rest still has the old name, so
@@ -310,7 +188,7 @@ function App() {
   // Escape closes the workout dialog.
   const dialogOpen = view !== "dashboard"
   const onEscape = useEffectEvent(() => {
-    if (historyOf === null) closeForm() // the browser closes the history over it
+    if (historyOf === null) editor.close() // the browser closes the history over it
   })
   useEffect(() => {
     if (!dialogOpen) return
@@ -321,181 +199,6 @@ function App() {
     return () => window.removeEventListener("keydown", onKey)
   }, [dialogOpen])
 
-  // The draft of a workout that is saved now, unless something was typed into it since.
-  const clearSavedDraft = (id, version, isLast) => {
-    const draft = loadDraft(browserStorage(), user.userId)
-    if (!draft || (editingId !== null && draft.id !== id)) return
-    if (isLast || sameVersion(draft, sanitizeDraft(version))) clearDraft(browserStorage(), user.userId)
-  }
-
-  // On failure the form stays open with the error, so what was typed isn't lost. It also stays when
-  // something was typed while the save was on its way (hasNewer), and goes on from what was saved.
-  const handleSave = async (values, hasNewer) => {
-    const form = formRef.current
-    const isOpen = () => formRef.current === form
-    const version = versionOf(values)
-    const { sent } = newWorkoutRef.current
-    let id = editingId ?? newWorkoutRef.current.id
-    setSaving(true)
-    setSaveError("")
-    setSaveNote("")
-    try {
-      if (editingId !== null) {
-        if (!sameVersion(editedVersion, version)) await changeWorkout(id, editedVersion, version)
-      } else if (id === null) {
-        id = await insertWorkout(version)
-      } else {
-        const known = sent.length ? [null, ...sent] : []
-        const from = sent.at(-1) ?? null
-        sent.push(version)
-        await changeWorkout(id, from, version, known)
-      }
-    } catch (err) {
-      console.error("Chyba při ukládání:", err)
-      if (isOpen()) {
-        setSaving(false)
-        setSaveError(t("Nepovedlo se uložit trénink: ") + (id === null && isNetworkError(err) ? t(OFFLINE_FULL) : err.message))
-      } else if (editingId !== null) {
-        // Nobody would see the error, and an edit has no draft: the list shows it instead.
-        queueChange(browserStorage(), user.userId, { id, from: editedVersion, next: version, tried: true })
-        refreshQueue()
-        syncPending()
-      }
-      return
-    }
-    const isLast = isOpen() && !hasNewer()
-    clearSavedDraft(id, version, isLast)
-    if (isLast) {
-      workout.finish()
-      closeForm()
-      if (editingId === null) {
-        const saved = { id, ...version }
-        const summary = summarizeWorkout(saved, workouts, goals.all)
-        if (summary.lifts.length) setFinished({ workout: saved, summary, waiting: isQueued(browserStorage(), user.userId, id) })
-      }
-    } else if (isOpen()) {
-      setSaving(false)
-      setSaveNote(t(SAVE_AGAIN))
-      setEditingId(id)
-      setEditedVersion(version)
-      setView("editWorkout")
-    }
-  }
-
-  // Saves the workouts from a CSV import in one request, so either all of them
-  // are saved or none. Returns how many were saved; throws on failure, and
-  // Settings shows the error.
-  // Another user (or sign-out): read that user's record while rendering, React's pattern
-  // for state that follows a prop, so there's no frame with the previous user's import.
-  const userId = user?.userId ?? null
-  if (lastImportState.userId !== userId) {
-    setLastImportState({ userId, record: userId ? loadLastImport(browserStorage(), userId) : null })
-  }
-  const lastImport = lastImportState.userId === userId ? lastImportState.record : null
-  const lastImportIds = presentImportIds(lastImport, workouts)
-
-  // Deletes the last import's workouts that still exist. Returns how many were deleted;
-  // throws on failure, after removing those that were deleted before it.
-  const handleUndoImport = async () => {
-    const storage = browserStorage()
-    let deleted = []
-    try {
-      deleted = await deleteWorkoutsByIds(supabase, user.userId, lastImportIds)
-      clearLastImport(storage, user.userId)
-      setLastImportState({ userId: user.userId, record: null })
-      return deleted.length
-    } catch (err) {
-      deleted = err.deleted ?? []
-      const rest = lastImportIds.filter((id) => !deleted.includes(id))
-      setLastImportState({ userId: user.userId, record: saveLastImport(storage, user.userId, { ...lastImport, ids: rest }) })
-      throw err
-    } finally {
-      const gone = new Set(deleted.map(String))
-      forgetChanges(storage, user.userId, deleted)
-      refreshQueue()
-      log.touch()
-      setRows((prev) => prev.filter((w) => !gone.has(String(w.id))))
-    }
-  }
-
-  const handleImport = async (imported, { fileName = "" } = {}) => {
-    const payload = imported.map((w, i) => ({
-      user_id: user.userId,
-      date: w.date,
-      type: w.type,
-      note: w.note,
-      exercises: w.exercises.map((ex, j) => ({ ...ex, id: Date.now() + i * 1000 + j + Math.random() })),
-    }))
-    const { data, error } = await supabase.from("workouts").insert(payload).select()
-    if (error) throw new Error(error.message)
-    const saved = data || []
-    log.touch()
-    setRows((prev) => [...saved, ...prev].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)))
-    const record = saveLastImport(browserStorage(), user.userId, { fileName, ids: saved.map((w) => w.id) })
-    // Even if the browser couldn't store it, this session can still undo the import.
-    setLastImportState({ userId: user.userId, record: record ?? sanitizeLastImport({ fileName, ids: saved.map((w) => w.id), at: new Date().toISOString() }) })
-    return saved.length
-  }
-
-  // Opens an empty form for a new workout, or one with a draft.
-  const startNewWorkout = (draft) => {
-    const id = draft?.id ?? globalThis.crypto?.randomUUID?.() ?? null
-    if (newWorkoutRef.current.id !== id || id === null) newWorkoutRef.current = { id, sent: [] }
-    setRestoredDraft(draft)
-    setFormRound((n) => n + 1)
-  }
-
-  // A new workout starts as today's: today's date and, on a training day, the
-  // planned type with last time's exercises as one-tap choices ("Dnešní cviky").
-  const handleNewWorkout = () => {
-    resetEditing()
-    setCurrentDate(today.date)
-    if (today.type !== "off") {
-      setCurrentType(today.type)
-      setPlannedExercises(today.exerciseNames)
-    }
-    // A workout left unsaved (reload, closed tab, closed dialog) comes back.
-    const draft = loadDraft(browserStorage(), user.userId)
-    startNewWorkout(draft)
-    setView("newWorkout")
-  }
-
-  // Keeps the new workout in the browser after every change; edits of saved workouts don't.
-  const userIdForDraft = user?.userId
-  const handleDraftChange = useCallback(
-    (values) => {
-      if (userIdForDraft) saveDraft(browserStorage(), userIdForDraft, { ...values, id: newWorkoutRef.current.id })
-    },
-    [userIdForDraft],
-  )
-
-  // Throws the draft away and starts again as today's workout (the form remounts).
-  const handleDiscardDraft = () => {
-    clearDraft(browserStorage(), user.userId)
-    formRef.current += 1
-    setSaving(false)
-    startNewWorkout(null)
-    setFocusForm(true)
-  }
-
-  const handleEditWorkout = (id) => {
-    const workout = workouts.find((w) => w.id === id)
-    if (!workout || workout.conflict) return
-    // The list has the account's version; one that is just being saved is newer.
-    const onItsWay = log.versionOnItsWay(id)
-    const version = onItsWay === undefined ? versionOf(workout) : onItsWay // null: it is being deleted
-    if (!version) return
-    resetEditing()
-    setFormRound((n) => n + 1)
-    setEditingId(id)
-    setEditedVersion(version)
-    setCurrentDate(version.date || "")
-    setCurrentType(version.type || "push")
-    setCurrentExercises(version.exercises || [])
-    setCurrentNote(version.note || "")
-    setView("editWorkout")
-  }
-
   // WorkoutList asks for confirmation in the card and shows a failure there. Returns false when
   // the deletion waits for the connection and the card stays.
   const handleDeleteWorkout = async (id) => {
@@ -503,7 +206,7 @@ function App() {
     if (!workout) return true
     try {
       const deleted = await changeWorkout(id, versionOf(workout), null)
-      if (editingId === id) resetEditing()
+      if (editingId === id) editor.reset()
       return deleted || !isQueued(browserStorage(), user.userId, id)
     } catch (err) {
       console.error("Chyba při mazání:", err)
@@ -557,7 +260,7 @@ function App() {
     if (finished !== null) setFinished(null)
     return (
       <div key={language} className="app-shell" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
-        <Login onLogin={handleLogin} />
+        <Login onLogin={login} />
       </div>
     )
   }
@@ -662,7 +365,7 @@ function App() {
         workouts={listItems}
         records={records}
         units={units}
-        onEdit={handleEditWorkout}
+        onEdit={editor.edit}
         onDelete={handleDeleteWorkout}
         onUndo={handleUndoChange}
         onResolve={handleResolveConflict}
@@ -711,9 +414,9 @@ function App() {
       loggingOut={loggingOut}
       workouts={workouts}
       workoutsFrom={loadProblem && hasCopy ? { time: dayTimeText(new Date(account.workouts.at)), partial: account.workouts.partial } : null}
-      onImport={handleImport}
-      lastImport={lastImport && lastImportIds.length ? { fileName: lastImport.fileName, at: lastImport.at, count: lastImportIds.length } : null}
-      onUndoImport={handleUndoImport}
+      onImport={csv.importWorkouts}
+      lastImport={csv.lastImport && csv.lastImportIds.length ? { fileName: csv.lastImport.fileName, at: csv.lastImport.at, count: csv.lastImportIds.length } : null}
+      onUndoImport={csv.undoImport}
       templates={templates}
       templatesError={templatesError}
       onDeleteTemplate={log.removeTemplate}
@@ -739,22 +442,22 @@ function App() {
   // The key keeps the open form when the layout changes (a turned phone): the two layouts render
   // it after a different number of siblings, and without it the form would start again.
   const dialog = dialogOpen && (
-    <div key="dialog" className="overlay" onMouseDown={(e) => e.target === e.currentTarget && closeForm()}>
+    <div key="dialog" className="overlay" onMouseDown={(e) => e.target === e.currentTarget && editor.close()}>
       <WorkoutForm
-        key={formRound}
-        initialDate={restoredDraft?.date || currentDate}
-        initialType={restoredDraft?.type ?? currentType}
-        initialExercises={restoredDraft?.exercises ?? currentExercises}
-        initialNote={restoredDraft?.note ?? currentNote}
-        initialDone={restoredDraft?.done}
-        onDraftChange={editingId === null ? handleDraftChange : undefined}
-        restoredDraft={restoredDraft}
-        onDiscardDraft={handleDiscardDraft}
-        focusOnMount={focusForm}
+        key={editor.formRound}
+        initialDate={editor.restoredDraft?.date || editor.initial.date}
+        initialType={editor.restoredDraft?.type ?? editor.initial.type}
+        initialExercises={editor.restoredDraft?.exercises ?? editor.initial.exercises}
+        initialNote={editor.restoredDraft?.note ?? editor.initial.note}
+        initialDone={editor.restoredDraft?.done}
+        onDraftChange={editingId === null ? editor.changeDraft : undefined}
+        restoredDraft={editor.restoredDraft}
+        onDiscardDraft={editor.discardDraft}
+        focusOnMount={editor.focusForm}
         units={units}
-        saving={saving}
-        saveError={saveError}
-        saveNote={saveNote}
+        saving={editor.saving}
+        saveError={editor.saveError}
+        saveNote={editor.saveNote}
         history={formHistory}
         onOpenExercise={setHistoryOf}
         goals={goals.all}
@@ -764,7 +467,7 @@ function App() {
         onRepRangeChange={(name, range) =>
           setPreferences((p) => ({ ...p, exerciseRepRanges: withExerciseRepRange(p.exerciseRepRanges, name, range) }))
         }
-        plannedExercises={plannedExercises}
+        plannedExercises={editor.plannedExercises}
         templates={editingId === null ? templates : []}
         restTimer={restTimer}
         restSeconds={restSeconds}
@@ -775,7 +478,7 @@ function App() {
           setPreferences((p) => ({ ...p, plateLoading: withPlateLoading(p.plateLoading, name, loading) }))
         }
         onSave={handleSave}
-        onCancel={closeForm}
+        onCancel={editor.close}
         isEditing={view === "editWorkout" && editingId !== null}
       />
     </div>
@@ -808,8 +511,8 @@ function App() {
           todaysWorkouts={todaysWorkouts}
           records={records}
           units={units}
-          handleEditWorkout={handleEditWorkout}
-          handleNewWorkout={handleNewWorkout}
+          handleEditWorkout={editor.edit}
+          handleNewWorkout={editor.startNew}
           setHistoryOf={setHistoryOf}
           loadProblem={loadProblem}
           hasCopy={hasCopy}
@@ -837,7 +540,7 @@ function App() {
           dialogOpen={dialogOpen}
           restTimer={restTimer}
           restSeconds={restSeconds}
-          handleNewWorkout={handleNewWorkout}
+          handleNewWorkout={editor.startNew}
           demo={demo}
           updateNote={updateNote}
           installOffer={installOffer}
