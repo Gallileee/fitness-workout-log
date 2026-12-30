@@ -1,5 +1,12 @@
 # Progress log
 
+## 2026-12-30 (62nd run): renaming an exercise, and joining two
+
+- `lib/renameExercise.js` plans it, `handleRename` in `App.jsx` does it: templates first, then one workout after another through `changeWorkout`, so each is
+  written only over the version on the screen. There is no undo of a join, because afterwards nobody knows which sets were whose; the button says so.
+- One request for each workout. A single statement in the database would be one step, but it needs a migration.
+- Not offered while the workout form is open (it holds its own copy of the names), nor while anything waits to be sent.
+
 ## 2026-12-30 (61st run): repetitions in reserve
 
 A review of everything since #108 found three faults, fixed here: a missing file under `/assets` was cached as missing for a year (since #113; now a

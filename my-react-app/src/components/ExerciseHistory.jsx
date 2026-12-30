@@ -7,6 +7,7 @@ import GoalSection from "./GoalSection"
 import Icon from "./Icon"
 import OneRepMaxChart from "./OneRepMaxChart"
 import RecordMark from "./RecordMark"
+import RenameExercise from "./RenameExercise"
 import { bestSets, exerciseSessions } from "../lib/exerciseHistory"
 import { formatWorkoutDate, workoutCount } from "../lib/format"
 import { goalProgress } from "../lib/goals"
@@ -23,8 +24,9 @@ const fullDate = (date) => formatWorkoutDate(date, { withYear: true })
 // workouts: the whole log. records: standingRecords in lib/records.js.
 // today: a lift is called stuck only while it is being trained.
 // goal: { weight, reps } or null; onGoalChange(goal or null) as in GoalSection.jsx.
+// onRename(name, onProgress) as in RenameExercise.jsx; without it the name stays.
 // onClose() is called once the dialog has closed, however that happened.
-function ExerciseHistory({ name, workouts, records, units, today = null, goal = null, onGoalChange, onClose }) {
+function ExerciseHistory({ name, workouts, records, units, today = null, goal = null, onGoalChange, onRename, onClose }) {
   const id = useId()
   const dialogRef = useRef(null)
   const [shown, setShown] = useState(PAGE_SIZE)
@@ -136,6 +138,9 @@ function ExerciseHistory({ name, workouts, records, units, today = null, goal = 
             )}
           </section>
         )}
+
+        {/* Also without a session: that is how it is for a moment after the last workout was renamed. */}
+        {onRename && <RenameExercise name={name} workouts={workouts} onRename={onRename} />}
       </div>
     </dialog>
   )

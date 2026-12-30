@@ -58,6 +58,7 @@ import {
 } from "./lib/deviceCopy"
 import { standingRecords } from "./lib/records"
 import { goalFor, goalsKey, loadGoals, saveGoal } from "./lib/goals"
+import { planRename, renameInPreferences, renameInTemplates } from "./lib/renameExercise"
 import { addPending, isNetworkError, pendingKey, pendingText, refusedText } from "./lib/pendingWorkouts"
 import {
   changesKey,
@@ -284,6 +285,37 @@ function App() {
   const [goalState, setGoalState] = useState({ userId: null, goals: {} })
   if (goalState.userId !== queueUserId) setGoalState({ userId: queueUserId, goals: queueUserId ? loadGoals(browserStorage(), queueUserId) : {} })
   const { goals } = goalState
+  // The exercise in the open history gets another name everywhere (lib/renameExercise.js). One workout after another, each
+  // written only over the version that is on the screen. Stopped half way, the rest still has the old name, so
+  // the same again finishes it.
+  const handleRename = async (name, onProgress) => {
+    const plan = planRename(workouts, historyOf, name)
+    if (!plan) return
+    if (globalThis.navigator?.onLine === false) throw new Error(t("není připojení"))
+    if (listed.some((w) => w.pending || w.change)) throw new Error(t("nejdřív se musí odeslat tréninky, které čekají"))
+    // The templates first: once the workouts are done, there is nothing left to try again with.
+    for (const template of renameInTemplates(templates, historyOf, plan.to)) {
+      const saved = await saveTemplate(supabase, user.userId, template)
+      setTemplates((prev) => withTemplate(prev, saved))
+    }
+    let done = 0
+    for (const { workout: w, exercises } of plan.workouts) {
+      const version = versionOf(w)
+      if (!(await changeWorkout(w.id, version, { ...version, exercises }))) throw new Error(t("připojení vypadlo nebo se trénink mezitím změnil"))
+      onProgress(++done)
+    }
+    const { muscle } = renameInPreferences(preferences, historyOf, plan.to)
+    setPreferences((p) => renameInPreferences(p, historyOf, plan.to).preferences)
+    if (muscle) handleAssignMuscle(plan.to, muscle)
+    const goal = goalFor(goals, historyOf)
+    if (goal && exerciseKey(historyOf) !== exerciseKey(plan.to)) {
+      if (!goalFor(goals, plan.to)) saveGoal(browserStorage(), queueUserId, plan.to, goal)
+      const left = saveGoal(browserStorage(), queueUserId, historyOf, null)
+      if (left) setGoalState({ userId: queueUserId, goals: left })
+    }
+    setHistoryOf((open) => (open === historyOf ? plan.to : open)) // unless it was closed meanwhile
+  }
+
   const handleGoalChange = useCallback(
     (goal) => {
       const next = saveGoal(browserStorage(), queueUserId, historyOf, goal)
@@ -1166,7 +1198,7 @@ function App() {
 
   // The whole log, whatever the filter: the question is about the exercise. The key is for the same reason as below.
   const exerciseHistory = historyOf !== null && (
-    <ExerciseHistory key="exercise-history" name={historyOf} workouts={workouts} records={records} units={units} today={todayDate} goal={goalFor(goals, historyOf)} onGoalChange={handleGoalChange} onClose={closeHistory} />
+    <ExerciseHistory key="exercise-history" name={historyOf} workouts={workouts} records={records} units={units} today={todayDate} goal={goalFor(goals, historyOf)} onGoalChange={handleGoalChange} onRename={dialogOpen ? undefined : handleRename} onClose={closeHistory} />
   )
 
   // The key keeps the open form when the layout changes (a turned phone): the two layouts render
