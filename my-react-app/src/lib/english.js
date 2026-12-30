@@ -284,10 +284,11 @@ export default {
   "plán {plan}": "plan {plan}",
   "plán {plan} (jiný než teď)": "plan {plan} (not the current one)",
   "Načítám plán…": "Loading the plan…",
+  "Změna plánu je v zařízení a uloží se, až bude připojení.": "The change of the plan is on this device and will be saved once there is a connection.",
   "Plán uložen.": "Plan saved.",
   "Plán se nepovedlo uložit ({message}). Změny platí jen do obnovení stránky.": "The plan couldn't be saved ({message}). Your changes last only until the page reloads.",
-  "Plán se nepovedlo načíst z účtu ({message}). Vidíš ten uložený v zařízení, měnit ho půjde po načtení.":
-    "The plan couldn't be loaded from your account ({message}). You see the one saved on this device. You can change it once it loads.",
+  "Plán se nepovedlo načíst z účtu ({message}). Vidíš ten uložený v zařízení. Měnit ho můžeš, uloží se, až to půjde.":
+    "The plan couldn't be loaded from your account ({message}). You see the one saved on this device. You can change it, and it will be saved once that is possible.",
   "Uložený plán se nepovedlo načíst ({message}). Zobrazuji výchozí plán, měnit ho půjde po načtení.":
     "Your saved plan couldn't be loaded ({message}). This is the default plan. You can change it once yours loads.",
   "Zrušit filtr typu": "Clear the type filter",
