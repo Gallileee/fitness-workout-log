@@ -3,6 +3,7 @@
 // browser laid over them, and every way to change them. A change goes straight to the account, or waits for a
 // connection (lib/pendingChanges.js, lib/workoutSync.js).
 import { useState, useEffect, useMemo, useRef, useCallback } from "react"
+import { readableWorkout } from "./readable"
 import { supabase } from "../supabaseClient"
 import { browserStorage } from "./preferences"
 import { loadTemplates, saveTemplate, deleteTemplate, templateFromWorkout, templateSaveName, withTemplate } from "./templates"
@@ -47,7 +48,8 @@ const QUEUE_ERRORS = {
 }
 
 // The account has another version, but the browser can't keep both for the lifter to choose.
-function unkeptConflictText(theirs, units) {
+function unkeptConflictText(stored, units) {
+  const theirs = stored && readableWorkout(stored)
   const advice = t("Obě verze nejde nechat vedle sebe, úložiště prohlížeče je plné nebo vypnuté")
   if (!theirs) return t("trénink mezitím někdo jinde smazal, proto se nic neuložilo. {advice}.", { advice })
   const exercises = groupExercises(theirs.exercises).map(({ name, entries }) => {
@@ -121,7 +123,7 @@ export function useWorkoutLog(user, units) {
   )
   // Everything below goes through the whole log, so it is done again only when that changes: the cards
   // are memoized, and rendering App (the timer, the form, a tab) must give them the same props.
-  const listed = useMemo(() => withQueue(rows, queue, queueUserId), [rows, queue, queueUserId])
+  const listed = useMemo(() => withQueue(rows, queue, queueUserId).map(readableWorkout), [rows, queue, queueUserId])
   // One waiting to be deleted is only in the list, so it can be taken back.
   const workouts = useMemo(() => listed.filter((w) => w.change !== "delete"), [listed])
 

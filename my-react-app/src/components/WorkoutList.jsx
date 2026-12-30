@@ -12,6 +12,7 @@ import SupersetTag from "./SupersetTag"
 import { groupRecord } from "../lib/records"
 import { groupExercises } from "../lib/setLog"
 import { supersetLabels } from "../lib/supersets"
+import { readableWorkout } from "../lib/readable"
 import { queueMark } from "../lib/pendingChanges"
 import { findTemplate, templateNameError, MAX_TEMPLATE_NAME } from "../lib/templates"
 import { t } from "../lib/i18n.js"
@@ -108,7 +109,8 @@ function ExerciseList({ workout, units, records, onOpenExercise }) {
 // The workout changed somewhere else while this change waited: both versions, and a choice.
 // The card itself shows this device's version.
 function Conflict({ workout, units, onResolve }) {
-  const { theirs, local } = workout.conflict
+  const { local } = workout.conflict
+  const theirs = workout.conflict.theirs && readableWorkout(workout.conflict.theirs)
   const deleting = workout.change === "delete"
   let text
   let mine = t("Nechat tuhle")

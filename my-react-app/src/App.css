@@ -2943,6 +2943,16 @@ button.calendar-day[aria-pressed="true"] {
   cursor: default;
 }
 
+.error-page {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-4);
+  min-height: 100dvh;
+  padding: var(--space-5);
+  text-align: center;
+}
+
 /* Counting down a hold: seen from the floor. */
 .hold-start,
 .hold-timer {

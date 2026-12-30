@@ -33,7 +33,7 @@ Parts that were harder than they look:
 
 ## Tests
 
-Over 1,100 unit and component tests (Vitest), and browser tests (Playwright) in Chromium and WebKit. CI runs all of them on every pull request.
+Over 1,300 unit and component tests (Vitest), and browser tests (Playwright) in Chromium and WebKit. CI runs all of them on every pull request.
 
 - Every page and dialog is checked with axe against WCAG 2.2 AA.
 - Random tests use the app in any order and compare it with a simple model. One plays a lifter with two tabs and a bad signal, another uses the workout form.

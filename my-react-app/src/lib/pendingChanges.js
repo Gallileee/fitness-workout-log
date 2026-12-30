@@ -23,6 +23,7 @@
 // A new workout with warm-ups (warmups.js) waits here as well, as a change from nothing: an earlier
 // release open in another tab cleans up the queue of new workouts before it sends it, and would
 // take the warm-ups out, or drop a workout with nothing else. This one it sends as it is.
+import { asStored } from "./readable.js"
 import { hasWarmups } from "./warmups"
 import { loadPending, pendingRow, replacePending, removePending } from "./pendingWorkouts"
 import { plural, t } from "./i18n.js"
@@ -33,15 +34,11 @@ const MAX_REFUSAL = 300
 
 export const changesKey = (userId) => `fitness.pendingChanges.${userId}`
 
-export const versionOf = (workout) =>
-  workout
-    ? {
-        date: workout.date ?? null,
-        type: workout.type ?? null,
-        exercises: workout.exercises ?? null,
-        note: workout.note ?? null,
-      }
-    : null
+export function versionOf(workout) {
+  if (!workout) return null
+  const { date, type, exercises, note } = asStored(workout)
+  return { date: date ?? null, type: type ?? null, exercises: exercises ?? null, note: note ?? null }
+}
 
 // The database (jsonb) returns the keys of an exercise in its own order.
 function sortKeys(value) {
@@ -66,14 +63,17 @@ const isVersion = (v) =>
     [v.date, v.type, v.note].every((field) => field == null || typeof field === "string") &&
     (v.exercises == null || (Array.isArray(v.exercises) && v.exercises.every((ex) => ex && typeof ex === "object"))))
 
+// One that is only compared or shown may be damaged in the account too (lib/readable.js); without it the change would be lost.
+const isStored = (v) => v === null || (typeof v === "object" && !Array.isArray(v))
+
 function readChange(value) {
   if (!value || typeof value !== "object" || !["string", "number"].includes(typeof value.id) || value.id === "") return null
   const { id, base, known, next, before, queuedAt, refusal, conflict } = value
-  if (!isVersion(base) || !isVersion(next) || !Array.isArray(known) || !known.every(isVersion)) return null
+  if (!isStored(base) || !isVersion(next) || !Array.isArray(known) || !known.every(isStored)) return null
   const change = { id, base, known, next, queuedAt: typeof queuedAt === "string" ? queuedAt : "" }
-  if (before && isVersion(before)) change.before = before
+  if (before && isStored(before)) change.before = before
   if (typeof refusal === "string" && refusal) change.refusal = refusal
-  if (conflict && typeof conflict === "object" && isVersion(conflict.theirs)) change.conflict = conflict
+  if (conflict && typeof conflict === "object" && isStored(conflict.theirs)) change.conflict = conflict
   return change
 }
 

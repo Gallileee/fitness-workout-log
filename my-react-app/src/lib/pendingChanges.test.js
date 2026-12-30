@@ -34,7 +34,7 @@ describe("the queue of changes", () => {
 
   test("ignores what isn't a change", () => {
     const good = { id: 7, base: v("a"), known: [], next: null, queuedAt: "" }
-    const bad = [null, 5, {}, { ...good, id: "" }, { ...good, known: undefined }, { ...good, next: undefined }, { ...good, base: { exercises: "x" } }, { ...good, next: { exercises: [null] } }]
+    const bad = [null, 5, {}, { ...good, id: "" }, { ...good, known: undefined }, { ...good, next: undefined }, { ...good, base: "x" }, { ...good, next: { exercises: [null] } }]
     localStorage.setItem(changesKey(USER), JSON.stringify([...bad, good]))
     expect(loadChanges(localStorage, USER)).toEqual([good])
     localStorage.setItem(changesKey(USER), "{")
