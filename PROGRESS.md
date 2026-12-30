@@ -1,5 +1,14 @@
 # Progress log
 
+## 2026-12-30 (59th run): the app with an account, in real browsers
+
+Until now the browser tests knew only the demo, and the parts most likely to lose a workout ran in jsdom.
+
+- `e2e/account.js` plays Supabase over rows in memory: password sign-in, the filters the app uses, rows visible only to their owner. `before(request)`
+  holds a request or loses it. When the app uses a new kind of filter, it has to be added there.
+- Four faults put in on purpose (no lock between tabs, copies left after signing out, a conflict overwritten, one queue for all users) were each caught.
+- The test of the installed app offline runs only in Chromium.
+
 ## 2026-12-30 (58th run): a content security policy
 
 - `my-react-app/securityPlugin.js` writes the policy into `index.html` at build time, with the hash of the inline script and the address of the
