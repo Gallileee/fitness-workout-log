@@ -403,14 +403,14 @@ function WorkoutForm({
 
   return (
     <div ref={dialogRef} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
-      <header className="dialog-header">
+      <div className="dialog-header">
         <h2 id={`${id}-title`} className="dialog-title">
           {title}
         </h2>
         <button type="button" className="icon-btn" onClick={onCancel} aria-label={t("Zavřít")}>
           <Icon name="close" />
         </button>
-      </header>
+      </div>
 
       {/* noValidate: handleSubmit says what is missing; the browser would also refuse 61 kg for its step of 2.5. */}
       <form id={`${id}-form`} className="dialog-body form" noValidate onSubmit={handleSubmit}>

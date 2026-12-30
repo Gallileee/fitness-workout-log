@@ -74,14 +74,14 @@ function WorkoutSummary({ workout, summary, waiting, units, onClose }) {
         close()
       }}
     >
-      <header className="dialog-header">
+      <div className="dialog-header">
         <h2 id={`${id}-title`} className="dialog-title">
           {t("Trénink uložený")}
         </h2>
         <button type="button" className="icon-btn" onClick={close} aria-label={t("Zavřít")}>
           <Icon name="close" />
         </button>
-      </header>
+      </div>
 
       <div className="dialog-body history-body">
         <p className="muted small">

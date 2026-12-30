@@ -193,7 +193,7 @@ What the frontend tests cover:
 - `src/App.test.jsx`: the whole app on top of the in-memory demo client: adding a workout, importing a CSV file twice, saving the plan, and what happens when the server fails (the form stays open with the error and the entered data).
 
 The browser tests (`my-react-app/e2e`, Playwright) run on the production build and its demo, in Chromium as a desktop and in WebKit, the engine of Safari, as an iPhone:
-- `everyPage.spec.js`: every page and dialog has no WCAG 2.1 A or AA violation that axe can find, and is never wider than the screen.
+- `everyPage.spec.js`: every page and dialog breaks no WCAG 2.2 A or AA rule and no best practice that axe can check, and is never wider than the screen.
 - `calendar.spec.js`: the training calendar fills its card, and a chosen day filters the list without moving anything.
 - `goals.spec.js`: the form of a goal inside the history, and its line in the chart.
 - `exerciseHistory.spec.js`: Escape, the focus and two dialogs over each other, which are the browser's work.
