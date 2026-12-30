@@ -1,5 +1,15 @@
 # Progress log
 
+## 2026-12-30 (75th run): the workout form in parts
+
+`WorkoutForm.jsx` from 906 lines to 328, with nothing changed for the lifter. No test had to change.
+
+- `AddExercise.jsx`: choosing an exercise and its numbers. What is typed there stays there until it is added, so typing doesn't draw the list of exercises again.
+- `LastTime.jsx`: the note, last time, the record, the goal and the suggestion for the chosen exercise.
+- `FormExercises.jsx`: the exercises of the workout, ticking off, the order and supersets.
+- `lib/exerciseFields.js`: the limits and what is said when they aren't kept.
+- `WorkoutForm.jsx` keeps the values that are saved, the draft, the template and when a rest starts.
+
 ## 2026-12-30 (74th run): timed sets
 
 - `lib/timed.js`: an entry with `timed: true` has seconds in `reps`. Comparing with last time, the best sets and a stuck lift work by themselves then; volume, the 1RM estimate,
