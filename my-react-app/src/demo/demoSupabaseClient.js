@@ -103,6 +103,11 @@ const tables = {
   // Muscles assigned by hand; empty, so the browser's choices are uploaded on the first load.
   exercise_muscles: [],
 }
+// For data other than the samples above (publicDemo.js).
+export function replaceTable(table, rows) {
+  tables[table] = rows
+}
+
 let session = { user: DEMO_USER }
 const listeners = new Set()
 

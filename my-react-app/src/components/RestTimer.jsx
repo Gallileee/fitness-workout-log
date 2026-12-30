@@ -28,7 +28,7 @@ function RestTimer({ timer, defaultSeconds, compact = false }) {
           type="button"
           className="btn btn-ghost btn-small rest-timer-extend"
           onClick={() => timer.addTime(30)}
-          aria-label="Prodloužit pauzu o 30 sekund"
+          title="Prodloužit pauzu"
         >
           +30 s
         </button>

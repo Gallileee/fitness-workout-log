@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 const WORKER = 'sw.js'
+const DEMO = /(^|\/)publicDemo-[^/]*\.js$/ // src/demo/publicDemo.js
 const PLACEHOLDER = /^const BUILD = .*$/m
 
 // files: { name: contents } of everything the build serves, names relative to the base path.
@@ -17,8 +18,9 @@ export function describeBuild(files, workerSource) {
   const html = String(files['index.html'] ?? '')
   const assets = names.filter((name) => name !== 'index.html')
   // woff2 is enough: every browser this build targets reads it.
-  const lazy = assets.filter((name) => name.endsWith('.woff2'))
-  const shell = assets.filter((name) => !/\.(woff2?|ttf|otf)$/.test(name))
+  // Nor does the sample data of the demo belong on everybody's device.
+  const lazy = assets.filter((name) => name.endsWith('.woff2') || DEMO.test(name))
+  const shell = assets.filter((name) => !/\.(woff2?|ttf|otf)$/.test(name) && !DEMO.test(name))
   const entry = shell.filter((name) => /\.(js|css)$/.test(name) && html.includes(name))
 
   const hash = createHash('sha256').update(workerSource)

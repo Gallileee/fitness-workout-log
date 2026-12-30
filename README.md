@@ -4,6 +4,10 @@ A web app for logging gym workouts (push / pull / legs and more): record exercis
 
 It exists because most workout apps are either paid or bloated. This one does the few things I need: fast logging, a weekly PPL plan, and numbers that show progress.
 
+**[Try it with sample data](https://fitness-workout-log.vercel.app/?demo)**, no account needed. The interface is in Czech.
+
+![The dashboard of the demo: workouts, the 1RM chart and the weekly plan](docs/screenshots/demo-1440.png)
+
 ## Features
 
 - Sign up / log in (Supabase Auth); every user sees only their own workouts
@@ -64,7 +68,8 @@ It exists because most workout apps are either paid or bloated. This one does th
 - **CSV import** (Settings → Účet → *Nahrát CSV*): reads a file from *Stáhnout CSV* back, also after it was edited and saved in Excel (semicolons and decimal commas are understood), so history from a spreadsheet or another account can be brought in. The file is only read in the browser; Settings first shows what it adds (*notebook.csv: 3 tréninky, 1 už máš, ty se přeskočí*) and saves only after *Importovat 2 tréninky*, in one request. Workouts already in the account (same date, type and working sets) are skipped, so importing the same file twice adds nothing. A wrong file imports nothing and lists the errors by line (*Řádek 3: neznámý typ tréninku „cardio“*); files over 5 MB or with more than 2000 workouts are refused. The last import can be undone: under the import button, *Poslední import: strong.csv, 1. 12. 14:05 – 12 tréninků* with *Vrátit import*, which asks first and deletes that import's workouts that are still there (ones deleted by hand since are skipped; edited ones go too)
 - **Import from Strong and Hevy**: the same *Nahrát CSV* recognises a CSV exported from [Strong](https://www.strong.app/) or [Hevy](https://www.hevyapp.com/) by its columns. Their one row per set becomes this app's sets × reps × weight: consecutive sets of an exercise with the same reps and weight are one entry (*2×6 · 80 kg*, then *1×5 · 80 kg*), so the volume stays exact. Warm-up sets come in as warm-ups. Sets without reps (cardio, planks), Strong's rest timer rows and assisted sets (negative weight) are left out, and the preview says how many (*Vynechá se: 1 série bez opakování (kardio, výdrž)*). The workout type is guessed from the workout's name (*Push Day* → Push, *Nohy* → Legs; anything else is Other with the name in the note). Strong's file doesn't say its weight unit, so its preview asks (kg / lb, starting from the unit in Settings); Hevy's column names it. Pounds are converted to kg
 - **Exercise names on import**: names the app doesn't know (neither in your workouts nor in its built-in list) are listed in the preview, each with a select: keep it as a new exercise, or save it under one of your or the built-in names, so it continues that exercise's history, *Minule*, overload suggestion, records and 1RM chart. Where exactly one known name clearly fits, it is filled in: word order, brackets, hyphens, plurals and abbreviations don't matter (*Barbell Bench Press*, *Chest Dip*, *Pull Up*, *Squat (Barbell)* → *Bench Press (Barbell)*, *Dips (Chest)*, *Pull-up*, *Squat (Barbell Back)*), and a name without equipment matches one with it, but different equipment or extra words (a grip, *Straight Bar*) never do. Your own spelling wins over the built-in one. The choices, *Nový cvik* included, are remembered (in the browser, like the other settings) after a successful import and fill in the next preview before any guess, so importing a newer export of the same app needs no clicks; a remembered name that no longer exists is guessed again. *Zapomenout* under the import button clears them
-- **Demo mode** (`npm run demo`): the full app with sample data and no Supabase project
+- **Demo without an account** ([`/?demo`](https://fitness-workout-log.vercel.app/?demo), also from the sign-in page): the real app with half a year of made-up training. It keeps everything in memory, so it sends nothing to Supabase and leaves the browser's own settings and unsent workouts alone
+- **Demo mode for development** (`npm run demo`): the app with eight weeks of samples and no Supabase project
 
 ## Layout
 
@@ -100,7 +105,7 @@ cp .env.example .env    # then fill in your Supabase URL and anon key
 npm run dev             # http://localhost:5173
 ```
 
-To try the app without Supabase, run `npm run demo` instead. It swaps the Supabase client for an in-memory one with eight weeks of sample workouts (`src/demo/`). Changes are lost on reload, and the demo client is never included in `npm run build`.
+To try the app without Supabase, run `npm run demo` instead. It swaps the Supabase client for an in-memory one with eight weeks of sample workouts (`src/demo/`). Changes are lost on reload. The build has the same client in a chunk of its own (`publicDemo-*.js`), which only `/?demo` downloads.
 
 ### Supabase tables
 
@@ -157,6 +162,7 @@ cd my-react-app
 npm test            # all frontend tests once (Vitest)
 npm run test:watch  # re-run tests on every file change
 npm run lint        # must pass; CI fails on lint errors
+npm run build && npm run e2e   # in real browsers; first: npx playwright install chromium webkit
 
 cd ..
 npm test        # server tests: static files, SPA fallback, removed API returns 404
@@ -170,6 +176,11 @@ What the frontend tests cover:
 - `src/deviceCopy.test.jsx`: the whole app opened with no connection after a visit online: history, plan and templates from the copy, edits sent later, signing out.
 - `src/exerciseHistory.test.jsx`: the history of an exercise in the whole app: every place that opens it, over the form, after signing out. `src/lib/exerciseHistory.test.js` checks the best sets against comparing every set with every other over 500 random logs.
 - `src/App.test.jsx`: the whole app on top of the in-memory demo client: adding a workout, importing a CSV file twice, saving the plan, and what happens when the server fails (the form stays open with the error and the entered data).
+
+The browser tests (`my-react-app/e2e`, Playwright) run on the production build and its demo, in Chromium as a desktop and in WebKit, the engine of Safari, as an iPhone:
+- `everyPage.spec.js`: every page and dialog has no WCAG 2.1 A or AA violation that axe can find, and is never wider than the screen.
+- `exerciseHistory.spec.js`: Escape, the focus and two dialogs over each other, which are the browser's work.
+- `demo.spec.js`: from the sign-in page to the demo and back, a record from the form to the exercise's history, nothing sent to another address, `localStorage` untouched.
 
 `src/test/setup.js` adds stand-ins for browser APIs that jsdom lacks (`matchMedia`, `ResizeObserver`) and cleans up after each test.
 

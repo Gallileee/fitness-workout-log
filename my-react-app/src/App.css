@@ -389,6 +389,7 @@
    ========================================================================== */
 
 .btn {
+  text-decoration: none; /* a link can be one too */
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2521,7 +2522,8 @@ textarea.input {
 }
 
 /* A warm-up. */
-.set-chip-kind {
+.set-chip.is-warmup::before {
+  content: "R";
   margin-right: var(--space-1);
   font-size: var(--fs-xs);
   font-weight: 600;
@@ -2532,7 +2534,7 @@ textarea.input {
   color: var(--text-muted);
 }
 
-.set-chip.is-done .set-chip-kind,
+.set-chip.is-done::before,
 .set-chip.is-done .set-chip-weight {
   color: inherit;
 }
@@ -2642,6 +2644,14 @@ textarea.input {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+.auth-demo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
 }
 
 .auth-actions {
@@ -2936,6 +2946,11 @@ textarea.input {
 /* An exercise's name is a target for a thumb. */
 .app-shell[data-layout="mobile"] .exercise-link {
   min-height: 44px;
+}
+
+/* Their height keeps them apart. */
+.app-shell[data-layout="mobile"] .today-last-list {
+  gap: 0;
 }
 
 .app-shell[data-layout="mobile"] .exercise-list li,
@@ -3393,6 +3408,11 @@ button.muscles-name[aria-pressed="true"] {
 /* The note about a new version, above everything else on the page. */
 .app-update {
   margin-bottom: 0;
+}
+
+/* Beside its button on a phone too. */
+.demo-note {
+  flex-wrap: nowrap;
 }
 
 /* The offer to install the app (components/InstallOffer.jsx). */

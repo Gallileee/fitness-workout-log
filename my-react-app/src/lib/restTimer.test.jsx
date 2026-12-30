@@ -112,7 +112,7 @@ describe("useRestTimer + RestTimer", () => {
     const { onDone } = setup()
     click("Pauza 1:30")
     advance(20_000)
-    click("Prodloužit pauzu o 30 sekund")
+    click("+30 s")
     expect(clock()).toBe("1:40")
     advance(10_000)
     expect(clock()).toBe("1:30")
@@ -129,7 +129,7 @@ describe("useRestTimer + RestTimer", () => {
     vi.spyOn(globalThis, "setInterval").mockImplementation(() => 0)
     const { onDone } = setup()
     click("Pauza 1:30")
-    click("Prodloužit pauzu o 30 sekund") // moves the end, so the one-off timer too
+    click("+30 s") // moves the end, so the one-off timer too
     advance(119_000)
     expect(onDone).not.toHaveBeenCalled()
     advance(1_100)
@@ -192,7 +192,7 @@ describe("a rest kept over a reload", () => {
   test("+30 s is kept too", () => {
     const { unmount } = open()
     click("Pauza 1:30")
-    click("Prodloužit pauzu o 30 sekund")
+    click("+30 s")
     unmount()
     open()
     expect(screen.getByRole("timer").textContent).toBe("2:00")

@@ -65,11 +65,11 @@ describe("warm-ups in the form", () => {
 
   test("proposes warm-ups for an exercise with plates, once, from the keyboard too", async () => {
     const { user, save } = setup({ initialExercises: [bench(), { id: 9, name: "Dumbbell Curl", sets: 3, reps: 10, weight: 12 }] })
-    expect(screen.queryByRole("button", { name: "Přidat rozcvičku, Dumbbell Curl" })).toBeNull()
-    button(`Přidat rozcvičku, ${BENCH}`).focus()
+    expect(screen.queryByRole("button", { name: "Další rozcvička, Dumbbell Curl" })).toBeNull()
+    button(`Další rozcvička, ${BENCH}`).focus()
     await user.keyboard("{Enter}")
-    expect(document.activeElement).toBe(button(/^Rozcvička 1, .*10 opakování, 20 kg$/))
-    expect(screen.queryByRole("button", { name: `Přidat rozcvičku, ${BENCH}` })).toBeNull()
+    expect(document.activeElement).toBe(button(/^Rozcvička 1, .*: 10×20 kg$/))
+    expect(screen.queryByRole("button", { name: `Další rozcvička, ${BENCH}` })).toBeNull()
     expect(await save()).toEqual([[0, 1, 10, 20], [0, 1, 5, 50], [0, 1, 3, 70], [0, 1, 2, 85], [3, 0, 5, 100], [3, 0, 10, 12]])
   })
 
@@ -85,7 +85,7 @@ describe("warm-ups in the form", () => {
   test("no proposal once a set is ticked off", async () => {
     const { user } = setup({ initialExercises: [bench()] })
     await user.click(button(`Série 1 hotová, ${BENCH}`))
-    expect(screen.queryByRole("button", { name: `Přidat rozcvičku, ${BENCH}` })).toBeNull()
+    expect(screen.queryByRole("button", { name: `Další rozcvička, ${BENCH}` })).toBeNull()
   })
 })
 

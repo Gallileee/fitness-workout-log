@@ -106,6 +106,13 @@ describe("the built file list", () => {
     })
   })
 
+  test("the demo's data is saved only when someone opens the demo", () => {
+    const demo = "assets/publicDemo-Ab_1.js"
+    const build = describeBuild({ ...buildFiles("v1"), [demo]: "demo" }, SOURCE)
+    expect(build.lazy).toContain(demo)
+    expect(build.shell).not.toContain(demo)
+  })
+
   test("the version changes with any file or the worker, and only then", () => {
     const version = (files, source = SOURCE) => describeBuild(files, source).version
     const files = buildFiles("v1")

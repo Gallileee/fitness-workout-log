@@ -5,6 +5,7 @@
 
 import { DEFAULT_PLATES, LOADINGS, PLATES, defaultLoading, exerciseKey } from "./plates.js"
 import { MUSCLE_CHOICES } from "./muscles.js"
+import { demoStorage, isDemo } from "./demoMode.js"
 import { formatNumber } from "./format.js"
 
 export const STORAGE_KEY = "preferences"
@@ -161,9 +162,10 @@ export function platesKey(units) {
   return units === "imperial" ? "platesImperial" : "platesMetric"
 }
 
-// window.localStorage, or undefined where even reading the property throws
+// Where the app keeps things in the browser: window.localStorage (in the demo a storage of its own), or undefined where even reading the property throws
 // (some browsers do that when site data is blocked).
 export function browserStorage() {
+  if (isDemo()) return demoStorage()
   try {
     return typeof window === "undefined" ? undefined : window.localStorage
   } catch {

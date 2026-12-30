@@ -2,6 +2,7 @@
 // Installing the app on the home screen (public/manifest.webmanifest). Chrome, Edge and others
 // hand the page an event with their install prompt; Safari has none, only its share menu.
 import { useCallback, useState, useSyncExternalStore } from "react"
+import { browserStorage } from "./preferences.js"
 
 export const DISMISSED_KEY = "fitness.installOffer"
 // The offer waits until the app has proved useful: this many saved workouts.
@@ -62,7 +63,7 @@ const browserStore = createInstallStore(window)
 
 function readDismissed() {
   try {
-    return localStorage.getItem(DISMISSED_KEY) === "dismissed"
+    return browserStorage().getItem(DISMISSED_KEY) === "dismissed"
   } catch {
     return false
   }
@@ -76,7 +77,7 @@ export function useInstall(store = browserStore) {
   const dismiss = useCallback(() => {
     setDismissed(true)
     try {
-      localStorage.setItem(DISMISSED_KEY, "dismissed")
+      browserStorage().setItem(DISMISSED_KEY, "dismissed")
     } catch {
       // Blocked storage: hidden until the next load.
     }

@@ -2,6 +2,7 @@
 import { useState } from "react"
 import { supabase } from "../supabaseClient"
 import Icon from "./Icon"
+import { DEMO_LINK } from "../lib/demoMode"
 
 function Login({ onLogin }) {
   const [email, setEmail] = useState("")
@@ -124,6 +125,13 @@ function Login({ onLogin }) {
             </button>
           </div>
         </form>
+
+        <div className="auth-demo">
+          <p className="muted small">Chceš se nejdřív podívat? Ukázka má půl roku vymyšlených tréninků a nepotřebuje účet.</p>
+          <a className="btn btn-secondary btn-block" href={DEMO_LINK}>
+            Vyzkoušet s ukázkovými daty
+          </a>
+        </div>
       </div>
     </main>
   )

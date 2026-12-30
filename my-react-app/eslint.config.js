@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'playwright-report', 'test-results']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -28,4 +28,6 @@ export default defineConfig([
       'no-unused-vars': ['error', { varsIgnorePattern: '^_' }],
     },
   },
+  // Playwright hands its fixtures over with a function called `use`, which isn't React's hook.
+  { files: ['e2e/**', 'playwright.config.js'], languageOptions: { globals: globals.node }, rules: { 'react-hooks/rules-of-hooks': 'off' } },
 ])
