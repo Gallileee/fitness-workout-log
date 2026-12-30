@@ -2,6 +2,7 @@
 // Helpers for logging quickly: what was done last time, and +/− steps for number inputs.
 // Pure functions, tested with Vitest.
 import { effortField } from "./effort.js"
+import { timedField } from "./timed.js"
 import { workingEntries } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 
@@ -18,7 +19,7 @@ export function lastPerformance(workouts, exerciseName, options) {
   const last = lastWorkoutWith(workouts, exerciseName, options)
   if (!last) return null
   const entries = workingEntriesOf(last, exerciseName)
-    .map((ex) => ({ sets: Number(ex.sets) || 0, reps: Number(ex.reps) || 0, weight: Number(ex.weight) || 0, ...effortField(ex.rpe) }))
+    .map((ex) => ({ sets: Number(ex.sets) || 0, reps: Number(ex.reps) || 0, weight: Number(ex.weight) || 0, ...timedField(ex), ...effortField(ex.rpe) }))
   return { date: last.date, entries }
 }
 

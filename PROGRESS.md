@@ -1,5 +1,14 @@
 # Progress log
 
+## 2026-12-30 (74th run): timed sets
+
+- `lib/timed.js`: an entry with `timed: true` has seconds in `reps`. Comparing with last time, the best sets and a stuck lift work by themselves then; volume, the 1RM estimate,
+  goals and the repetitions in reserve leave such sets out. A plank written as repetitions before stays that, and the two are never compared.
+- An older version of the app still open in a tab shows seconds as repetitions and drops the mark when it changes a set.
+- Importing the same Strong or Hevy file again must not double the history, so timed sets don't count when workouts are compared. The price: planks that an earlier import left
+  out aren't added to workouts that are already there.
+- A set with a time and no distance is a hold up to 10 minutes. Longer is a treadmill and stays out, as cardio does.
+
 ## 2026-12-30 (73rd run): supersets
 
 - `lib/supersets.js`: an entry carries a mark (`superset`), and exercises next to each other with the same mark are one superset. Nothing refers to another exercise, so

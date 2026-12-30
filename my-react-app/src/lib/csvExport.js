@@ -15,6 +15,7 @@ import { effortField } from "./effort.js"
 import { getLanguage } from "./i18n.js"
 import { groupExercises } from "./setLog.js"
 import { supersetLabels } from "./supersets.js"
+import { isTimed } from "./timed.js"
 import { isWarmup, setsIn } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 
@@ -22,6 +23,7 @@ import { parseLocalDate } from "./stats.js"
 export const CSV_COLUMNS = ["date", "workout_type", "exercise", "sets", "reps", "weight_kg", "note"]
 export const WARMUP_COLUMN = "warmup_sets"
 export const EFFORT_COLUMN = "rpe" // lib/effort.js
+export const SECONDS_COLUMN = "seconds" // lib/timed.js: instead of the repetitions
 export const SUPERSET_COLUMN = "superset" // lib/supersets.js: "A" at the exercises of the first one of a workout
 
 // A text cell starting with one of these is run as a formula by Excel,
@@ -48,7 +50,7 @@ function workoutRows(workout) {
   const date = parseLocalDate(workout?.date) ? workout.date : ""
   const common = { date, type: workout?.type || "", note: workout?.note || "" }
   const exercises = (workout?.exercises || []).filter(Boolean)
-  if (!exercises.length) return [[common.date, common.type, "", "", "", "", common.note, "", "", ""]]
+  if (!exercises.length) return [[common.date, common.type, "", "", "", "", common.note, "", "", "", ""]]
   const groups = groupExercises(exercises)
   const labels = supersetLabels(groups)
   return groups.flatMap((group, i) => group.entries.map((ex) => [
@@ -56,17 +58,18 @@ function workoutRows(workout) {
     common.type,
     ex.name || "",
     numberField(ex.sets),
-    numberField(ex.reps),
+    isTimed(ex) ? "" : numberField(ex.reps),
     numberField(ex.weight),
     common.note,
     isWarmup(ex) ? numberField(setsIn(ex)) : "",
     numberField(effortField(ex.rpe).rpe),
     (labels[i] ?? "").charAt(0),
+    isTimed(ex) ? numberField(ex.reps) : "",
   ]))
 }
 
-// Columns 3–5 (sets, reps, weight) 7 (warm-up sets) and 8 (effort) are numbers; the rest is text.
-const NUMBER_COLUMNS = new Set([3, 4, 5, 7, 8])
+// Columns 3–5 (sets, reps, weight) 7 (warm-up sets) , 8 (effort) and 10 (seconds) are numbers; the rest is text.
+const NUMBER_COLUMNS = new Set([3, 4, 5, 7, 8, 10])
 
 // language: whose spreadsheet it is for. The import reads both.
 export function workoutsToCsv(workouts, { language = getLanguage() } = {}) {
@@ -77,7 +80,7 @@ export function workoutsToCsv(workouts, { language = getLanguage() } = {}) {
     const db = parseLocalDate(b?.date) ? b.date : "￿"
     return da < db ? -1 : da > db ? 1 : 0
   })
-  const lines = [[...CSV_COLUMNS, WARMUP_COLUMN, EFFORT_COLUMN, SUPERSET_COLUMN].join(field)]
+  const lines = [[...CSV_COLUMNS, WARMUP_COLUMN, EFFORT_COLUMN, SUPERSET_COLUMN, SECONDS_COLUMN].join(field)]
   for (const workout of sorted) {
     for (const row of workoutRows(workout)) {
       lines.push(row.map((cell, i) => (NUMBER_COLUMNS.has(i) ? cell.replace(".", decimal) : escapeCsvField(cell))).join(field))

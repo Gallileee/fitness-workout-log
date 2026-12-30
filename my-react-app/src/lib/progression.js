@@ -3,6 +3,7 @@
 // and add a rep each session until the top of the rep range, then add the
 // smallest weight step and go back to the bottom of the range.
 // Pure functions, tested with Vitest.
+import { MAX_SECONDS, TIME_STEP, isTimed } from "./timed.js"
 import { fromDisplayWeight, toDisplayWeight } from "./preferences.js"
 
 // Smallest common weight step in the display unit (a pair of the lightest plates).
@@ -34,12 +35,15 @@ const reserveWith = (weight, last) => 30 * ((last.weight / weight) * (1 + (last.
 //         "sets"       top of the range reached, but not by every set with this weight: all of them first
 //         "bodyweight" no weight logged: one more rep
 //         "easy"       at least 3 repetitions were left (last.reserve, lib/effort.js), enough for more weight already
+//         "time"       a timed set (lib/timed.js): a few seconds more
 //         "limit"      nothing was left: the same again, before asking for more
 export function suggestProgression(last, { repRange = "6-10", units = "metric" } = {}) {
   const sets = Math.trunc(Number(last?.sets))
   const reps = Math.trunc(Number(last?.reps))
   const weight = Number(last?.weight) || 0
   if (!(sets >= 1) || !(reps >= 1) || weight < 0) return null
+
+  if (isTimed(last)) return reps + TIME_STEP > MAX_SECONDS ? null : { sets, reps: reps + TIME_STEP, weight, timed: true, reason: "time" }
 
   const [min, max] = parseRepRange(repRange)
   const { reserve } = last

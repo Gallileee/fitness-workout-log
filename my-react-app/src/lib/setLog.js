@@ -8,6 +8,7 @@
 import { effortField, reserveOf } from "./effort.js"
 import { formatWeight } from "./preferences.js"
 import { supersetField } from "./supersets.js"
+import { isTimed, repsText, timedField } from "./timed.js"
 import { isWarmup, setFields, setsIn, workingEntries } from "./warmups.js"
 import { t } from "./i18n.js"
 
@@ -49,6 +50,7 @@ export function setsOf(entries) {
     Array.from({ length: Math.min(setsIn(ex), MAX_SETS) }, () => ({
       reps: ex.reps,
       weight: ex.weight,
+      ...timedField(ex),
       ...(isWarmup(ex) ? { warmup: true } : effortField(ex.rpe)),
     })),
   )
@@ -74,15 +76,16 @@ function withSets(list, start, sets, newId) {
   const runs = []
   for (const set of sets) {
     const last = runs.at(-1)
-    if (last && last.set.reps === set.reps && last.set.weight === set.weight && last.set.rpe === set.rpe && sameKind(last.set, set)) last.count++
+    if (last && last.set.reps === set.reps && last.set.weight === set.weight && last.set.rpe === set.rpe && isTimed(last.set) === isTimed(set) && sameKind(last.set, set)) last.count++
     else runs.push({ set, count: 1 })
   }
-  const entries = runs.map(({ set: { reps, weight, warmup, rpe }, count }) => ({
+  const entries = runs.map(({ set: { reps, weight, warmup, rpe, timed }, count }) => ({
     id: ids.shift() ?? newId(),
     name: group.name,
     ...setFields(count, warmup),
     reps,
     weight,
+    ...timedField({ timed }),
     ...(!warmup && effortField(rpe)),
     ...superset,
   }))
@@ -139,7 +142,7 @@ export const formatSets = (entries, units) => formatEntries(workingEntries(entri
 
 function formatEntries(entries, units) {
   const weightText = (kg) => (Number(kg) > 0 ? ` · ${formatWeight(kg, units)}` : "")
-  if (entries.length === 1) return `${entries[0].sets}×${entries[0].reps}${weightText(entries[0].weight)}`
+  if (entries.length === 1) return `${entries[0].sets}×${repsText(entries[0])}${weightText(entries[0].weight)}`
   const runs = []
   for (const ex of entries) {
     const last = runs.at(-1)
@@ -148,12 +151,12 @@ function formatEntries(entries, units) {
   }
   return runs
     .map((run) => {
-      const same = run.every((ex) => ex.reps === run[0].reps)
+      const same = run.every((ex) => ex.reps === run[0].reps && isTimed(ex) === isTimed(run[0]))
       const reps = same
-        ? `${setCount(run)}×${run[0].reps}`
+        ? `${setCount(run)}×${repsText(run[0])}`
         : setCount(run) > MAX_LISTED
-          ? run.map((ex) => `${ex.sets}×${ex.reps}`).join(", ")
-          : setsOf(run).map((set) => set.reps).join(", ")
+          ? run.map((ex) => `${ex.sets}×${repsText(ex)}`).join(", ")
+          : setsOf(run).map(repsText).join(", ")
       // The weight stays on one line with the last repetitions.
       return reps + weightText(run[0].weight).replaceAll(" ", "\u00a0")
     })
@@ -168,9 +171,11 @@ const CLOSE = 0.9
 // isn't one of them, and neither is a warm-up. `lighter`: how many of the sets were done with less.
 // `reserve`: the fewest repetitions left with that weight, when someone said (lib/effort.js). Null without sets.
 export function workingSets(entries) {
+  const all = setsOf(workingEntries(entries))
+  const timed = all.filter(isTimed).length * 2 > all.length // the kind most sets are
   const byWeight = new Map()
   const reserves = new Map() // the least that was left with each weight
-  for (const set of setsOf(workingEntries(entries))) {
+  for (const set of all.filter((set) => isTimed(set) === timed)) {
     const weight = Number(set.weight) || 0
     byWeight.set(weight, [...(byWeight.get(weight) ?? []), Number(set.reps) || 0])
     const left = reserveOf(set)
@@ -183,5 +188,5 @@ export function workingSets(entries) {
   if (!best) return null
   let lighter = 0
   for (const [weight, reps] of byWeight) if (weight >= best.weight * CLOSE && weight < best.weight) lighter += reps.length
-  return { sets: best.reps.length + lighter, reps: Math.min(...best.reps), weight: best.weight, ...(lighter && { lighter }), ...(reserves.has(best.weight) && { reserve: reserves.get(best.weight) }) }
+  return { sets: best.reps.length + lighter, reps: Math.min(...best.reps), weight: best.weight, ...(timed && { timed }), ...(lighter && { lighter }), ...(reserves.has(best.weight) && { reserve: reserves.get(best.weight) }) }
 }

@@ -15,6 +15,7 @@ import { goalProgress } from "../lib/goals"
 import { formatWeight } from "../lib/preferences"
 import { formatSets, workingSets } from "../lib/setLog"
 import { liftProgress, lighterWorkout } from "../lib/stall"
+import { isTimed, repsText } from "../lib/timed"
 import { oneRepMaxHistory } from "../lib/stats"
 import { workoutTypeLabel } from "../lib/workoutTypes"
 import { t } from "../lib/i18n.js"
@@ -87,20 +88,22 @@ function ExerciseHistory({ name, workouts, records, units, today = null, goal = 
         {best.length > 0 && (
           <section>
             <h3 className="history-title">{t("Nejlepší série")}</h3>
-            <p className="muted small">{t("Žádná jiná série neměla stejnou nebo vyšší váhu a zároveň aspoň tolik opakování.")}</p>
+            <p className="muted small">{best.every(isTimed)
+                ? t("Žádná jiná série neměla stejnou nebo vyšší váhu a zároveň aspoň takový čas.")
+                : t("Žádná jiná série neměla stejnou nebo vyšší váhu a zároveň aspoň tolik opakování.")}</p>
             <table className="records-table">
               <thead>
                 <tr>
                   <th scope="col">{t("Váha")}</th>
-                  <th scope="col">{t("Opakování")}</th>
+                  <th scope="col">{best.every(isTimed) ? t("Čas") : t("Opakování")}</th>
                   <th scope="col">{t("Kdy")}</th>
                 </tr>
               </thead>
               <tbody>
                 {best.map((set) => (
-                  <tr key={set.reps}>
+                  <tr key={repsText(set)}>
                     <th scope="row">{set.weight > 0 ? formatWeight(set.weight, units) : t("bez zátěže")}</th>
-                    <td>{set.reps}</td>
+                    <td>{repsText(set)}</td>
                     <td>{fullDate(set.date)}</td>
                   </tr>
                 ))}

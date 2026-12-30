@@ -2,6 +2,7 @@
 // Pure functions for filtering workouts and computing statistics.
 // No React and no Supabase here, so everything can be unit tested with `node --test`.
 
+import { isTimed } from "./timed.js"
 import { isWarmup } from "./warmups.js"
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -50,10 +51,10 @@ function toNumber(value) {
 }
 
 // Warm-up entries (lib/warmups.js) have 0 `sets`, so they add nothing.
-// Training volume = sum of sets × reps × weight (kg) over all exercises.
+// Training volume = sum of sets × reps × weight (kg) over all exercises. A timed set (lib/timed.js) has no repetitions to count.
 export function workoutVolume(workout) {
   return (workout?.exercises || []).reduce(
-    (sum, ex) => sum + toNumber(ex.sets) * toNumber(ex.reps) * toNumber(ex.weight),
+    (sum, ex) => sum + (isTimed(ex) ? 0 : toNumber(ex.sets) * toNumber(ex.reps) * toNumber(ex.weight)),
     0
   )
 }
@@ -120,7 +121,7 @@ export function personalRecords(workouts) {
         rec.bestWeight = weight
         rec.bestWeightDate = w.date || null
       }
-      const e1rm = estimateOneRepMax(weight, ex.reps)
+      const e1rm = isTimed(ex) ? null : estimateOneRepMax(weight, ex.reps)
       if (
         e1rm !== null &&
         (rec.bestE1rm === null || e1rm > rec.bestE1rm || (e1rm === rec.bestE1rm && earlier(w.date, rec.bestE1rmDate)))
@@ -146,7 +147,7 @@ export function oneRepMaxHistory(workouts, exerciseName) {
   for (const w of workouts || []) {
     if (!parseLocalDate(w.date)) continue
     for (const ex of w.exercises || []) {
-      if (String(ex.name || "").trim().toLowerCase() !== key || isWarmup(ex)) continue
+      if (String(ex.name || "").trim().toLowerCase() !== key || isWarmup(ex) || isTimed(ex)) continue
       const e1rm = estimateOneRepMax(ex.weight, ex.reps)
       if (e1rm === null) continue
       const prev = bestByDate.get(w.date)

@@ -4,7 +4,7 @@ import { escapeCsvField, workoutsToCsv as toCsv, exportFileName, csvBlob } from 
 import { csvToWorkouts } from "./csvImport.js"
 
 const workoutsToCsv = (workouts) => toCsv(workouts, { language: "en" })
-const HEADER = "date,workout_type,exercise,sets,reps,weight_kg,note,warmup_sets,rpe,superset"
+const HEADER = "date,workout_type,exercise,sets,reps,weight_kg,note,warmup_sets,rpe,superset,seconds"
 const lines = (csv) => csv.split("\r\n").slice(0, -1)
 
 describe("escapeCsvField", () => {
@@ -56,16 +56,16 @@ describe("workoutsToCsv", () => {
     ])
     assert.deepEqual(lines(csv), [
       HEADER,
-      "2026-10-27,pull,Pull-up,3,8,,,,,",
-      "2026-10-31,push,Bench Press,4,6,87.5,\"Těžké, ale dobré\",,,",
-      "2026-10-31,push,Dips,3,10,0,\"Těžké, ale dobré\",,,",
+      "2026-10-27,pull,Pull-up,3,8,,,,,,",
+      "2026-10-31,push,Bench Press,4,6,87.5,\"Těžké, ale dobré\",,,,",
+      "2026-10-31,push,Dips,3,10,0,\"Těžké, ale dobré\",,,,",
     ])
   })
 
   test("keeps a workout without exercises as one row", () => {
     assert.deepEqual(lines(workoutsToCsv([{ date: "2026-10-01", type: "core", note: "Jen strečink", exercises: [] }])), [
       HEADER,
-      "2026-10-01,core,,,,,Jen strečink,,,",
+      "2026-10-01,core,,,,,Jen strečink,,,,",
     ])
   })
 
@@ -74,14 +74,14 @@ describe("workoutsToCsv", () => {
       { date: "not a date", type: "legs", exercises: [{ name: "Squat", sets: "x", reps: 5, weight: Infinity }] },
       { date: "2026-10-02", type: null, exercises: [null, { name: "Plank" }] },
     ])
-    assert.deepEqual(lines(csv).slice(1), ["2026-10-02,,Plank,,,,,,,", ",legs,Squat,,5,,,,,"])
+    assert.deepEqual(lines(csv).slice(1), ["2026-10-02,,Plank,,,,,,,,", ",legs,Squat,,5,,,,,,"])
   })
 
   test("user-typed formulas in names and notes are neutralised", () => {
     const csv = workoutsToCsv([
       { date: "2026-10-03", type: "other", note: "=1+1", exercises: [{ name: "@evil", sets: 1, reps: 1, weight: 10 }] },
     ])
-    assert.equal(lines(csv)[1], "2026-10-03,other,'@evil,1,1,10,'=1+1,,,")
+    assert.equal(lines(csv)[1], "2026-10-03,other,'@evil,1,1,10,'=1+1,,,,")
   })
 })
 
@@ -93,8 +93,8 @@ describe("for a Czech spreadsheet", () => {
   test("semicolons and decimal commas, so that Excel makes columns and numbers of it", () => {
     assert.deepEqual(lines(toCsv(log)), [
       HEADER.replaceAll(",", ";"),
-      '2026-10-31;push;"Bench; Press";3;5;87,5;"a, b; c";;8,5;',
-      '2026-10-31;push;Dips;0;10;0;"a, b; c";2;;',
+      '2026-10-31;push;"Bench; Press";3;5;87,5;"a, b; c";;8,5;;',
+      '2026-10-31;push;Dips;0;10;0;"a, b; c";2;;;',
     ])
   })
 

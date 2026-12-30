@@ -131,9 +131,9 @@ describe("CSV export", () => {
     expect(clicked).toEqual([{ href: "blob:export", download: expect.stringMatching(/^workouts-\d{4}-\d{2}-\d{2}\.csv$/) }])
     const text = (await blob.text()).replace(/^\ufeff/, "")
     expect(text.split("\r\n")).toEqual([
-      "date;workout_type;exercise;sets;reps;weight_kg;note;warmup_sets;rpe;superset",
-      "2026-10-27;pull;Pull-up;3;8;0;;;;",
-      "2026-10-31;push;Bench Press;4;6;87,5;;;;",
+      "date;workout_type;exercise;sets;reps;weight_kg;note;warmup_sets;rpe;superset;seconds",
+      "2026-10-27;pull;Pull-up;3;8;0;;;;;",
+      "2026-10-31;push;Bench Press;4;6;87,5;;;;;",
       "",
     ])
     await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:export"))
@@ -310,7 +310,7 @@ describe("CSV import", () => {
     '"2025-11-24 18:02:11","Push Day","1h","Bench Press (Barbell)","W","45","10","","0","","",""',
     '"2025-11-24 18:02:11","Push Day","1h","Bench Press (Barbell)","1","185","6","","0","","",""',
     '"2025-11-24 18:02:11","Push Day","1h","Bench Press (Barbell)","2","185","6","","0","","",""',
-    '"2025-11-24 18:02:11","Push Day","1h","Plank","1","0","0","","60","","",""',
+    '"2025-11-24 18:02:11","Push Day","1h","Running","1","0","0","5000","1800","","",""',
   ]
 
   test("a Strong file asks for its weight unit, starting from the app's unit, and converts on import", async () => {
@@ -318,7 +318,7 @@ describe("CSV import", () => {
     await upload(csvFile(STRONG, "strong.csv"))
 
     expect(screen.getByText("strong.csv (Strong): 1 trénink. Nové tréninky se přidají k historii.")).toBeTruthy()
-    expect(screen.getByText("Vynechá se: 1 série bez opakování (kardio, výdrž).")).toBeTruthy()
+    expect(screen.getByText("Vynechá se: 1 série bez opakování (kardio).")).toBeTruthy()
     expect(screen.getByText("1 rozcvičovací série: v historii bude vidět, do statistik se nepočítá.")).toBeTruthy()
     const unit = screen.getByRole("radiogroup", { name: "Váhy v souboru ze Strongu jsou v" })
     expect(within(unit).getByRole("radio", { name: "lb" }).checked).toBe(true)

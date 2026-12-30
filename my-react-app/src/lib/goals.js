@@ -2,6 +2,7 @@
 // A goal for a lift ("100 kg for 5 repetitions") and when it could be reached. Goals are kept in the browser, for
 // each user (perExercise.js).
 // Pure functions that take the storage, tested with Vitest.
+import { isTimed } from "./timed.js"
 import { plural } from "./i18n.js"
 import { perExercise } from "./perExercise.js"
 import { formatWeight } from "./preferences.js"
@@ -29,7 +30,7 @@ export const saveGoal = goalStore.save
 export const renameGoal = goalStore.rename
 
 // Whether a set ({ weight (kg), reps }) is enough. The form shows weights rounded to 0.1 kg.
-export const reaches = (set, goal) => Number(set.weight) >= goal.weight - SAME_WEIGHT && Number(set.reps) >= goal.reps
+export const reaches = (set, goal) => !isTimed(set) && Number(set.weight) >= goal.weight - SAME_WEIGHT && Number(set.reps) >= goal.reps
 
 const doneOn = (sessions, goal) =>
   sessions

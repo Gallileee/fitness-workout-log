@@ -37,6 +37,7 @@ import { exerciseSessions } from "../lib/exerciseHistory"
 import { exerciseNotes } from "../lib/exerciseNotes"
 import { goalFor, goalText, isReached, reaches } from "../lib/goals"
 import { liftProgress, lighterWorkout } from "../lib/stall"
+import { MAX_SECONDS, TIME_STEP, isHeld, isTimed, timedField } from "../lib/timed"
 import RecordMark from "./RecordMark"
 import SupersetTag from "./SupersetTag"
 import { parseRepRange, suggestProgression, WEIGHT_STEP } from "../lib/progression"
@@ -46,6 +47,8 @@ import { DEFAULT_PLATES, defaultLoading, exerciseKey, loadingFor } from "../lib/
 import { draftRestoredText } from "../lib/workoutDraft"
 import { plural, t } from "../lib/i18n.js"
 
+const DEFAULT_REPS = 10
+const DEFAULT_SECONDS = 30
 const DEFAULT_WEIGHT = { metric: 60, imperial: 135 }
 
 // "6-10" -> "6–10"
@@ -54,7 +57,7 @@ const MAX_SETS_REPS = 100
 const MAX_WEIGHT = 1000
 // An imported exercise with more sets than this gets no button for each of them.
 const MAX_SET_BUTTONS = 50
-const SET_LIMITS = { sets: MAX_SET_BUTTONS, reps: MAX_SETS_REPS, weight: MAX_WEIGHT }
+const SET_LIMITS = { sets: MAX_SET_BUTTONS, reps: MAX_SETS_REPS, seconds: MAX_SECONDS, weight: MAX_WEIGHT }
 
 // Damaged entries without a number of sets have none to show, and changing the others would drop them.
 const hasSetButtons = (entries) => entries.every((ex) => setsIn(ex) >= 1) && setCount(entries) <= MAX_SET_BUTTONS
@@ -67,14 +70,16 @@ const isWholeNumberInRange = (value, min, max) => {
 }
 
 const repsError = () => t("Opakování musí být celé číslo od 1 do {max}.", { max: MAX_SETS_REPS })
+const secondsError = () => t("Čas musí být celé číslo od 1 do {max} sekund.", { max: MAX_SECONDS })
 const weightError = (unit) => t("Váha musí být číslo od 0 do {max} {unit} (0 = vlastní váha).", { max: MAX_WEIGHT, unit })
 
 // Returns an error message for the "add exercise" fields, or "" when they are valid.
 // The inputs' min/step attributes aren't enforced, because "Přidat cvik" isn't a submit button.
-function exerciseError({ name, sets, reps, weight, unit }) {
+function exerciseError({ name, sets, reps, timed, weight, unit }) {
   if (!name) return t("Vyber nebo zadej název cviku.")
   if (!isWholeNumberInRange(sets, 1, MAX_SETS_REPS)) return t("Série musí být celé číslo od 1 do {max}.", { max: MAX_SETS_REPS })
-  if (!isWholeNumberInRange(reps, 1, MAX_SETS_REPS)) return repsError()
+  if (timed && !isWholeNumberInRange(reps, 1, MAX_SECONDS)) return secondsError()
+  if (!timed && !isWholeNumberInRange(reps, 1, MAX_SETS_REPS)) return repsError()
   const w = Number(weight)
   if (weight === "" || !Number.isFinite(w) || w < 0 || w > MAX_WEIGHT) {
     return weightError(unit)
@@ -161,7 +166,8 @@ function WorkoutForm({
 
   const [exerciseName, setExerciseName] = useState("")
   const [sets, setSets] = useState(3)
-  const [reps, setReps] = useState(10)
+  const [reps, setReps] = useState(DEFAULT_REPS) // or seconds
+  const [timed, setTimed] = useState(false)
   const [weight, setWeight] = useState(DEFAULT_WEIGHT[units] ?? 60)
   const [warmup, setWarmup] = useState(false)
 
@@ -193,13 +199,19 @@ function WorkoutForm({
     latest.current = JSON.stringify([date, type, exercises, note])
   }, [date, type, exercises, note])
 
+  // Ten repetitions aren't ten seconds. A hold is mostly without a weight.
+  const switchTimed = (on) => {
+    setTimed(on)
+    setReps(on ? DEFAULT_SECONDS : DEFAULT_REPS)
+    setWeight(on ? 0 : (DEFAULT_WEIGHT[units] ?? 60))
+  }
+
   const resetExerciseForm = () => {
     setExerciseName("")
     setCustomExerciseName("")
     setUseCustomExercise(false)
     setSets(3)
-    setReps(10)
-    setWeight(DEFAULT_WEIGHT[units] ?? 60)
+    switchTimed(false)
   }
 
   const formatEntry = (entry) => formatSets([entry], units)
@@ -215,7 +227,7 @@ function WorkoutForm({
     [history, date, exercises],
   )
   const best = useMemo(() => (last ? bestLifts(soFar, currentName) : null), [last, soFar, currentName])
-  const typed = { weight: fromDisplayWeight(weight, units), reps: Number(reps) }
+  const typed = { weight: fromDisplayWeight(weight, units), reps: Number(reps), ...timedField({ timed }) }
   const beaten = warmup ? null : beats(typed, best)
   const formRecords = useMemo(() => standingRecords(soFar).get("form"), [soFar])
   const formatKg = (kg) => formatWeight(kg, units)
@@ -244,6 +256,7 @@ function WorkoutForm({
     weight: t("horní hranice {range} → přidej váhu", { range: rangeLabel(exerciseRange) }),
     sets: t("nejdřív všechny série s touhle váhou"),
     bodyweight: t("+1 opakování"),
+    time: t("+{n} s", { n: TIME_STEP }),
     stalled: t("{workouts} bez zlepšení, jednou zlehka", { workouts: workoutCount(progress.attempts) }),
     back: t("zpátky po lehčím tréninku"),
     easy: t("minule v rezervě {reps} → přidej váhu", { reps: reserveLabel(working?.reserve ?? 0) }),
@@ -253,6 +266,7 @@ function WorkoutForm({
   const fillIn = (entry) => {
     setSets(entry.sets || 1)
     setReps(entry.reps || 1)
+    setTimed(isTimed(entry))
     setWeight(toDisplayWeight(entry.weight, units))
   }
 
@@ -264,6 +278,7 @@ function WorkoutForm({
     const performance = findLast(name)
     if (performance) applyLast(performance)
     else if (templateEntryFor(name)) fillIn(templateEntryFor(name))
+    else if (isHeld(name) !== timed) switchTimed(isHeld(name))
   }
 
   // An exercise with its own rest starts it even where the general one is off.
@@ -281,7 +296,7 @@ function WorkoutForm({
     e.preventDefault()
 
     const finalName = useCustomExercise ? customExerciseName.trim() : exerciseName
-    const message = exerciseError({ name: finalName, sets, reps, weight, unit })
+    const message = exerciseError({ name: finalName, sets, reps, timed, weight, unit })
     setError(message)
     if (message) return
 
@@ -291,6 +306,7 @@ function WorkoutForm({
       ...setFields(Number(sets), warmup),
       reps: Number(reps),
       weight: fromDisplayWeight(weight, units),
+      ...timedField({ timed }),
     }
 
     // In a superset with the one before it when the template has them so, or else the last workout with it.
@@ -365,7 +381,7 @@ function WorkoutForm({
 
   // Proposed warm-ups for an exercise that has none, before its first set is ticked off.
   const warmupsFor = (group) => {
-    if (group.entries.some(isWarmup) || doneOf(group) > 0) return []
+    if (group.entries.some((ex) => isWarmup(ex) || isTimed(ex)) || doneOf(group) > 0) return []
     const proposed = proposeWarmups(workingSets(group.entries)?.weight, {
       loading: loadingFor(group.name, plateLoading),
       units,
@@ -378,7 +394,7 @@ function WorkoutForm({
   const handleSetError = (group, message) => {
     setSetErrors((prev) => ({ ...prev, [group.entries[0].id]: message }))
     // The same message from an attempt to save goes with it.
-    if (!message) setError((prev) => (prev === repsError() || prev === weightError(unit) ? "" : prev))
+    if (!message) setError((prev) => (prev === repsError() || prev === secondsError() || prev === weightError(unit) ? "" : prev))
   }
 
   const handleDoneChange = (group, count) => {
@@ -556,7 +572,11 @@ function WorkoutForm({
                 type="text"
                 placeholder={t("Např. Bulgarian split squat")}
                 value={customExerciseName}
-                onChange={(e) => setCustomExerciseName(e.target.value)}
+                onChange={(e) => {
+                  setCustomExerciseName(e.target.value)
+                  // Only when the name says so: a box ticked by hand stays.
+                  if (isHeld(e.target.value) && !isHeld(customExerciseName) && !timed) switchTimed(true)
+                }}
               />
             ) : (
               <select
@@ -612,7 +632,7 @@ function WorkoutForm({
                   </span>
                 </p>
               )}
-              {best && (
+              {best && !timed && (
                 <p className="last-time-row">
                   {/* Always one line, so the fields below don't move while numbers are typed. */}
                   {beaten === "e1rm" ? (
@@ -634,7 +654,7 @@ function WorkoutForm({
                   )}
                 </p>
               )}
-              {goalAhead && (
+              {goalAhead && !timed && (
                 <p className="last-time-row">
                   <span>
                     <span className="last-time-label">{t("Cíl:")}</span> {goalText(goal, units)}
@@ -657,7 +677,7 @@ function WorkoutForm({
                   </button>
                 </p>
               )}
-              {suggestion && suggestion.reason !== "bodyweight" && onRepRangeChange && (
+              {suggestion && suggestion.reason !== "bodyweight" && suggestion.reason !== "time" && onRepRangeChange && (
                 <p className="last-time-row">
                   <label className="last-time-label" htmlFor={`${id}-rep-range`}>
                     {t("Rozsah pro tento cvik")}
@@ -682,7 +702,7 @@ function WorkoutForm({
 
           <div className="form-row form-row-3">
             <NumberStepper id={`${id}-sets`} label={t("Série")} value={sets} onChange={setSets} min={1} />
-            <NumberStepper id={`${id}-reps`} label={t("Opakování")} value={reps} onChange={setReps} min={1} />
+            <NumberStepper id={`${id}-reps`} label={timed ? t("Čas (s)") : t("Opakování")} value={reps} onChange={setReps} step={timed ? TIME_STEP : 1} min={1} />
             <NumberStepper
               id={`${id}-weight`}
               label={t("Váha ({unit})", { unit })}
@@ -703,6 +723,11 @@ function WorkoutForm({
               onLoadingChange={onPlateLoadingChange && ((value) => onPlateLoadingChange(currentName, value))}
             />
           )}
+
+          <label className="check check-tall">
+            <input type="checkbox" checked={timed} onChange={(e) => switchTimed(e.target.checked)} />
+            {t("Na čas (výdrž)")}
+          </label>
 
           <label className="check check-tall">
             <input type="checkbox" checked={warmup} onChange={(e) => setWarmup(e.target.checked)} />
@@ -779,7 +804,7 @@ function WorkoutForm({
                       unit={unit}
                       weightStep={WEIGHT_STEP[units] ?? 2.5}
                       limits={SET_LIMITS}
-                      errors={{ reps: repsError(), weight: weightError(unit) }}
+                      errors={{ reps: repsError(), seconds: secondsError(), weight: weightError(unit) }}
                       onError={(message) => handleSetError(group, message)}
                       onChange={(i, values) => updateSets(group, changeSet, i, values)}
                       onRepeat={(i) => updateSets(group, repeatSet, i)}
@@ -798,7 +823,7 @@ function WorkoutForm({
                     />
                   )}
                   {/* The last set tells the most, and right after it is when one knows. */}
-                  {tracksSets && lastWorking >= 0 && doneOf(group) >= sets.length && hasSetButtons(group.entries) && (
+                  {tracksSets && lastWorking >= 0 && !isTimed(sets[lastWorking]) && doneOf(group) >= sets.length && hasSetButtons(group.entries) && (
                     <ReservePicker
                       title={t("Kolik opakování ještě zbývalo?")}
                       label={t("Kolik opakování ještě zbývalo v poslední sérii, {name}", { name: group.name })}
