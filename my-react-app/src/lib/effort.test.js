@@ -79,6 +79,9 @@ describe("the suggestion", () => {
     expect(suggest([bench(3, 8, 80, 7)])).toEqual({ sets: 3, reps: 8, weight: 82.5, reason: "easy" })
     // On a light dumbbell the next step is too much for three spare repetitions.
     expect(suggest([bench(3, 8, 10, 7)])).toMatchObject({ reps: 9, weight: 10, reason: "reps" })
+    expect(suggest([bench(3, 6, 80, 7)])).toMatchObject({ reps: 6, weight: 82.5, reason: "easy" }) // the bottom of the range is in it
+    expect(suggest([bench(3, 10, 80, 7)])).toMatchObject({ reps: 6, weight: 82.5, reason: "weight" })
+    expect(suggest([bench(3, 8, 0, 6)])).toMatchObject({ reps: 9, weight: 0, reason: "bodyweight" })
     // Fewer repetitions than the range has: more of them first.
     expect(suggest([bench(3, 4, 100, 6)])).toMatchObject({ reps: 5, weight: 100, reason: "reps" })
     // Some sets were lighter: all of them with this weight first.

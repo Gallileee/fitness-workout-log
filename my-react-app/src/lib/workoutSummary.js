@@ -16,7 +16,7 @@ const SAME = 0.005 // half a percent: weights are rounded to 0.1 kg
 function strength(entries) {
   const sets = workingEntries(entries).filter((ex) => Number(ex.sets) >= 1 && Number(ex.reps) >= 1)
   const weighted = sets.filter((ex) => Number(ex.weight) > 0)
-  if (weighted.length) return { weighted: true, value: Math.max(...weighted.map((ex) => ex.weight * (1 + ex.reps / 30))) }
+  if (weighted.length) return { weighted: true, value: Math.max(...weighted.map((ex) => ex.weight * (Number(ex.reps) === 1 ? 1 : 1 + ex.reps / 30))) }
   return sets.length ? { weighted: false, value: Math.max(...sets.map((ex) => Number(ex.reps))) } : null
 }
 

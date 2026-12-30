@@ -1,5 +1,13 @@
 # Progress log
 
+## 2026-12-30 (64th run): a CSV for the Excel people have, and what the tests of the new libraries miss
+
+- The export in Czech has semicolons and decimal commas. A Czech Excel put the old one into a single column, and 8.5 would have become the 8th of May.
+- 449 small changes, one at a time, in the seven libraries of this day (`goals`, `calendar`, `effort`, `workoutSummary`, `renameExercise`, `otherTabs`,
+  `progression`): the tests missed 115, most in `goals` (63, and 38 after the new tests; the rest changes nothing one could see, or a round number). They found one real fault: a single counted for more in the summary
+  than it does in the 1RM estimate (114 kg once was called better than 100 kg for 5).
+- The script isn't in the repository. For the next time: turn off Vitest's module cache (`experimental.fsModuleCache`), or no change is ever noticed.
+
 ## 2026-12-30 (63rd run): a summary after saving
 
 - `lib/workoutSummary.js` compares, `WorkoutSummary.jsx` shows it once, after the first save of a new workout (not after an edit, and not when there is only a
