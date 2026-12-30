@@ -1,0 +1,107 @@
+# How it works
+
+The rules behind the numbers, and how the parts that are easy to get wrong are done.
+
+## How the statistics work
+
+- **Volume** = Σ sets × reps × weight. Missing, negative or non-numeric values count as 0.
+- **Last 7 days** = today and the 6 calendar days before it. Workout dates (`YYYY-MM-DD`) are read as local calendar days, not UTC timestamps, so the result doesn't depend on your timezone or the time of day.
+- **Estimated 1RM** uses the Epley formula `weight × (1 + reps / 30)`. Only sets with 1–10 reps count, because the estimate gets unreliable at higher rep counts. A single rep counts as its own weight.
+- **Personal records** merge exercise names case-insensitively and skip bodyweight entries (weight 0). A record repeated later keeps its first day. The *Record* marks (`src/lib/records.js`) need an earlier day to beat, and take weights within 0.06 kg as the same one, because the form rounds them.
+- **Units**: weights are always stored in kg. In imperial mode they are shown and typed in lb (1 lb = 0.45359237 kg); typed pounds are saved to 0.01 kg, so they show the same value again.
+- **Today's workout** = the planned type for today's weekday. Its exercises come from the newest *earlier* workout of that type, with duplicates (case-insensitive) removed. The shortcut is hidden on rest days and once a workout of the planned type is logged today. An exercise that isn't in the built-in list for that type is filled in as a custom name.
+- **Last time** = the newest workout, on or before the date of the workout being entered, that contains the exercise (names matched case-insensitively). An edited workout never shows itself. If its sets differ, all of them are shown and the working sets are filled in. For a custom name the hint appears while typing, and *Use* fills it in.
+- **Sets that differ** (`src/lib/setLog.js`) are stored as entries of the same exercise next to each other, each with equal sets: 2×8 and 1×7 at 80 kg, then 1×6 at 75 kg. The same exercise again after another one stays separate.
+- **Warm-ups** (`src/lib/warmups.js`) are entries next to the working ones with `sets` 0 and `warmupSets` instead, so whatever counts `sets` leaves them out by itself, also a tab that still runs the version from before them. That version shows them as *0×5 · 40 kg*, keeps them when it saves an edit, and drops them only from an unsaved workout it opens. Its queue would drop them too, so a new workout with warm-ups waits offline among the changes, as a change from nothing, which it sends as it is. The import compares working sets only, so a Strong file imported before warm-ups were kept doesn't add its history twice (nor its warm-ups to those workouts).
+- **Working sets** of an exercise = the weight most sets were done with (the heavier one of two), the fewest repetitions with it, and the number of sets at that weight or up to 10 % less. A heavier single, a marked warm-up or a lighter unmarked one doesn't count.
+- **Overload suggestion** (double progression, `src/lib/progression.js`), built from the working sets of last time:
+  - The rep range is the exercise's own one if it has one (preference `exerciseRepRanges`, keyed by the trimmed, lower-case name, at most 200 entries), else the general one (default 6–10). An own range equal to the general one is kept, so it doesn't move when the general range changes; *General* removes it.
+  - Below the top of the rep range: same weight, one more rep.
+  - At the top, but some of the sets were done with less weight: the same weight for all of them first.
+  - At or above the top: the next weight step (2.5 kg, or 5 lb in imperial mode), back to the bottom of the range. Odd weights snap up to the plate grid (83 → 85 kg).
+  - Bodyweight entries (weight 0): one more rep.
+  - It assumes every logged set was completed, because the app stores one row per exercise (e.g. 4×6), not each set.
+- **A stuck lift** (`src/lib/stall.js`): four sessions in a row, at least 14 days after the last better one. Better means a set that no earlier one beats in weight and repetitions at once, or over 1 % more work. A session with at most 90 % of the last working weight and less work is a rest: it clears the count, and *Suggestion* then goes back to the numbers before it. A break over 21 days starts from nothing, and a lift left alone for 28 days isn't judged. The numbers are this app's own choice, set to be late rather than wrong: a simulated lifter who gets better every third session is never called stuck.
+- **Rest timer** (`src/lib/restTimer.js`): it stores the time it ends, not a tick count, so it stays right when the browser slows down timers in a background tab or on a locked phone. The time is kept in `localStorage` too: a reload or a reopened app goes on with it, other tabs show the same rest, and only one of them rings: the one it was started in, or if that one is closed, another 1.5 seconds later (a [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) decides which; without https there is none, and then several could ring). A rest that ended while the app was away or the phone slept rings only within two minutes, is shown as *Rest is over* for ten, and is then forgotten. Vibration needs a phone browser that supports it (not iOS Safari); the beep uses the Web Audio API.
+- **Ticked off sets** (`SetTracker.jsx`) are only a helper while training: the count is kept in the browser with the unsaved workout and never sent to the account. A workout is saved with the sets that were entered, whether they were ticked off or not.
+- **Weekly plan saving**: each change is saved with an upsert on `user_id`. At most one save runs at a time; changes made meanwhile are merged and only the newest plan is sent next, so a slow request can't overwrite a newer plan. The card shows *Saving… / Plan saved.* or the error.
+- **Plan adherence**: weeks run Monday to Sunday. This week, a planned day is *done* when a workout of the planned type was logged that date. For the 8-week bars, each past week uses the newest plan saved in that week or before (a week older than the whole history uses the oldest plan; the current week always uses the plan on screen), and days may move within the week: for each type, completed = min(planned sessions, logged workouts of that type), so three legs days don't make up for a missed push day. The streak counts fully completed weeks back from last week; the current week joins it once it's complete, so the streak doesn't reset every Monday. A past week whose plan had only rest days (a holiday, a deload) shows an empty outline and neither counts nor breaks the streak.
+- **Rest notification** (`src/lib/restNotification.js`, `public/sw.js`): turning the setting on asks for permission from that click. The notification is shown only when the page is hidden (on screen the app says *Rest is over* itself), replaces an older one (tag `rest-timer`) and is closed when you come back or start the next rest. Android Chrome allows page notifications only through a service worker, so the app's worker (below) shows it and brings the app back when it is tapped. Without a worker the page's `new Notification()` is used. The timer also sets a one-off timeout for the end, because Chrome may run repeating timers in a long-hidden tab only once a minute.
+- **Opening offline** (`public/sw.js`, `appShellPlugin.js`, `src/lib/appUpdate.js`): a hand-written service worker with a fixed list of files. The Vite plugin writes the list (page, scripts, styles, icon; fonts are saved when first used) and a version made from their contents into `sw.js` during the build. The worker answers only for those files, from the cache first; Supabase requests, other origins and other paths pass through untouched, so no user's data is in the cache. An update downloads completely or not at all, waits, and takes over on *Load the new version* or once every tab is closed. The cache name includes the base path, so two builds on one origin don't mix. The dev server has the same worker with an empty list, which caches nothing. To switch the offline cache off, deploy `public/sw.js` as it is in the repository: it removes the caches.
+- **Installing** (`public/manifest.webmanifest`, `src/lib/installApp.js`): the manifest's addresses are relative, so it works under any Vite `base`, and it has no `id`, which would be the same for every build on one origin. The manifest and icons are in the service worker's file list like the other built files, so changing one makes a new version. The browser's install event (`beforeinstallprompt`) comes once and possibly before React renders, so it is caught when the file loads and kept until the button is pressed. The PNG icons are drawn from `public/icon.svg`.
+- **Changes made offline** (`src/lib/pendingChanges.js`, `src/lib/workoutSync.js`): the `workouts` table has no version column, so a change remembers the whole version it was made on, and the `update` or `delete` names it in its conditions (date, type, exercises and note). The database compares and writes in one step, so normally nothing can slip in between (the exceptions are under Limitations); when no row matches, the app reads the workout and decides: the change is already there, another version is (ask), or it's gone. Several edits of a workout stay one change against the first version. A version that was sent without an answer is remembered as possibly saved, so a lost answer doesn't look like someone else's edit. Changes have their own `localStorage` key next to the new workouts', because an earlier release would take an edit for a new workout and drop it. Saving online goes through the same code.
+- **One form, one workout** (`App.jsx`): a new workout gets its id when the form opens and keeps it, in the draft too, until it is saved, so a second tap, a repeated request or a reload can't store it twice. While a save is on its way the button says *Saving…*; what is typed meanwhile keeps the form open and is saved into the same workout. A later change of a workout waits for the answer to the earlier one and builds on it.
+- **Copy on the device** (`src/lib/deviceCopy.js`): one `localStorage` key per user and part, written after each load and each change that reached the account, never from a list that didn't load. A change is applied to the stored copy, not to the tab's own list, so an older tab can't bring old data back. The rows are stored exactly as they came, because an edit made offline is sent only if the account still has the version it started from. When a new copy can't be stored, the old one is removed rather than left to show deleted workouts.
+- **Signed in while offline** (`src/lib/session.js`): Supabase's access token lasts an hour and can't be renewed without a connection, which supabase-js reports as "no session". The app keeps the user then and signs out only when the session is really gone. It also checks the session before every load and save of workouts, because supabase-js would otherwise send them with the anonymous key.
+- **Keep screen on** (`src/lib/wakeLock.js`): browsers drop a wake lock whenever the tab is hidden, so the `useWakeLock` hook requests it again on every `visibilitychange` to visible, never holds two at once, and releases it when the setting is turned off or the app closes. *In a workout* (`src/lib/workoutSession.js`): there's no "start workout" button, so `useWorkoutInProgress` goes by what the lifter does: busy while the form is open or the rest timer is running or says *Rest is over*, then a 5-minute grace period, skipped when the workout was saved. The state is adjusted during render, not in an effect, so the lock is never dropped and requested again between a rest and the grace period.
+- **Plate calculator** (`src/lib/plates.js`): "take the heaviest plate that fits" fails with some plate sets (with only 15s and 10s, 20 a side is 10 + 10, but greedy takes a 15 and gets stuck), so `loadBar` solves a small unbounded knapsack over the weight per side. It counts in hundredths divided by the plates' greatest common divisor, so 1.25 kg plates stay exact and 500 kg needs only a few thousand steps. It picks the heaviest reachable load not above the target, then the fewest plates, heaviest first. Weights are in the display unit, because a 20 kg plate is not 44.09 lb on the bar.
+- **Sets per muscle** (`src/lib/muscles.js`): every logged set but a warm-up counts (bodyweight too), whatever its reps or weight. Built-in exercises have their muscles listed; other names are matched by the movement in them, specific ones first (a leg curl before a curl, an upright row before a row, a Romanian deadlift before a deadlift). Secondary muscles count half, the "fractional" method that fit the data best in Pelland et al.'s 2024 dose-response meta-regression ([preprint](https://sportrxiv.org/index.php/server/preprint/view/460)). The 10–20 band is a common rule of thumb for growth, not a prescription. A muscle chosen by hand for a name wins over the map and the rules and counts as that name's one main muscle; the choices are kept in the account (`exercise_muscles`, `src/lib/exerciseMusclesStore.js`) with a copy in the browser's preferences (`exerciseMuscles`). The first sign-in on a device after this change uploads the browser's earlier choices once (a name the account already has keeps the account's muscle); after that the account's choices replace the browser's copy at each sign-in, and signing out clears the copy. Without the table the browser's copy is used as before and the console shows a warning; a save that fails is also only logged. The card always uses the whole log, not the filtered history. The week picker resets to this week when the card is opened again. The trend (`muscleTrend`) counts exactly like the bars, hand-assigned names and half sets included; a week before the first logged set is `null` (no data), a later week without the muscle is 0. The table of all muscles is a real `<table>` from the same counting (`muscleTrends`, one pass over the log), with each week's date and the band in words for a screen reader.
+- **1RM chart** shows one point per training day: the best estimate from any set that day. Points are evenly spaced, so the x axis shows the order of sessions, not the time between them.
+- **When a goal is reached** (`src/lib/goals.js`): the pace is the median of the change per day between every two workouts at least two weeks apart, over the last 12 weeks or since the last break of three weeks. A few bad days or a lighter week don't move a median, as they would a fitted line. The earliest day is a faster pace that keeps up. The latest one is the slower of the last 12 and 6 weeks, slowing down further, and isn't given when it is over half a year away. On 24,000 simulated lifters whose progress slows or stops, 1 in 200 was there before the earliest day and about 4 in 5 of those with a range by its end (`goals.test.js` keeps watch over both). Simulated, not measured on people.
+
+## Security
+
+- Every row in the database belongs to a user, and Supabase's row level security lets nobody else read or change it (`supabase/migrations`). The key in the browser bundle is the public one.
+- The sign-in is kept in `localStorage`, as supabase-js does it, so a foreign script in the page could take it. A Content Security Policy (`my-react-app/securityPlugin.js`) lets the browser run only the app's own files and talk only to the app and its Supabase project. The build writes it into `index.html`.
+- `vercel.json` adds what only headers can say: no other site may show the app in a frame, files are what they say they are. Files with a hash in their name are cached for a day, not longer: Vercel puts the header on a missing file too, and the service worker keeps them anyway.
+- What a user types is never put into the page as HTML, and the CSV export disarms cells that a spreadsheet would run as a formula.
+
+## Tests
+
+```bash
+cd my-react-app
+npm test            # all frontend tests once (Vitest)
+npm run test:watch  # re-run tests on every file change
+npm run lint        # must pass; CI fails on lint errors
+npm run build && npm run e2e   # in real browsers; first: npx playwright install chromium webkit
+
+cd ..
+npm test        # server tests: static files, SPA fallback, removed API returns 404
+```
+
+What the frontend tests cover:
+- `src/preloadPlugin.test.js`: the files `index.html` asks for in advance are the ones the app then needs, over 120 combinations of address, browser and stored choice.
+- `src/i18n.test.js`: reads the source as a syntax tree and fails on a text that doesn't go through the translations, or has none.
+- `src/lib/*.test.js`: the pure logic (statistics, dates, units, weekly plan, plan history, adherence, the save queue).
+- `src/lib/workoutSync.test.js`: sending offline changes to the demo client as the server: conflicts, lost answers, edits made while the last one is on its way, two tabs, signing out in the middle.
+- `src/serviceWorker.test.js`: the real service worker on a fake cache and network: opening offline, updates, half-finished deploys, and what it must leave alone.
+- `src/components/*.test.jsx`: components as a user sees them: found by their labels and roles, driven with `user-event` (typing, clicking, choosing options). Includes the workout form's validation.
+- `src/deviceCopy.test.jsx`: the whole app opened with no connection after a visit online: history, plan and templates from the copy, edits sent later, signing out.
+- `src/exerciseHistory.test.jsx`: the history of an exercise in the whole app: every place that opens it, over the form, after signing out. `src/lib/exerciseHistory.test.js` checks the best sets against comparing every set with every other over 500 random logs.
+- `src/goals.test.jsx`: a goal in the whole app: set, changed and removed, in the form until it is reached, and from another tab.
+- `src/App.test.jsx`: the whole app on top of the in-memory demo client: adding a workout, importing a CSV file twice, saving the plan, and what happens when the server fails (the form stays open with the error and the entered data).
+
+The browser tests (`my-react-app/e2e`, Playwright) run on the production build and its demo, in Chromium as a desktop and in WebKit, the engine of Safari, as an iPhone:
+- `everyPage.spec.js`: every page and dialog breaks no WCAG 2.2 A or AA rule and no best practice that axe can check, and is never wider than the screen.
+- `calendar.spec.js`: the training calendar fills its card, and a chosen day filters the list without moving anything.
+- `goals.spec.js`: the form of a goal inside the history, and its line in the chart.
+- `exerciseHistory.spec.js`: Escape, the focus and two dialogs over each other, which are the browser's work.
+- `english.spec.js`: every page in English with nothing Czech left on it, and switching the language with a rest running.
+- `security.spec.js`: a script, an image and a request put into the page by someone else are stopped by its Content Security Policy. Every other test runs under it too, and fails on anything it stops.
+- `randomLifter.spec.js`: someone logs, edits and deletes in any order, in two tabs, reloads, and loses the signal, requests and answers; at the end the account has exactly the workouts it should. `RANDOM_RUNS=40 npm run e2e -- randomLifter` does more of it.
+- `turnedPhone.spec.js`: the open form survives a change of the layout.
+- `settingsFile.spec.js`: settings, a goal and a note from one browser to another, as a file.
+- `account.spec.js`, `twoTabs.spec.js`: the app with an account, against a server played by the tests (`account.js`), which shows everybody only their own rows: signing in and out, a workout logged with no signal, a workout changed on two devices, two people on one phone, two tabs, the installed app opened offline, HTML typed as a name.
+- `demo.spec.js`: from the sign-in page to the demo and back, exactly the files each start needs, a record from the form to the exercise's history, nothing sent to another address, `localStorage` untouched.
+
+`src/test/setup.js` adds stand-ins for browser APIs that jsdom lacks (`matchMedia`, `ResizeObserver`) and cleans up after each test.
+
+## Dependency audit
+
+`npm audit` (last checked 2026-11-02):
+- **Server** (repo root): 0 vulnerabilities.
+- **Frontend production dependencies** (`npm audit --omit=dev` in `my-react-app`): 0 vulnerabilities.
+- **Frontend dev tooling**: 6 moderate advisories, all from `minimatch < 11.0.1` inside ESLint ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), DoS through crafted glob patterns). There is no fix: ESLint 10, which the project uses, still depends on `minimatch` 10. Only ESLint reads those patterns, and they come from our own config, so the risk is accepted. Check again when ESLint moves to `minimatch` 11.
+
+To re-check:
+
+```bash
+cd my-react-app && npm audit && npm audit --omit=dev
+cd .. && npm audit
+```
+
+**Dependabot** ([`.github/dependabot.yml`](../.github/dependabot.yml)) opens update PRs every Monday morning (Prague time). CI runs on them like on any PR.
+- Frontend: minor and patch updates come grouped into one PR for dev tools and one for runtime packages (React, Supabase), at most 5 open at a time.
+- Server: minor and patch updates in one PR.
+- GitHub Actions: checked monthly, in one PR.
+- Major versions come as separate PRs, one per package, so each breaking change can be reviewed on its own.
