@@ -9,7 +9,7 @@
 // Workouts that are already in the account (same date, type and working sets) are
 // skipped, so importing the same file twice doesn't double the history.
 import { CSV_COLUMNS, EFFORT_COLUMN, SECONDS_COLUMN, SUPERSET_COLUMN, WARMUP_COLUMN } from "./csvExport.js"
-import { isAssisted } from "./assisted.js"
+import { isAssisted, isHelped } from "./assisted.js"
 import { effortField, parseRpe } from "./effort.js"
 import { supersetField } from "./supersets.js"
 import { MAX_SECONDS, isTimed, timedField } from "./timed.js"
@@ -236,10 +236,10 @@ function appRowsToWorkouts(rows, header) {
 // is compared by them.
 export function workoutSignature(workout) {
   const all = workout?.exercises || []
-  const working = workingEntries(all).filter((ex) => !isTimed(ex) && !isAssisted(ex))
+  const working = workingEntries(all).filter((ex) => !isTimed(ex) && !isAssisted(ex) && !isHelped(ex?.name))
   const exercises = []
   for (const ex of working.length ? working : all) {
-    const [name, sets, reps, weight] = [String(ex?.name ?? "").trim(), Number(ex?.sets), isTimed(ex) ? `${ex.reps} s` : Number(ex?.reps), Number(ex?.weight)]
+    const [name, sets, reps, weight] = [String(ex?.name ?? "").trim(), Number(ex?.sets), isTimed(ex) ? `${ex.reps} s` : Number(ex?.reps), isHelped(ex?.name) ? Math.abs(Number(ex?.weight)) : Number(ex?.weight)]
     const last = exercises.at(-1)
     // A warm-up between equal sets splits them into two entries.
     if (working.length && last && last[0] === name && last[2] === reps && last[3] === weight) last[1] += sets

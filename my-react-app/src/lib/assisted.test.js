@@ -8,6 +8,9 @@ import { suggestProgression } from "./progression.js"
 import { liftProgress, lighterWorkout } from "./stall.js"
 import { summarizeWorkout } from "./workoutSummary.js"
 import { csvToWorkouts, planImport } from "./csvImport.js"
+import { versionOf } from "./pendingChanges.js"
+import { readableWorkout } from "./readable.js"
+import { normalizeTemplate } from "./templates.js"
 import { workoutsToCsv } from "./csvExport.js"
 
 const NAME = "Pull-up (Assisted)"
@@ -76,5 +79,28 @@ describe("import", () => {
   test("a file imported when such sets were left out isn't added again", () => {
     const w = on("2026-12-01", helped(20), { name: "Row", sets: 3, reps: 8, weight: 60 })
     expect(planImport([w], [on("2026-12-01", w.exercises[1])]).duplicates).toBe(1)
+  })
+})
+
+describe("from before there was help", () => {
+  const old = on("2026-12-01", { ...helped(20), weight: 20 }, { name: "Row", sets: 3, reps: 8, weight: 60 })
+  test("the weight of such a name is read as help, and what is stored is known", () => {
+    const read = readableWorkout(old)
+    expect(read.exercises.map((ex) => ex.weight)).toEqual([-20, 60])
+    expect(workoutVolume(read)).toBe(1440)
+    expect(versionOf(read)).toEqual(versionOf(old))
+    expect(readableWorkout(read)).toBe(read)
+  })
+  test("a template too, once", () => {
+    const template = normalizeTemplate({ name: "T", type: "pull", exercises: old.exercises })
+    expect(template.exercises.map((ex) => ex.weight)).toEqual([-20, 60])
+    expect(normalizeTemplate(template)).toEqual(template)
+  })
+  test("the file it came from isn't added again", () => {
+    expect(planImport([old], [readableWorkout(old)])).toEqual({ fresh: [], duplicates: 1 })
+    expect(planImport([old], [old]).duplicates).toBe(1)
+    const only = on("2026-12-02", { ...helped(20), weight: 20 })
+    expect(planImport([only], [only]).duplicates).toBe(1)
+    expect(planImport([only], [readableWorkout(only)]).duplicates).toBe(1)
   })
 })

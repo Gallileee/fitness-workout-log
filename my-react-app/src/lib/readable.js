@@ -2,6 +2,7 @@
 // Workouts from the account as the rest of the app may use them. The database takes any JSON, so one damaged exercise
 // (an old version, another client, a hand in the table) must not take the whole app down.
 // Pure functions, tested with Vitest.
+import { isHelped } from "./assisted.js"
 
 // What the row really says, for writing over exactly that version. As a symbol it stays when the object is spread and
 // isn't in its JSON. A copy with something changed is a version of its own.
@@ -21,8 +22,12 @@ const FINE = {
   superset: (v) => isText(v) || typeof v === "number",
 }
 
+// Before the app knew help (lib/assisted.js), "Pull-up (Assisted)" with 20 kg was written as a weight. The name says what it was.
+const isOldHelp = (ex) => Number(ex.weight) > 0 && isHelped(ex.name)
+
 const isFine = (ex) =>
   isText(ex.name) &&
+  !isOldHelp(ex) &&
   NUMBERS.every((key) => ex[key] == null || ex[key] === "" || isNumber(ex[key])) &&
   Object.entries(FINE).every(([key, check]) => ex[key] == null || check(ex[key]))
 
@@ -34,6 +39,7 @@ function readableExercise(ex) {
   const read = { ...ex, name: String(ex.name) }
   for (const key of NUMBERS) if (read[key] != null && !isNumber(read[key])) delete read[key]
   for (const [key, check] of Object.entries(FINE)) if (read[key] != null && !check(read[key])) delete read[key]
+  if (isOldHelp(read)) read.weight = -Number(read.weight)
   return read
 }
 

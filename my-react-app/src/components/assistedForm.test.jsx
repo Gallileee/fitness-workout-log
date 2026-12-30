@@ -35,14 +35,11 @@ test("the next exercise has a weight again", async () => {
   expect(screen.queryByLabelText("S dopomocí (stroj, guma)")).toBeNull()
 })
 
-test("last time's help comes back, also when it was written as a weight", async () => {
-  for (const weight of [-15, 15]) {
-    const history = [{ id: 1, date: "2026-12-20", type: "other", exercises: [{ name: NAME, sets: 3, reps: 8, weight }] }]
-    const { user } = setup({ history })
-    await user.selectOptions(screen.getByLabelText("Cvik"), NAME)
-    expect(screen.getByLabelText("Dopomoc (kg)").value).toBe("15")
-    document.body.innerHTML = ""
-  }
+test("last time's help comes back", async () => {
+  const history = [{ id: 1, date: "2026-12-20", type: "other", exercises: [{ name: NAME, sets: 3, reps: 8, weight: -15 }] }]
+  const { user } = setup({ history })
+  await user.selectOptions(screen.getByLabelText("Cvik"), NAME)
+  expect(screen.getByLabelText("Dopomoc (kg)").value).toBe("15")
 })
 
 test("a pull-up can be helped, a bench press can't", async () => {
