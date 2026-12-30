@@ -1,5 +1,16 @@
 # Progress log
 
+## 2026-12-30 (67th run): App.jsx in parts
+
+From 1,564 lines to 866, with nothing changed for the lifter. Moved by a script that cuts whole blocks, so the code is the same as before; what connects them is new.
+
+- `lib/useWorkoutLog.js`: workouts, templates, the queue, sending it, and every write to the account. **All writing of workouts goes through `changeWorkout`
+  here**, except an import, which calls `touch()` afterwards.
+- `lib/useWeeklyPlan.js`, `lib/useAssignedMuscles.js`, `lib/usePerExercise.js` (goals and notes, which had the same code twice).
+- `components/MobileLayout.jsx`, `DesktopLayout.jsx`: they get finished cards. The form, the history and the summary stay in `App`, next to the layout: a
+  layout is another component now, and React throws away what is inside when a phone is turned.
+- Left in `App`: who is signed in, which form is open and what is in it, and the cards. The form is the next part to move.
+
 ## 2026-12-30 (66th run): settings, goals and notes to another device
 
 - `lib/settingsFile.js`: a JSON file with a version. It is read by the functions that clean up what the browser stores, so a file can't do more than a
