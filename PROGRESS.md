@@ -1,5 +1,11 @@
 # Progress log
 
+## 2026-12-30 (76th run): a random form
+
+- `components/randomForm.test.jsx`: adds, moves, joins, splits, changes, ticks off and reloads in any order, and compares the form with a much simpler model after each action: names,
+  sets, ticked-off sets, supersets and how many times the rest started. 400 rounds of 40 actions found nothing wrong.
+- How much it notices: 10 of 12 faults put in on purpose, with the 40 rounds that run in CI (5 s). One of the other two changes nothing; the other is caught by `supersets.test.js`.
+
 ## 2026-12-30 (75th run): the workout form in parts
 
 `WorkoutForm.jsx` from 906 lines to 328, with nothing changed for the lifter. No test had to change.
