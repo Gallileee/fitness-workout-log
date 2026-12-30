@@ -17,7 +17,13 @@ const AXIS_WIDTH = 40
 
 const number = (value) => formatNumber(value, 1)
 
-function OneRepMaxChart({ history, exercise, units, children }) {
+// Closer labels would be over each other.
+const LABEL_HEIGHT = 12
+// A goal further over the best value would press the line to the bottom.
+const FAR_GOAL = 1.3
+
+// goal: the estimated 1RM a goal needs (kg), drawn as a line of its own.
+function OneRepMaxChart({ history, exercise, units, goal = null, children }) {
   const gradientId = useId()
   const [svgRef, { width: WIDTH, height: HEIGHT }] = useElementSize(FALLBACK_SIZE)
   const unit = weightUnit(units)
@@ -25,18 +31,23 @@ function OneRepMaxChart({ history, exercise, units, children }) {
     date: h.date,
     value: toDisplayWeight(h.e1rm, units),
   }))
+  const best = Math.max(...series.map((h) => h.value))
+  const goalValue = goal !== null && series.length && toDisplayWeight(goal, units) <= best * FAR_GOAL ? toDisplayWeight(goal, units) : null
   const scaled = scaleSeries(
     series.map((h) => h.value),
-    { width: WIDTH - AXIS_WIDTH, height: HEIGHT, padding: PADDING }
+    { width: WIDTH - AXIS_WIDTH, height: HEIGHT, padding: PADDING, include: goalValue === null ? [] : [goalValue] }
   )
-  const { min, max } = scaled
+  const { min } = scaled
   const points = scaled.points.map((p) => ({ x: p.x + AXIS_WIDTH, y: p.y }))
-  // Max at the top, min at the bottom; a flat series has one value, in the middle.
-  const axis =
-    min === null ? [] : max === min ? [{ value: min, y: HEIGHT / 2 }] : [
-      { value: max, y: PADDING },
-      { value: min, y: HEIGHT - PADDING },
-    ]
+  // The goal, the highest value and the lowest one, as far as there is room; a flat series has one value, in the middle.
+  const axis = []
+  if (min !== null) {
+    for (const [value, isGoal] of [[goalValue, true], [best, false], [Math.min(...series.map((h) => h.value)), false]]) {
+      if (value === null) continue
+      const y = scaled.yOf(value)
+      if (axis.every((a) => Math.abs(a.y - y) >= LABEL_HEIGHT)) axis.push({ value, y, isGoal })
+    }
+  }
 
   const first = series[0]
   const last = series[series.length - 1]
@@ -79,11 +90,16 @@ function OneRepMaxChart({ history, exercise, units, children }) {
           </linearGradient>
         </defs>
         {axis.map((a) => (
-          <g key={a.y} className="progress-axis" aria-hidden="true">
+          <g key={a.y} className={`progress-axis ${a.isGoal ? "is-goal" : ""}`} aria-hidden="true">
             <line x1={AXIS_WIDTH} x2={WIDTH} y1={a.y} y2={a.y} />
             <text x={AXIS_WIDTH - 8} y={a.y} dominantBaseline="middle" textAnchor="end">
               {number(a.value)}
             </text>
+            {a.isGoal && (
+              <text x={AXIS_WIDTH + 4} y={a.y - 5}>
+                {t("cíl")}
+              </text>
+            )}
           </g>
         ))}
         {area && <polygon points={area} fill={`url(#${gradientId})`} />}

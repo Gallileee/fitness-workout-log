@@ -30,6 +30,7 @@ import { proposeWarmups } from "../lib/warmupPlan"
 import { beats, bestLifts, groupRecord, standingRecords } from "../lib/records"
 import { estimateOneRepMax, parseLocalDate } from "../lib/stats"
 import { exerciseSessions } from "../lib/exerciseHistory"
+import { goalFor, goalText, isReached, reaches } from "../lib/goals"
 import { liftProgress, lighterWorkout } from "../lib/stall"
 import RecordMark from "./RecordMark"
 import { parseRepRange, suggestProgression, WEIGHT_STEP } from "../lib/progression"
@@ -83,6 +84,7 @@ function exerciseError({ name, sets, reps, weight, unit }) {
 // filled in. saveNote: the same for good news (the first version is saved, there are newer changes).
 // history: the user's other workouts, for the "Minule" (last time) hint and prefill.
 // onOpenExercise(name): shows everything about the chosen exercise (*Historie*).
+// goals: loadGoals() in lib/goals.js; the one of the chosen exercise is shown until it is reached.
 // repRange: "6-10" etc., for the progressive overload suggestion.
 // exerciseRepRanges: per-exercise ranges ({ "lateral raise": "12-15" }) that replace repRange for that exercise;
 // onRepRangeChange(name, range) saves one ("" = follow repRange again). Without it there is no picker.
@@ -115,6 +117,7 @@ function WorkoutForm({
   saveNote = "",
   history = [],
   onOpenExercise,
+  goals,
   repRange = "6-10",
   exerciseRepRanges = {},
   onRepRangeChange,
@@ -217,10 +220,10 @@ function WorkoutForm({
   const exerciseRange = repRangeFor(currentName, exerciseRepRanges, repRange)
   const ownRange = exerciseRepRanges[exerciseKey(currentName)] ?? ""
   // Unless the lift is stuck, or the last workout was a lighter one.
-  const progress = useMemo(
-    () => liftProgress(exerciseSessions(history.filter((w) => !date || w.date <= date), currentName), { on: parseLocalDate(date) }),
-    [history, date, currentName],
-  )
+  const sessions = useMemo(() => exerciseSessions(history.filter((w) => !date || w.date <= date), currentName), [history, date, currentName])
+  const progress = useMemo(() => liftProgress(sessions, { on: parseLocalDate(date) }), [sessions, date])
+  const goal = goalFor(goals, currentName)
+  const goalAhead = goal && !isReached(sessions, goal)
   const working = last && workingSets(last.entries)
   let suggestion = null
   if (working && progress.stalled) suggestion = { ...lighterWorkout(working, units), reason: "stalled" }
@@ -564,6 +567,18 @@ function WorkoutForm({
                       )}
                     </span>
                   )}
+                </p>
+              )}
+              {goalAhead && (
+                <p className="last-time-row">
+                  <span>
+                    <span className="last-time-label">{t("Cíl:")}</span> {goalText(goal, units)}
+                    {!warmup && reaches(typed, goal) && (
+                      <>
+                        , <strong>{t("tímhle ho splníš")}</strong>
+                      </>
+                    )}
+                  </span>
                 </p>
               )}
               {suggestion && (

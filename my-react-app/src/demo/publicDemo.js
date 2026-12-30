@@ -3,7 +3,8 @@
 // year of believable training instead of its eight tidy weeks. Dates count back from today; the numbers are
 // the same for everybody.
 import { replaceTable, supabase } from "./demoSupabaseClient.js"
-import { DEMO_USER } from "../lib/demoMode.js"
+import { DEMO_USER, demoStorage } from "../lib/demoMode.js"
+import { goalsKey } from "../lib/goals.js"
 import { msg, t } from "../lib/i18n.js"
 
 const WEEKS = 26
@@ -13,25 +14,33 @@ const user_id = DEMO_USER.userId
 
 export const DEMO_PLAN = ["push", "off", "pull", "off", "legs", "off", "off"]
 
-// from, to: the weight at the start and where the progress levels off. heavy: a single after the sets now and then.
+// from, to: the weight at the start and where the progress levels off, or (steady) at the end of half a year. step: of its
+// weights, 2.5 kg unless said. heavy: a single after the sets now and then.
 const LIFTS = {
   push: [
     { name: "Bench Press (Barbell)", sets: 4, reps: 6, from: 60, to: 90, heavy: true, warmups: [[10, 20], [5, 42.5], [3, 60]] },
     { name: "Overhead Press (Barbell)", sets: 3, reps: 8, from: 35, to: 50, stuckFrom: 19 }, // the demo shows what the app says about it
-    { name: "Lateral Raise (Dumbbell)", sets: 3, reps: 15, from: 7.5, to: 12.5 },
-    { name: "Triceps Pushdown (Cable)", sets: 3, reps: 12, from: 20, to: 32.5 },
+    { name: "Lateral Raise (Dumbbell)", sets: 3, reps: 12, from: 6.25, to: 15, step: 1.25, steady: true },
+    { name: "Triceps Pushdown (Cable)", sets: 3, reps: 10, from: 20, to: 42.5, steady: true },
   ],
   pull: [
     { name: "Deadlift (Conventional)", sets: 3, reps: 5, from: 90, to: 145, heavy: true, warmups: [[8, 60], [4, 90]] },
     { name: "Pull-up", sets: 3, reps: 5, from: 0, to: 0 },
-    { name: "Seated Cable Row", sets: 3, reps: 10, from: 45, to: 67.5 },
-    { name: "Barbell Curl", sets: 3, reps: 10, from: 20, to: 32.5 },
+    { name: "Seated Cable Row", sets: 3, reps: 8, from: 45, to: 75, steady: true },
+    { name: "Barbell Curl", sets: 3, reps: 8, from: 17.5, to: 35, steady: true },
   ],
   legs: [
     { name: "Squat (Barbell Back)", sets: 4, reps: 5, from: 75, to: 120, heavy: true, warmups: [[10, 20], [5, 50], [3, 75]] },
-    { name: "Romanian Deadlift", sets: 3, reps: 8, from: 60, to: 95 },
-    { name: "Standing Calf Raise", sets: 4, reps: 12, from: 40, to: 70 },
+    { name: "Romanian Deadlift", sets: 3, reps: 8, from: 60, to: 97.5, steady: true },
+    { name: "Standing Calf Raise", sets: 4, reps: 12, from: 40, to: 80, steady: true },
   ],
+}
+
+// Goals are kept in the browser (lib/goals.js); the demo has a storage of its own.
+export const DEMO_GOALS = {
+  "deadlift (conventional)": { weight: 175, reps: 1 },
+  "bench press (barbell)": { weight: 105, reps: 1 },
+  "squat (barbell back)": { weight: 140, reps: 5 },
 }
 
 const NOTES = {
@@ -45,7 +54,7 @@ const NOTES = {
 }
 
 const toIso = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
-const toPlates = (kg) => Math.round(kg / 2.5) * 2.5
+const toPlates = (kg, step = 2.5) => Math.round(kg / step) * step
 
 // mulberry32: numbers from 0 to 1 that only look random.
 function numbers(seed) {
@@ -61,7 +70,8 @@ function numbers(seed) {
 const monday = (today, back) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7) - 7 * back)
 
 // Fast at first, then slower: about 90 % of the way after half a year.
-const weightIn = (lift, week, part = 1) => toPlates(lift.from + (lift.to - lift.from) * (1 - Math.exp(-week / 11)) * part)
+const weightIn = (lift, week, part = 1) =>
+  toPlates(lift.from + (lift.to - lift.from) * (lift.steady ? week / WEEKS : 1 - Math.exp(-week / 11)) * part, lift.step)
 
 // The entries of one lift in week `week` (0 is the oldest).
 function entriesOf(lift, week, random) {
@@ -113,6 +123,7 @@ export function halfYear(today) {
 }
 
 const now = new Date()
+demoStorage().setItem(goalsKey(user_id), JSON.stringify(DEMO_GOALS))
 replaceTable("workouts", halfYear(now))
 replaceTable("weekly_plans", [{ id: "demo-plan", user_id, days: DEMO_PLAN }])
 replaceTable("weekly_plan_history", [{ user_id, week_start: toIso(monday(now, WEEKS - 1)), days: DEMO_PLAN }])

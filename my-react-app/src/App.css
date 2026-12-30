@@ -1379,6 +1379,11 @@ textarea.input {
   stroke-dasharray: 2 4;
 }
 
+.progress-axis.is-goal line {
+  stroke: currentColor;
+  stroke-dasharray: 6 4;
+}
+
 .progress-axis text {
   fill: var(--text-faint);
   font-size: var(--fs-2xs);
@@ -1988,6 +1993,40 @@ textarea.input {
 .history-title {
   font-size: var(--fs-md);
   font-weight: 650;
+}
+
+.goal-head,
+.goal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.goal-head {
+  justify-content: space-between;
+}
+
+.goal-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.goal-remove {
+  margin-left: auto;
+}
+
+/* Under the chart of an exercise with a goal. */
+.goal-line {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+
+.goal-line p {
+  color: var(--text-muted);
 }
 
 .history-sessions {

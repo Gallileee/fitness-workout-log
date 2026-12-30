@@ -34,6 +34,9 @@ const asUtcDay = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.ge
 // "2026-10-26" -> "26. 10.", "26 Oct"
 export const formatShortDate = (iso) => dayFormat("short").format(asUtcDay(parseLocalDate(iso)))
 
+// "26. 10. 2026", "26 Oct 2026"
+export const formatDate = (iso) => dayFormat("date", { year: "numeric" }).format(asUtcDay(parseLocalDate(iso)))
+
 // The two apart, for a narrow column: { day: "26.", month: "10." }, { day: "26", month: "Oct" }.
 export function dayAndMonth(iso) {
   const parts = dayFormat("short").formatToParts(asUtcDay(parseLocalDate(iso)))
