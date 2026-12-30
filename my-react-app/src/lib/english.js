@@ -180,6 +180,16 @@ export default {
   "Podle nastavení": "As in the settings",
   "Nepovedlo se to uložit, úložiště prohlížeče je plné nebo vypnuté.": "This couldn't be saved, because the browser's storage is full or turned off.",
 
+  // Settings as a file
+  "Přenos na jiné zařízení": "Move to another device",
+  "Nastavení, cíle a poznámky ke cvikům jsou jen v tomhle prohlížeči. Stáhni je jako soubor a jinde ho nahraj. Tréninky a plán jsou v účtu.":
+    "Settings, goals and notes to exercises are only in this browser. Download them as a file and upload it elsewhere. Workouts and the plan are in your account.",
+  "Stáhnout": "Download",
+  "Nahrát": "Upload",
+  "Načteno. Cílů: {goals}, poznámek ke cvikům: {notes}.": "Loaded. Goals: {goals}, notes to exercises: {notes}.",
+  "Tohle není soubor s nastavením z téhle aplikace.": "This isn't a settings file of this app.",
+  "Soubor je z novější verze aplikace. Načti ji nejdřív i tady.": "The file is from a newer version of the app. Load that version here first.",
+
   // Installing
   "Měj aplikaci na ploše": "Put the app on your home screen",
   "Otevře se jedním klepnutím, na celou obrazovku a i bez signálu.": "It opens with one tap, on the whole screen and without a signal too.",

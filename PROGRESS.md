@@ -1,5 +1,12 @@
 # Progress log
 
+## 2026-12-30 (66th run): settings, goals and notes to another device
+
+- `lib/settingsFile.js`: a JSON file with a version. It is read by the functions that clean up what the browser stores, so a file can't do more than a
+  hand-edited storage. **Something new kept only in the browser belongs in it too.**
+- A file and not a sync: that would need a table, and the owner applies migrations by hand. When there is one, this file shows what it has to hold.
+- Not in it: an unsaved workout, the queue of what waits to be sent (it would be sent twice), and the language.
+
 ## 2026-12-30 (65th run): a note and a rest for each exercise
 
 - `lib/perExercise.js` is the store goals had, now for anything kept for single exercises in the browser; goals and `lib/exerciseNotes.js` use it.

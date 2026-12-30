@@ -21,12 +21,12 @@ export function sanitizeGoal(value) {
   return { weight, reps }
 }
 
-const goals = perExercise("goals", sanitizeGoal)
-export const goalsKey = goals.keyFor
-export const loadGoals = goals.load
-export const goalFor = goals.find
-export const saveGoal = goals.save
-export const renameGoal = goals.rename
+export const goalStore = perExercise("goals", sanitizeGoal)
+export const goalsKey = goalStore.keyFor
+export const loadGoals = goalStore.load
+export const goalFor = goalStore.find
+export const saveGoal = goalStore.save
+export const renameGoal = goalStore.rename
 
 // Whether a set ({ weight (kg), reps }) is enough. The form shows weights rounded to 0.1 kg.
 export const reaches = (set, goal) => Number(set.weight) >= goal.weight - SAME_WEIGHT && Number(set.reps) >= goal.reps

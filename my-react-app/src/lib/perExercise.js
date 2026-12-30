@@ -10,12 +10,15 @@ const MAX_ENTRIES = 200
 export function perExercise(name, sanitize) {
   const keyFor = (userId) => `fitness.${name}.${userId}`
 
+  function sanitizeAll(stored) {
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) return {}
+    const entries = Object.entries(stored).map(([exercise, value]) => [exerciseKey(exercise), sanitize(value)])
+    return Object.fromEntries(entries.filter(([exercise, value]) => exercise && value !== null).slice(0, MAX_ENTRIES))
+  }
+
   function load(storage, userId) {
     try {
-      const stored = JSON.parse(storage?.getItem(keyFor(userId)) ?? "{}")
-      if (!stored || typeof stored !== "object" || Array.isArray(stored)) return {}
-      const entries = Object.entries(stored).map(([exercise, value]) => [exerciseKey(exercise), sanitize(value)])
-      return Object.fromEntries(entries.filter(([exercise, value]) => exercise && value !== null).slice(0, MAX_ENTRIES))
+      return sanitizeAll(JSON.parse(storage?.getItem(keyFor(userId)) ?? "{}"))
     } catch {
       return {}
     }
@@ -35,6 +38,8 @@ export function perExercise(name, sanitize) {
   return {
     keyFor,
     load,
+    write,
+    sanitizeAll,
     find: (all, exercise) => (Object.hasOwn(all ?? {}, exerciseKey(exercise)) ? all[exerciseKey(exercise)] : null),
     // Saves a value, or removes it (null).
     save(storage, userId, exercise, value) {
