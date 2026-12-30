@@ -1,5 +1,11 @@
 # Progress log
 
+## 2026-12-30 (60th run): a training calendar
+
+- `lib/calendar.js` and `TrainingCalendar.jsx`: under the plan on the desktop (the plan stays first), under the summary on a phone. As many weeks as fit.
+- The shade is the sets of a day next to the lifter's own big days (the 90th percentile), not kilograms: those would make every leg day bright and every arm day pale.
+- 18 px squares are small for a thumb. A wrong day is one more tap, and the same days are in the list, so they weren't made bigger at the cost of weeks.
+
 ## 2026-12-30 (59th run): the app with an account, in real browsers
 
 Until now the browser tests knew only the demo, and the parts most likely to lose a workout ran in jsdom.

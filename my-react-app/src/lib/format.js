@@ -45,6 +45,9 @@ export function dayAndMonth(iso) {
   return { day, month }
 }
 
+// "říj", "Oct"
+export const monthName = (iso) => dayFormat("month", { day: undefined, month: "short" }).format(asUtcDay(parseLocalDate(iso)))
+
 // "2026-10-26" -> "po 26. 10.", "Mon 26 Oct". Falls back to the raw value when it isn't a valid date.
 export function formatWorkoutDate(value, { withYear = false } = {}) {
   const date = parseLocalDate(value)
