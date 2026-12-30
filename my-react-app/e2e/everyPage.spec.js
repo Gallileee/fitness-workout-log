@@ -23,6 +23,12 @@ test('the workout form, and the history over it', async ({ app }) => {
   await form.getByRole('button', { name: /^Další rozcvička/ }).click()
   await form.getByRole('button', { name: /^Série 1, / }).click()
   await check(app)
+  await form.getByRole('button', { name: /^Série 1, / }).click()
+  // Four warm-ups and three sets ticked off, then the question about the last one.
+  for (let i = 0; i < 12 && !(await form.getByText('Všechny série hotové').isVisible()); i++) await form.getByRole('button', { name: / hotová, / }).click()
+  await form.getByRole('radiogroup', { name: /^Kolik opakování ještě zbývalo/ }).getByRole('radio', { name: '2', exact: true }).check()
+  await expect(form.getByText('v rezervě 2').first()).toBeVisible()
+  await check(app)
   await form.getByLabel('Vlastní název cviku').check()
   await form.getByLabel('Cvik', { exact: true }).fill(SQUAT)
   await form.getByRole('button', { name: 'Historie' }).click()

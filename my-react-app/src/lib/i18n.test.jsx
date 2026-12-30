@@ -68,6 +68,9 @@ test("a choice is remembered, and written in the address only where it would be 
   open("/?demo#x")
   await i18n.changeLanguage("cs", localStorage)
   expect(window.location.search + window.location.hash).toBe("?demo&lang=cs#x")
+  open("/?demo=1")
+  await i18n.changeLanguage("en", localStorage)
+  expect(window.location.search).toBe("?demo=1&lang=en")
 })
 
 test("a link keeps the language when the browser would ask for the other one", async () => {

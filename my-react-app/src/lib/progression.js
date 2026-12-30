@@ -21,6 +21,11 @@ function nextStep(weight, step) {
   return (Math.floor(weight / step + 1e-9) + 1) * step
 }
 
+const EASY = 3 // repetitions left
+
+// The repetitions that would be left with another weight, by the same formula as the 1RM estimate (Epley).
+const reserveWith = (weight, last) => 30 * ((last.weight / weight) * (1 + (last.reps + last.reserve) / 30) - 1) - last.reps
+
 // last: { sets, reps, weight, lighter } from the last session (weight in kg): workingSets in lib/setLog.js.
 // lighter: how many of the sets were done with a little less than `weight`.
 // Returns { sets, reps, weight (kg), reason } or null when there is nothing to build on.
@@ -28,6 +33,8 @@ function nextStep(weight, step) {
 //         "weight"     top of the range reached: heavier, back to the bottom of the range
 //         "sets"       top of the range reached, but not by every set with this weight: all of them first
 //         "bodyweight" no weight logged: one more rep
+//         "easy"       at least 3 repetitions were left (last.reserve, lib/effort.js), enough for more weight already
+//         "limit"      nothing was left: the same again, before asking for more
 export function suggestProgression(last, { repRange = "6-10", units = "metric" } = {}) {
   const sets = Math.trunc(Number(last?.sets))
   const reps = Math.trunc(Number(last?.reps))
@@ -35,12 +42,17 @@ export function suggestProgression(last, { repRange = "6-10", units = "metric" }
   if (!(sets >= 1) || !(reps >= 1) || weight < 0) return null
 
   const [min, max] = parseRepRange(repRange)
+  const { reserve } = last
+  const step = WEIGHT_STEP[units] ?? WEIGHT_STEP.metric
+  const heavier = fromDisplayWeight(nextStep(toDisplayWeight(weight, units), step), units)
+  if (reserve === 0 && (weight === 0 || reps < max)) return { sets, reps, weight, reason: "limit" }
+  if (reserve >= EASY && weight > 0 && reps >= min && reps < max && !(last.lighter > 0) && reserveWith(heavier, last) >= 1) {
+    return { sets, reps, weight: heavier, reason: "easy" }
+  }
   if (weight === 0) return { sets, reps: reps + 1, weight: 0, reason: "bodyweight" }
   if (reps < max) return { sets, reps: reps + 1, weight, reason: "reps" }
 
   if (last.lighter > 0) return { sets, reps: max, weight, reason: "sets" }
 
-  const step = WEIGHT_STEP[units] ?? WEIGHT_STEP.metric
-  const heavier = nextStep(toDisplayWeight(weight, units), step)
-  return { sets, reps: min, weight: fromDisplayWeight(heavier, units), reason: "weight" }
+  return { sets, reps: min, weight: heavier, reason: "weight" }
 }

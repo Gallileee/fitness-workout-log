@@ -96,8 +96,8 @@ describe("Strong files", () => {
         note: "Felt strong",
         exercises: [
           { name: "Bench Press (Barbell)", sets: 0, warmupSets: 1, reps: 10, weight: 40 },
-          { name: "Bench Press (Barbell)", sets: 2, reps: 6, weight: 80 },
-          { name: "Bench Press (Barbell)", sets: 1, reps: 5, weight: 80 },
+          { name: "Bench Press (Barbell)", sets: 2, reps: 6, weight: 80, rpe: 8 },
+          { name: "Bench Press (Barbell)", sets: 1, reps: 5, weight: 80, rpe: 9 },
           { name: "Dips", sets: 1, reps: 12, weight: 0 },
         ],
       },
@@ -175,7 +175,8 @@ describe("Hevy files", () => {
         note: "Good pump",
         exercises: [
           { name: "Lat Pulldown (Cable)", sets: 0, warmupSets: 1, reps: 12, weight: 30 },
-          { name: "Lat Pulldown (Cable)", sets: 2, reps: 10, weight: 60 },
+          { name: "Lat Pulldown (Cable)", sets: 1, reps: 10, weight: 60, rpe: 8 },
+          { name: "Lat Pulldown (Cable)", sets: 1, reps: 10, weight: 60, rpe: 10 },
           { name: "Bicep Curl (Dumbbell)", sets: 1, reps: 12, weight: 12.5 },
           { name: "Bicep Curl (Dumbbell)", sets: 1, reps: 12, weight: 10 },
         ],

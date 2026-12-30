@@ -47,7 +47,7 @@ function TrainingCalendar({ workouts, today, units, onShowDay }) {
 
   const handleKeyDown = (e) => {
     const step = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7, Home: -days.length, End: days.length }[e.key]
-    if (!step) return
+    if (!step || e.altKey || e.ctrlKey || e.metaKey) return // the browser's own
     e.preventDefault()
     const at = days.indexOf(tabStop) + step
     const next = days[e.key === "Home" ? 0 : e.key === "End" ? days.length - 1 : at]

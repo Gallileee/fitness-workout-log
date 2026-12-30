@@ -13,6 +13,7 @@
 // - Within a workout, the sets of one exercise are collected in file order,
 //   and consecutive sets with the same reps and weight become one entry
 //   (4 × 6 at 80 kg, then 1 × 5 at 80 kg = two entries), so volume is kept.
+// - The effort (RPE) is kept where it is one (effort.js), else left out: neither app asks for it.
 // - Warm-up sets are kept as warm-ups (warmups.js), which count for nothing.
 // - Skipped, and counted for the preview: sets without reps
 //   (cardio, planks and other timed sets), Strong's "Rest Timer" rows and sets
@@ -21,6 +22,7 @@
 // - The workout type is guessed from its name (Push Day → push, Upper A →
 //   other); for "other", the name is kept in the note.
 import { fromDisplayWeight } from "./preferences.js"
+import { effortField, parseRpe } from "./effort.js"
 import { setFields } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 import { t } from "./i18n.js"
@@ -35,6 +37,7 @@ const COLUMNS = {
     weight: "weight",
     notes: "workout notes",
     setType: "set type",
+    rpe: "rpe",
   },
   hevy: {
     date: "start_time",
@@ -46,6 +49,7 @@ const COLUMNS = {
     weightLbs: "weight_lbs",
     notes: "description",
     setType: "set_type",
+    rpe: "rpe",
   },
 }
 
@@ -175,7 +179,7 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
 
     if (reps <= 0) skipped.noReps++
     else if (weight < 0) skipped.assisted++
-    else workout.sets.get(name).push({ reps, weight, warmup: isWarmupRow(setOrder, get(fields, "setType")) })
+    else workout.sets.get(name).push({ reps, weight, warmup: isWarmupRow(setOrder, get(fields, "setType")), rpe: parseRpe(get(fields, "rpe")) ?? undefined })
   }
 
   const workouts = []
@@ -185,10 +189,12 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
       const runs = []
       for (const set of sets) {
         const last = runs.at(-1)
-        if (last && last.reps === set.reps && last.weight === set.weight && last.warmup === set.warmup) last.count++
+        if (last && last.reps === set.reps && last.weight === set.weight && last.warmup === set.warmup && last.rpe === set.rpe) last.count++
         else runs.push({ ...set, count: 1 })
       }
-      for (const { count, warmup, reps, weight } of runs) exercises.push({ name, ...setFields(count, warmup), reps, weight })
+      for (const { count, warmup, reps, weight, rpe } of runs) {
+        exercises.push({ name, ...setFields(count, warmup), reps, weight, ...(!warmup && effortField(rpe)) })
+      }
     }
     if (!exercises.length) {
       skipped.workouts++

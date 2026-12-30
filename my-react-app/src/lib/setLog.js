@@ -5,6 +5,7 @@
 // too. The functions here read such entries as one exercise and change single sets of it.
 // Warm-up sets are entries of their own too: lib/warmups.js.
 // Pure functions, tested with Vitest.
+import { effortField, reserveOf } from "./effort.js"
 import { formatWeight } from "./preferences.js"
 import { isWarmup, setFields, setsIn, workingEntries } from "./warmups.js"
 import { t } from "./i18n.js"
@@ -29,10 +30,14 @@ export const setCount = (entries) => entries.reduce((sum, ex) => sum + setsIn(ex
 // A file can say anything; more sets than this in one entry aren't written out.
 const MAX_SETS = 1000
 
-// One { reps, weight } for each set, with `warmup` on the warm-ups.
+// One { reps, weight } for each set, with `warmup` on the warm-ups and maybe `rpe` (lib/effort.js) on the others.
 export function setsOf(entries) {
   return entries.flatMap((ex) =>
-    Array.from({ length: Math.min(setsIn(ex), MAX_SETS) }, () => ({ reps: ex.reps, weight: ex.weight, ...(isWarmup(ex) && { warmup: true }) })),
+    Array.from({ length: Math.min(setsIn(ex), MAX_SETS) }, () => ({
+      reps: ex.reps,
+      weight: ex.weight,
+      ...(isWarmup(ex) ? { warmup: true } : effortField(ex.rpe)),
+    })),
   )
 }
 
@@ -55,36 +60,44 @@ function withSets(list, start, sets, newId) {
   const runs = []
   for (const set of sets) {
     const last = runs.at(-1)
-    if (last && last.set.reps === set.reps && last.set.weight === set.weight && sameKind(last.set, set)) last.count++
+    if (last && last.set.reps === set.reps && last.set.weight === set.weight && last.set.rpe === set.rpe && sameKind(last.set, set)) last.count++
     else runs.push({ set, count: 1 })
   }
-  const entries = runs.map(({ set: { reps, weight, warmup }, count }) => ({
+  const entries = runs.map(({ set: { reps, weight, warmup, rpe }, count }) => ({
     id: ids.shift() ?? newId(),
     name: group.name,
     ...setFields(count, warmup),
     reps,
     weight,
+    ...(!warmup && effortField(rpe)),
   }))
   return [...list.slice(0, start), ...entries, ...list.slice(start + group.entries.length)]
 }
 
 const setsAt = (list, start) => setsOf(groupExercises(list).find((g) => g.start === start)?.entries ?? [])
 
-// values: any of { reps, weight, warmup }. What isn't in it stays exactly as it was stored.
+// values: any of { reps, weight, warmup, rpe }. What isn't in it stays exactly as it was stored.
 export function changeSet(list, start, index, values, newId) {
   return withSets(list, start, setsAt(list, start).map((set, i) => (i === index ? { ...set, ...values } : set)), newId)
+}
+
+// How hard a set was isn't known of another one that is only like it.
+function asPlanned(set) {
+  const planned = { ...set }
+  delete planned.rpe
+  return planned
 }
 
 // Every set after `index` like that one. Working sets stay working sets after a warm-up, and the other way round.
 export function repeatSet(list, start, index, newId) {
   const sets = setsAt(list, start)
-  return withSets(list, start, sets.map((set, i) => (i > index && sameKind(set, sets[index]) ? sets[index] : set)), newId)
+  return withSets(list, start, sets.map((set, i) => (i > index && sameKind(set, sets[index]) ? asPlanned(sets[index]) : set)), newId)
 }
 
 // One more set like the last one.
 export function addSet(list, start, newId) {
   const sets = setsAt(list, start)
-  return withSets(list, start, [...sets, sets.at(-1)].filter(Boolean), newId)
+  return withSets(list, start, [...sets, ...sets.slice(-1).map(asPlanned)], newId)
 }
 
 export function removeSet(list, start, index, newId) {
@@ -137,12 +150,16 @@ const CLOSE = 0.9
 
 // What to start from next time, { sets, reps, weight }: the weight most sets were done with (the heavier of
 // two), the fewest repetitions with it, and how many sets were done with it or a little less. A heavier single
-// isn't one of them, and neither is a warm-up. `lighter`: how many of the sets were done with less. Null without sets.
+// isn't one of them, and neither is a warm-up. `lighter`: how many of the sets were done with less.
+// `reserve`: the fewest repetitions left with that weight, when someone said (lib/effort.js). Null without sets.
 export function workingSets(entries) {
   const byWeight = new Map()
+  const reserves = new Map() // the least that was left with each weight
   for (const set of setsOf(workingEntries(entries))) {
     const weight = Number(set.weight) || 0
     byWeight.set(weight, [...(byWeight.get(weight) ?? []), Number(set.reps) || 0])
+    const left = reserveOf(set)
+    if (left !== null) reserves.set(weight, Math.min(left, reserves.get(weight) ?? left))
   }
   let best = null
   for (const [weight, reps] of byWeight) {
@@ -151,5 +168,5 @@ export function workingSets(entries) {
   if (!best) return null
   let lighter = 0
   for (const [weight, reps] of byWeight) if (weight >= best.weight * CLOSE && weight < best.weight) lighter += reps.length
-  return { sets: best.reps.length + lighter, reps: Math.min(...best.reps), weight: best.weight, ...(lighter && { lighter }) }
+  return { sets: best.reps.length + lighter, reps: Math.min(...best.reps), weight: best.weight, ...(lighter && { lighter }), ...(reserves.has(best.weight) && { reserve: reserves.get(best.weight) }) }
 }

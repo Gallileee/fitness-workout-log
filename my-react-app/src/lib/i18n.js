@@ -113,7 +113,7 @@ export async function changeLanguage(next, storage) {
   if (isDemo() || parameters().has(PARAMETER)) {
     const query = parameters()
     query.set(PARAMETER, next)
-    window.history.replaceState(window.history.state, "", `?${query.toString().replace("demo=", "demo")}${window.location.hash}`)
+    window.history.replaceState(window.history.state, "", `?${query.toString().replace(/\bdemo=(?=&|$)/, "demo")}${window.location.hash}`)
   }
 }
 

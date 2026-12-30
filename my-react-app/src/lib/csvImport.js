@@ -8,7 +8,8 @@
 // the errors name the line, so the owner can fix the file and try again.
 // Workouts that are already in the account (same date, type and working sets) are
 // skipped, so importing the same file twice doesn't double the history.
-import { CSV_COLUMNS, WARMUP_COLUMN } from "./csvExport.js"
+import { CSV_COLUMNS, EFFORT_COLUMN, WARMUP_COLUMN } from "./csvExport.js"
+import { effortField, parseRpe } from "./effort.js"
 import { setFields, workingEntries } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 import { WORKOUT_TYPES } from "./workoutTypes.js"
@@ -128,10 +129,13 @@ function exerciseFrom(fields, col, errors, line) {
   const sets = plainSets === null ? null : warmupSets || plainSets
   const reps = parseNumber(raw.reps)
   const weight = parseNumber(raw.weight)
+  const effortText = (fields[col[EFFORT_COLUMN]] ?? "").trim()
+  const rpe = parseRpe(effortText)
   if (!Number.isInteger(sets) || sets < 1) errors.push({ line, message: t("série musí být celé číslo od 1 (je „{value}“).", { value: raw.sets }) })
   else if (!Number.isInteger(reps) || reps < 1) errors.push({ line, message: t("opakování musí být celé číslo od 1 (je „{value}“).", { value: raw.reps }) })
   else if (weight === null || weight < 0) errors.push({ line, message: t("váha musí být číslo od 0 v kg (je „{value}“).", { value: raw.weight }) })
-  else return { name, ...setFields(sets, warmupSets > 0), reps, weight }
+  else if (rpe === null) errors.push({ line, message: t("rpe musí být číslo od 1 do 10 po polovinách (je „{value}“).", { value: effortText }) })
+  else return { name, ...setFields(sets, warmupSets > 0), reps, weight, ...(!warmupSets && effortField(rpe)) }
   return null
 }
 
@@ -183,7 +187,7 @@ function result(workouts, errors, format = null, skipped = null) {
 // one workout, as the export writes them.
 function appRowsToWorkouts(rows, header) {
   const errors = []
-  const col = Object.fromEntries([...CSV_COLUMNS, WARMUP_COLUMN].map((c) => [c, header.indexOf(c)]))
+  const col = Object.fromEntries([...CSV_COLUMNS, WARMUP_COLUMN, EFFORT_COLUMN].map((c) => [c, header.indexOf(c)]))
 
   const workouts = []
   let current = null

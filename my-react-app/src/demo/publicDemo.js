@@ -87,9 +87,14 @@ function entriesOf(lift, week, random) {
   const entry = (count, r, w) => ({ name: lift.name, sets: count, reps: r, weight: w })
 
   const warmups = week >= WEEKS - 6 ? (lift.warmups ?? []).map(([r, w]) => ({ ...entry(0, r, w), warmupSets: 1 })) : []
+  const withReserve = (list, left) => {
+    const last = list.pop() // how it felt is written down for the last set
+    return [...list, ...(last.sets > 1 ? [{ ...last, sets: last.sets - 1 }] : []), { ...last, sets: 1, rpe: 10 - left }]
+  }
   const luck = random()
   const worse = !lighter && (stuck || luck < 0.35)
-  const work = worse ? [entry(sets - 1, reps, weight), entry(1, reps - 1 - Math.floor(random() * 2), weight)] : [entry(sets, reps, weight)]
+  const done = worse ? [entry(sets - 1, reps, weight), entry(1, reps - 1 - Math.floor(random() * 2), weight)] : [entry(sets, reps, weight)]
+  const work = week < WEEKS - 10 ? done : withReserve(done, lighter ? 4 : worse ? 0 : 1 + Math.floor(luck * 3))
   if (lift.heavy && week % 5 === 4 && !lighter) work.push(entry(1, 1, toPlates(weight * 1.12)))
   // One long set with less weight at the end.
   else if (lift.heavy && week % 5 === 1 && !lighter) work.push(entry(1, lift.reps + 5, toPlates(weight * 0.8)))

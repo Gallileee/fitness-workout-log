@@ -1,6 +1,7 @@
 // src/lib/history.js
 // Helpers for logging quickly: what was done last time, and +/− steps for number inputs.
 // Pure functions, tested with Vitest.
+import { effortField } from "./effort.js"
 import { workingEntries } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 
@@ -25,7 +26,7 @@ export function lastPerformance(workouts, exerciseName, { onOrBefore } = {}) {
     if (best && w.date <= best.date) continue
     const entries = workingEntries(w.exercises || [])
       .filter((ex) => String(ex?.name || "").trim().toLowerCase() === key)
-      .map((ex) => ({ sets: Number(ex.sets) || 0, reps: Number(ex.reps) || 0, weight: Number(ex.weight) || 0 }))
+      .map((ex) => ({ sets: Number(ex.sets) || 0, reps: Number(ex.reps) || 0, weight: Number(ex.weight) || 0, ...effortField(ex.rpe) }))
     if (entries.length) best = { date: w.date, entries }
   }
   return best

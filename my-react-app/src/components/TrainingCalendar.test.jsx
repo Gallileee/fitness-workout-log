@@ -44,6 +44,8 @@ test("one stop for Tab, and arrows from day to day that stay inside", async () =
   expect(focused()).toMatch(/^st 30\. 12\. 2026/)
   await user.keyboard("{ArrowDown}{ArrowRight}") // tomorrow and next week aren't there
   expect(focused()).toMatch(/^st 30\. 12\. 2026/)
+  await user.keyboard("{Alt>}{ArrowLeft}{/Alt}")
+  expect(focused()).toMatch(/^st 30\. 12\. 2026/)
   await user.keyboard("{ArrowUp}{ArrowUp}{ArrowLeft}{ArrowLeft}")
   expect(focused()).toMatch(/^po 14\. 12\. 2026/)
   expect(line()).toMatch(/^po 14\. 12\. 2026: Push/)
