@@ -2,7 +2,7 @@
 // Whether a lift is stuck, and the lighter workout to try then. A false alarm costs the lifter progress and a
 // late one only a week, so the rule waits. Pure functions, tested with Vitest.
 import { bestSets } from "./exerciseHistory.js"
-import { fromDisplayWeight, toDisplayWeight } from "./preferences.js"
+import { KG_PER_LB, fromDisplayWeight } from "./preferences.js"
 import { WEIGHT_STEP } from "./progression.js"
 import { workingSets } from "./setLog.js"
 import { parseLocalDate } from "./stats.js"
@@ -13,6 +13,7 @@ const MIN_DAYS = 14 // since the last better one
 const BREAK_DAYS = 21 // a longer break starts from nothing
 const RECENT_DAYS = 28 // a lift left alone for longer isn't stuck
 const LIGHTER = 0.9 // this part of the last working weight or less, with less work, is a rest, not an attempt
+const ROUNDING = 0.01 // a weight in lb is stored to 0.01 kg: 180 lb is a little over 90 % of 200 lb
 const MORE_WORK = 1.01 // so that a weight rounded to 0.1 kg isn't progress
 
 const daysBetween = (from, to) => Math.round((to - from) / 86_400_000)
@@ -41,7 +42,7 @@ export function liftProgress(sessions, { on }) {
     const nextBest = bestSets([{ date, entries }, { date, entries: best.map((set) => ({ ...set, sets: 1 })) }]) // newest first
     const work = workOf(entries)
     const better = work > mostWork * MORE_WORK || nextBest.some((set) => !best.some((old) => sameSet(old, set)))
-    const lighter = last !== null && working.weight > 0 && working.weight <= last.weight * LIGHTER && work < last.work
+    const lighter = last !== null && working.weight > 0 && working.weight <= last.weight * LIGHTER + ROUNDING && work < last.work
     state = {
       attempts: better || lighter ? 0 : state.attempts + 1,
       betterOn: better ? date : state.betterOn,
@@ -62,6 +63,8 @@ export function liftProgress(sessions, { on }) {
 export function lighterWorkout({ sets, reps, weight }, units) {
   const step = WEIGHT_STEP[units] ?? WEIGHT_STEP.metric
   const target = weight * LIGHTER
-  const onPlates = fromDisplayWeight(Math.floor(toDisplayWeight(target, units) / step + 1e-9) * step, units)
+  // Not through toDisplayWeight(): 2.475 rounded to 2.5 wouldn't be lighter enough. A weight in lb is stored to 0.01 kg.
+  const shown = units === "imperial" ? target / KG_PER_LB : target
+  const onPlates = fromDisplayWeight(Math.floor(shown / step + 0.005) * step, units)
   return { sets: Math.min(sets, Math.max(2, sets - 1)), reps, weight: onPlates > 0 ? onPlates : target }
 }

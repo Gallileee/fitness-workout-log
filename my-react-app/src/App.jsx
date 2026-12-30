@@ -73,6 +73,7 @@ import {
   withQueue,
 } from "./lib/pendingChanges"
 import { applyChange, sendQueue } from "./lib/workoutSync"
+import { inOneTab } from "./lib/otherTabs"
 import { isSessionUnreachable, requireSession, signOut } from "./lib/session"
 import { useAppUpdate } from "./lib/appUpdate"
 import { formatSets, formatWarmups, groupExercises } from "./lib/setLog"
@@ -404,7 +405,10 @@ function App() {
     setPendingSync({ busy: true, error: "" })
     let message = ""
     try {
-      await sendQueue(supabase, browserStorage(), queueUserId, { onRow: applyRow, onQueue: refreshQueue })
+      // Two tabs could send the same workout, and the slower one bring it back after it was deleted.
+      await inOneTab(`fitness.sync.${queueUserId}`, () =>
+        sendQueue(supabase, browserStorage(), queueUserId, { onRow: applyRow, onQueue: refreshQueue }),
+      )
     } catch (err) {
       if (!isNetworkError(err)) message = t("Nepovedlo se odeslat trénink: ") + (err?.message || t("neznámá chyba"))
     }

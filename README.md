@@ -186,6 +186,7 @@ The browser tests (`my-react-app/e2e`, Playwright) run on the production build a
 - `everyPage.spec.js`: every page and dialog has no WCAG 2.1 A or AA violation that axe can find, and is never wider than the screen.
 - `exerciseHistory.spec.js`: Escape, the focus and two dialogs over each other, which are the browser's work.
 - `english.spec.js`: every page in English with nothing Czech left on it, and switching the language with a rest running.
+- `twoTabs.spec.js`: the app with an account, against a server played by the test: a workout that two tabs send at once and one of them deletes stays deleted.
 - `demo.spec.js`: from the sign-in page to the demo and back, a record from the form to the exercise's history, nothing sent to another address, `localStorage` untouched.
 
 `src/test/setup.js` adds stand-ins for browser APIs that jsdom lacks (`matchMedia`, `ResizeObserver`) and cleans up after each test.
