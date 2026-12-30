@@ -315,7 +315,8 @@ describe("WorkoutForm: today's planned exercises", () => {
   })
 
   test("an exercise that isn't in the list is used as a custom name", async () => {
-    const { user } = setup({ plannedExercises: planned, history, initialDate: "2026-11-06" })
+    const other = history.map((w) => ({ ...w, type: "other" })) // so it isn't one of the own exercises of this type
+    const { user } = setup({ plannedExercises: planned, history: other, initialDate: "2026-11-06" })
     await user.click(screen.getByRole("button", { name: "Dips" }))
 
     expect(screen.getByLabelText("Vlastní název cviku").checked).toBe(true)

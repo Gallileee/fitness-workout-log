@@ -1,5 +1,12 @@
 # Progress log
 
+## 2026-12-30 (78th run): choosing an exercise
+
+- `lib/exerciseChoices.js`: the list starts with the lifter's own exercises of that type, so a name of one's own is typed only once. *Full body* had an empty list; it has all types now.
+- A typed name of a known exercise fills in its numbers, and another name of one is noticed with the matcher of the import.
+- The first version filled the numbers in when the field was left. A browser test on the phone size failed on it: the content moved between pressing and releasing the button under it, so
+  the tap was lost. Nothing on the page may move because a field lost the focus.
+
 ## 2026-12-30 (77th run): a README to read
 
 - The README had 9,800 words and called things by their Czech names. It has about 600 now, with screenshots in English.

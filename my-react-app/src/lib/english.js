@@ -663,6 +663,11 @@ export default {
   "Smazat celý trénink? Nejde to vrátit.": "Delete the whole workout? This can't be undone.",
   "Uloženo jako šablona „{name}“. Najdeš ji v novém tréninku.": "Saved as the template “{name}”. You will find it in a new workout.",
 
+  // Choosing an exercise
+  "Tvoje cviky": "Your exercises",
+  "Další: {type}": "More: {type}",
+  "Nemyslíš {name}? Historie pak zůstane pohromadě.": "Do you mean {name}? Its history then stays in one place.",
+
   // Timed sets
   "{n} s": "{n} s",
   "+{n} s": "+{n} s",

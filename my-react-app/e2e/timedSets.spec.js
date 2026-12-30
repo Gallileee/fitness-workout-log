@@ -5,7 +5,7 @@ test('a plank is written down in seconds, from the form to the history', async (
   await app.getByRole('button', { name: 'Nový trénink' }).click()
   const form = dialog(app, 'Nový trénink')
   await form.getByLabel('Vlastní název cviku').check()
-  await form.getByLabel('Cvik', { exact: true }).fill('Plank')
+  await form.getByLabel('Cvik', { exact: true }).fill('Wall Sit')
   await expect(form.getByLabel('Čas (s)', { exact: true })).toHaveValue('30')
   await check(app)
   await form.getByLabel('Vlastní název cviku').uncheck()
