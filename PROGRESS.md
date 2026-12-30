@@ -1,5 +1,12 @@
 # Progress log
 
+## 2026-12-30 (77th run): a README to read
+
+- The README had 9,800 words and called things by their Czech names. It has about 600 now, with screenshots in English.
+- The rest is in `docs/FEATURES.md`, `docs/HOW-IT-WORKS.md` and `docs/DATABASE.md`, with the names of the English interface, taken from `english.js`. A new feature goes to
+  `FEATURES.md`; the README changes only when the short version isn't true any more.
+- Put right on the way: the limitations still said that supersets, times and RPE are lost on import.
+
 ## 2026-12-30 (76th run): a random form
 
 - `components/randomForm.test.jsx`: adds, moves, joins, splits, changes, ticks off and reloads in any order, and compares the form with a much simpler model after each action: names,
