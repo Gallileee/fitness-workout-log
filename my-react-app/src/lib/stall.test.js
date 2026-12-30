@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest"
 import { liftProgress, lighterWorkout } from "./stall"
 import { exerciseSessions } from "./exerciseHistory"
 import { workingSets } from "./setLog"
+import { fromDisplayWeight, toDisplayWeight } from "./preferences"
 
 const iso = (day) => new Date(Date.UTC(2026, 0, 1 + day)).toISOString().slice(0, 10)
 const local = (day) => new Date(2026, 0, 1 + day)
@@ -112,6 +113,18 @@ describe("liftProgress", () => {
 })
 
 describe("lighterWorkout", () => {
+  test("is light enough to count as a rest from any weight, and not much lighter than that needs", () => {
+    for (const [units, step] of [["metric", 1.25], ["imperial", 2.5]]) {
+      for (let shown = step; shown <= 700; shown += step) {
+        const kg = fromDisplayWeight(shown, units)
+        const { sets, reps, weight } = lighterWorkout({ sets: 3, reps: 5, weight: kg }, units)
+        expect([units, shown, progress([[set(3, 5, kg)], [set(sets, reps, weight)]]).lighter]).toEqual([units, shown, true])
+        const plates = units === "imperial" ? 5 : 2.5
+        expect(toDisplayWeight(weight, units)).toBeGreaterThan(shown * 0.9 - plates - 0.1)
+      }
+    }
+  })
+
   test("one set less and 90 % of the weight, down to what the gym has", () => {
     expect(lighterWorkout({ sets: 4, reps: 6, weight: 87.5 }, "metric")).toEqual({ sets: 3, reps: 6, weight: 77.5 })
     expect(lighterWorkout({ sets: 3, reps: 5, weight: 100 }, "metric")).toEqual({ sets: 2, reps: 5, weight: 90 })
