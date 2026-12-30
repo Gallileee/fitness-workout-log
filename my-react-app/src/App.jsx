@@ -12,6 +12,7 @@ import ExerciseHistory from "./components/ExerciseHistory"
 import ProgressChart from "./components/ProgressChart"
 import WeeklyPlan from "./components/WeeklyPlan"
 import PlanAdherence from "./components/PlanAdherence"
+import WorkoutSummary from "./components/WorkoutSummary"
 import TrainingCalendar from "./components/TrainingCalendar"
 import TodayCard from "./components/TodayCard"
 import RestTimerPanel from "./components/RestTimerPanel"
@@ -57,6 +58,7 @@ import {
   saveWorkoutsCopy,
 } from "./lib/deviceCopy"
 import { standingRecords } from "./lib/records"
+import { summarizeWorkout } from "./lib/workoutSummary"
 import { goalFor, goalsKey, loadGoals, saveGoal } from "./lib/goals"
 import { planRename, renameInPreferences, renameInTemplates } from "./lib/renameExercise"
 import { addPending, isNetworkError, pendingKey, pendingText, refusedText } from "./lib/pendingWorkouts"
@@ -225,6 +227,7 @@ function App() {
 
   const [view, setView] = useState("dashboard")
   const [page, setPage] = useState("overview")
+  const [finished, setFinished] = useState(null) // the workout that was just saved, for its summary
   const [historyOf, setHistoryOf] = useState(null) // the exercise whose history is open
   // The weekly plan comes first: it matters more day to day than the records.
   const [sideTab, setSideTab] = useState("plan")
@@ -851,6 +854,11 @@ function App() {
     if (isLast) {
       workout.finish()
       closeForm()
+      if (editingId === null) {
+        const saved = { id, ...version }
+        const summary = summarizeWorkout(saved, workouts, goals)
+        if (summary.lifts.length) setFinished({ workout: saved, summary, waiting: isQueued(browserStorage(), user.userId, id) })
+      }
     } else if (isOpen()) {
       setSaving(false)
       setSaveNote(t(SAVE_AGAIN))
@@ -1024,6 +1032,7 @@ function App() {
   // LOGIN VIEW
   if (!user) {
     if (historyOf !== null) setHistoryOf(null) // not for whoever signs in next
+    if (finished !== null) setFinished(null)
     return (
       <div key={language} className="app-shell" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
         <Login onLogin={handleLogin} />
@@ -1200,6 +1209,8 @@ function App() {
   const exerciseHistory = historyOf !== null && (
     <ExerciseHistory key="exercise-history" name={historyOf} workouts={workouts} records={records} units={units} today={todayDate} goal={goalFor(goals, historyOf)} onGoalChange={handleGoalChange} onRename={dialogOpen ? undefined : handleRename} onClose={closeHistory} />
   )
+
+  const summary = finished && <WorkoutSummary key="summary" {...finished} units={units} onClose={() => setFinished(null)} />
 
   // The key keeps the open form when the layout changes (a turned phone): the two layouts render
   // it after a different number of siblings, and without it the form would start again.
@@ -1386,6 +1397,7 @@ function App() {
 
         {dialog}
         {exerciseHistory}
+        {summary}
       </div>
     )
   }
@@ -1503,6 +1515,7 @@ function App() {
 
       {dialog}
       {exerciseHistory}
+      {summary}
     </div>
   )
 }

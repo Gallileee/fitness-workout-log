@@ -1,5 +1,13 @@
 # Progress log
 
+## 2026-12-30 (63rd run): a summary after saving
+
+- `lib/workoutSummary.js` compares, `WorkoutSummary.jsx` shows it once, after the first save of a new workout (not after an edit, and not when there is only a
+  note). It also comes with no connection and says that the workout waits.
+- *Lepší / slabší než minule* is the best set by Epley without the limit of 10 repetitions, unlike the 1RM estimate elsewhere: two sets of one exercise are
+  compared, and that works for longer ones too. *Slabší* is grey, not red: a lighter day isn't a mistake.
+- In tests, `getByRole("dialog")` after saving finds the summary; ask for the form by its name.
+
 ## 2026-12-30 (62nd run): renaming an exercise, and joining two
 
 - `lib/renameExercise.js` plans it, `handleRename` in `App.jsx` does it: templates first, then one workout after another through `changeWorkout`, so each is

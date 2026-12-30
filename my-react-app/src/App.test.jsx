@@ -9,6 +9,9 @@ import { toIsoDate } from "./lib/adherence"
 import { historyWeekOf } from "./lib/weeklyPlanStore"
 import { SYNCED_KEY } from "./lib/exerciseMusclesStore"
 
+// The form, not the summary that opens after saving.
+const FORM = { name: /^(Nový|Upravit) trénink$/ }
+
 vi.mock("./supabaseClient", () => import("./demo/demoSupabaseClient.js"))
 
 // A query builder whose every call fails like an unreachable server.
@@ -80,7 +83,7 @@ async function renderApp() {
 
 async function fillNewWorkout(user, note) {
   await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-  const dialog = screen.getByRole("dialog")
+  const dialog = screen.getByRole("dialog", FORM)
   const form = within(dialog)
   // The form starts as today's planned workout; these tests pick their own date and type.
   await user.clear(form.getByLabelText("Datum"))
@@ -113,7 +116,7 @@ describe("App", () => {
       expect(screen.queryByRole("button", { name: /^Dnes/ })).toBeNull() // no separate shortcut
       await user.click(screen.getByRole("button", { name: "Nový trénink" }))
 
-      const form = within(screen.getByRole("dialog"))
+      const form = within(screen.getByRole("dialog", FORM))
       expect(form.getByLabelText("Datum").value).toBe(toIsoDate(friday))
       expect(form.getByLabelText("Typ tréninku").value).toBe("push")
 
@@ -123,7 +126,7 @@ describe("App", () => {
       await user.click(form.getByRole("button", { name: "Přidat cvik" }))
       await user.click(form.getByRole("button", { name: "Uložit trénink" }))
 
-      expect(screen.queryByRole("dialog")).toBeNull()
+      expect(screen.queryByRole("dialog", FORM)).toBeNull()
     } finally {
       vi.useRealTimers()
     }
@@ -132,7 +135,7 @@ describe("App", () => {
   test("adding an exercise starts the rest timer, which keeps running after the dialog closes", async () => {
     const user = await renderApp()
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    const form = within(screen.getByRole("dialog"))
+    const form = within(screen.getByRole("dialog", FORM))
     // The form starts as today's planned type, which depends on the weekday.
     await user.selectOptions(form.getByLabelText("Typ tréninku"), "push")
     await user.selectOptions(form.getByLabelText("Cvik"), "Bench Press (Barbell)")
@@ -142,7 +145,7 @@ describe("App", () => {
     expect(form.getByRole("timer").textContent).toMatch(/^1:(30|29)$/)
 
     await user.click(form.getByRole("button", { name: "Zrušit" }))
-    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.queryByRole("dialog", FORM)).toBeNull()
     expect(screen.getByRole("timer").textContent).toMatch(/^1:(30|29|28)$/)
 
     await user.click(screen.getByRole("button", { name: "Zastavit pauzu" }))
@@ -152,7 +155,7 @@ describe("App", () => {
   test("a rep range chosen for one exercise is saved and used the next time", async () => {
     const user = await renderApp()
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    let form = within(screen.getByRole("dialog"))
+    let form = within(screen.getByRole("dialog", FORM))
     await user.selectOptions(form.getByLabelText("Typ tréninku"), "push")
     await user.selectOptions(form.getByLabelText("Cvik"), "Bench Press (Barbell)")
     await user.selectOptions(form.getByLabelText("Rozsah pro tento cvik"), "4-6")
@@ -161,7 +164,7 @@ describe("App", () => {
 
     await user.click(form.getByRole("button", { name: "Zrušit" }))
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    form = within(screen.getByRole("dialog"))
+    form = within(screen.getByRole("dialog", FORM))
     await user.selectOptions(form.getByLabelText("Typ tréninku"), "push")
     await user.selectOptions(form.getByLabelText("Cvik"), "Bench Press (Barbell)")
     expect(form.getByLabelText("Rozsah pro tento cvik").value).toBe("4-6")
@@ -286,14 +289,14 @@ describe("App", () => {
 
     // Today's workout with 4 sets of bench press: 4 more for the chest.
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    const form = within(screen.getByRole("dialog"))
+    const form = within(screen.getByRole("dialog", FORM))
     await user.selectOptions(form.getByLabelText("Typ tréninku"), "push")
     await user.selectOptions(form.getByLabelText("Cvik"), "Bench Press (Barbell)")
     await user.clear(form.getByLabelText("Série"))
     await user.type(form.getByLabelText("Série"), "4")
     await user.click(form.getByRole("button", { name: "Přidat cvik" }))
     await user.click(form.getByRole("button", { name: "Uložit trénink" }))
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("dialog", FORM)).toBeNull())
     expect(chestSets()).toBe(before + 4)
 
     // Filtering the history to Legs leaves the weekly count alone.
@@ -311,7 +314,7 @@ describe("App", () => {
 
     // Today: 3 sets of a name the rules don't know.
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    const form = within(screen.getByRole("dialog"))
+    const form = within(screen.getByRole("dialog", FORM))
     await user.selectOptions(form.getByLabelText("Typ tréninku"), "legs")
     await user.click(form.getByLabelText("Vlastní název cviku"))
     await user.type(form.getByLabelText("Cvik"), "Sled Push")
@@ -319,7 +322,7 @@ describe("App", () => {
     await user.type(form.getByLabelText("Série"), "3")
     await user.click(form.getByRole("button", { name: "Přidat cvik" }))
     await user.click(form.getByRole("button", { name: "Uložit trénink" }))
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("dialog", FORM)).toBeNull())
 
     await user.click(screen.getByRole("tab", { name: "Partie" }))
     const before = quadSets()
@@ -494,8 +497,8 @@ describe("App", () => {
 
       await user.click(screen.getByRole("button", { name: "Nový trénink" }))
       await waitFor(() => expect(lock.held).toBe(1))
-      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zavřít" }))
-      expect(screen.queryByRole("dialog")).toBeNull()
+      await user.click(within(screen.getByRole("dialog", FORM)).getByRole("button", { name: "Zavřít" }))
+      expect(screen.queryByRole("dialog", FORM)).toBeNull()
       await new Promise((resolve) => setTimeout(resolve, 50))
       expect(lock.held).toBe(1)
       expect(lock.requests).toBe(1) // never dropped and requested again
@@ -515,7 +518,7 @@ describe("App", () => {
     const form = await fillNewWorkout(user, "Added by the app test")
     await user.click(form.getByRole("button", { name: "Uložit trénink" }))
 
-    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.queryByRole("dialog", FORM)).toBeNull()
     expect(await screen.findByText("Added by the app test")).toBeTruthy()
   })
 
@@ -562,7 +565,7 @@ describe("App", () => {
     expect(await screen.findByText("Uloženo jako šablona „My Legs“. Najdeš ji v novém tréninku.")).toBeTruthy()
 
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    const form = within(screen.getByRole("dialog"))
+    const form = within(screen.getByRole("dialog", FORM))
     const picker = form.getByLabelText("Šablona")
     expect([...picker.options].filter((o) => /^my legs/i.test(o.textContent))).toHaveLength(1)
     const option = [...picker.options].find((o) => o.textContent.startsWith("My Legs"))
@@ -640,8 +643,8 @@ describe("App", () => {
     failTable("workout_templates", 'relation "workout_templates" does not exist')
     const user = await renderApp()
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    expect(within(screen.getByRole("dialog")).queryByLabelText("Šablona")).toBeNull()
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zavřít" }))
+    expect(within(screen.getByRole("dialog", FORM)).queryByLabelText("Šablona")).toBeNull()
+    await user.click(within(screen.getByRole("dialog", FORM)).getByRole("button", { name: "Zavřít" }))
     await user.click(screen.getByRole("button", { name: "Nastavení" }))
     expect(screen.getByText(/Šablony teď nejdou načíst ani uložit/)).toBeTruthy()
   })
@@ -654,7 +657,7 @@ describe("App", () => {
 
     await user.click(form.getByRole("button", { name: "Uložit trénink" }))
 
-    expect(screen.getByRole("dialog")).toBeTruthy()
+    expect(screen.getByRole("dialog", FORM)).toBeTruthy()
     expect((await form.findByRole("alert")).textContent).toContain("Server error 500")
     expect(form.getByLabelText("Poznámka").value).toBe("Must not get lost")
     expect(form.getByText("Cviky v tréninku (1)")).toBeTruthy()
@@ -662,7 +665,7 @@ describe("App", () => {
     // Once the server works again, saving the same form works.
     vi.mocked(supabase.from).mockRestore()
     await user.click(form.getByRole("button", { name: "Uložit trénink" }))
-    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.queryByRole("dialog", FORM)).toBeNull()
     expect(await screen.findByText("Must not get lost")).toBeTruthy()
   })
 
@@ -723,7 +726,7 @@ describe("App", () => {
   test("the workout form shows last time's numbers from the user's history", async () => {
     const user = await renderApp()
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    const form = within(screen.getByRole("dialog"))
+    const form = within(screen.getByRole("dialog", FORM))
     await user.selectOptions(form.getByLabelText("Typ tréninku"), "legs")
     await user.selectOptions(form.getByLabelText("Cvik"), "Squat (Barbell Back)")
 
@@ -739,7 +742,7 @@ describe("App", () => {
     await user.click(screen.getByRole("radio", { name: "4–6" }))
 
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    const form = within(screen.getByRole("dialog"))
+    const form = within(screen.getByRole("dialog", FORM))
     // The form starts as today's planned type, which depends on the weekday.
     await user.selectOptions(form.getByLabelText("Typ tréninku"), "push")
     await user.selectOptions(form.getByLabelText("Cvik"), "Bench Press (Barbell)")
@@ -837,7 +840,7 @@ describe("App on a phone (gym mode)", () => {
       expect(screen.getByRole("button", { name: "Spustit 1:30" }).className).toContain("btn-secondary")
 
       await user.click(screen.getByRole("button", { name: "Začít Push" }))
-      const form = within(screen.getByRole("dialog"))
+      const form = within(screen.getByRole("dialog", FORM))
       expect(form.getByLabelText("Datum").value).toBe(toIsoDate(friday))
       expect(form.getByLabelText("Typ tréninku").value).toBe("push")
       expect(form.getByRole("button", { name: "Bench Press (Barbell)" })).toBeTruthy()
@@ -873,7 +876,7 @@ describe("an unsaved new workout (draft)", () => {
 
   async function startDraft(user, note = "tab dropped") {
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    const form = within(screen.getByRole("dialog"))
+    const form = within(screen.getByRole("dialog", FORM))
     await user.selectOptions(form.getByLabelText("Typ tréninku"), "push")
     await user.selectOptions(form.getByLabelText("Cvik"), "Bench Press (Barbell)")
     await user.click(form.getByRole("button", { name: "Přidat cvik" }))
@@ -889,14 +892,14 @@ describe("an unsaved new workout (draft)", () => {
     cleanup() // the tab is gone; localStorage stays
     user = await renderApp()
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    const form = within(screen.getByRole("dialog"))
+    const form = within(screen.getByRole("dialog", FORM))
     expect(form.getByRole("status").textContent).toMatch(/^Neuložený trénink z \d+\. \d+\. ve? \d+:\d{2} je zpátky\./)
     expect(within(form.getByRole("region", { name: "Cviky v tréninku" })).getByText("Bench Press (Barbell)")).toBeTruthy()
     expect(form.getByLabelText("Poznámka").value).toBe("tab dropped")
     expect(form.getByLabelText("Typ tréninku").value).toBe("push")
 
     await user.click(form.getByRole("button", { name: "Uložit trénink" }))
-    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.queryByRole("dialog", FORM)).toBeNull()
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
   })
 
@@ -913,7 +916,7 @@ describe("an unsaved new workout (draft)", () => {
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
     await user.click(screen.getByRole("button", { name: /^Série 2 hotová/ }))
     await user.click(screen.getByRole("button", { name: "Uložit trénink" }))
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("dialog", FORM)).toBeNull())
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
     const copies = insert.mock.calls.filter(([key]) => key.startsWith("fitness.deviceCopy."))
     insert.mockRestore()
@@ -954,18 +957,18 @@ describe("an unsaved new workout (draft)", () => {
     expect(localStorage.getItem(DRAFT_KEY)).not.toBeNull()
 
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    form = within(screen.getByRole("dialog"))
+    form = within(screen.getByRole("dialog", FORM))
     expect(form.getByLabelText("Poznámka").value).toBe("tab dropped")
     await user.click(form.getByRole("button", { name: "Zahodit" }))
 
-    form = within(screen.getByRole("dialog"))
+    form = within(screen.getByRole("dialog", FORM))
     expect(form.queryByRole("status")).toBeNull()
     expect(form.getByText("Zatím žádný cvik.")).toBeTruthy()
     expect(form.getByLabelText("Poznámka").value).toBe("")
     expect(form.getByLabelText("Datum").value).toBe(toIsoDate(new Date()))
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
     // The fresh form is the focus target, so a keyboard user isn't left on a removed button.
-    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true)
+    expect(screen.getByRole("dialog", FORM).contains(document.activeElement)).toBe(true)
   })
 
   test("a failed save keeps the draft", async () => {
@@ -980,11 +983,11 @@ describe("an unsaved new workout (draft)", () => {
   test("editing a saved workout neither reads nor writes the draft", async () => {
     const user = await renderApp()
     await startDraft(user, "my draft")
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zrušit" }))
+    await user.click(within(screen.getByRole("dialog", FORM)).getByRole("button", { name: "Zrušit" }))
     const before = localStorage.getItem(DRAFT_KEY)
 
     await user.click(screen.getAllByRole("button", { name: /^Upravit trénink/ })[0])
-    const form = within(screen.getByRole("dialog"))
+    const form = within(screen.getByRole("dialog", FORM))
     expect(form.queryByRole("status")).toBeNull()
     expect(form.getByLabelText("Poznámka").value).not.toBe("my draft")
     await user.type(form.getByLabelText("Poznámka"), " edited")
@@ -1008,7 +1011,7 @@ describe("an unsaved new workout (draft)", () => {
     localStorage.setItem(DRAFT_KEY, stored)
     const user = await renderApp()
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    const form = within(screen.getByRole("dialog"))
+    const form = within(screen.getByRole("dialog", FORM))
     expect(form.getByLabelText("Datum").value).toBe("2026-12-01")
     expect(form.getByLabelText("Typ tréninku").value).toBe("legs")
     expect(localStorage.getItem(DRAFT_KEY)).toBe(stored)
@@ -1038,7 +1041,7 @@ describe("saving a new workout with no connection", () => {
   test("queues it, closes the dialog, clears the draft and lists it as waiting", async () => {
     const user = await renderApp()
     await saveOffline(user, "no signal 1")
-    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.queryByRole("dialog", FORM)).toBeNull()
     expect(localStorage.getItem("fitness.workoutDraft.demo-user")).toBeNull()
     expect(queued()).toHaveLength(1)
     expect(queued()[0]).toMatchObject({ date: "2026-11-02", type: "push", note: "no signal 1" })
@@ -1200,7 +1203,7 @@ describe("saving a new workout with no connection", () => {
       const user = await renderApp()
       const form = await fillNewWorkout(user, "plain http")
       await user.click(form.getByRole("button", { name: "Uložit trénink" }))
-      expect(screen.queryByRole("dialog")).toBeNull()
+      expect(screen.queryByRole("dialog", FORM)).toBeNull()
       expect(await serverRows("plain http")).toHaveLength(1)
     } finally {
       Object.defineProperty(globalThis.crypto, "randomUUID", { value: original, configurable: true })
@@ -1218,7 +1221,7 @@ describe("saving a new workout with no connection", () => {
 
 describe("saving on a slow connection", () => {
   const ID = "00000000-0000-4000-8000-0000000000ee"
-  const note = () => screen.getByRole("dialog").querySelector("textarea")
+  const note = () => screen.getByRole("dialog", FORM).querySelector("textarea")
   const rowsWith = async (pattern) =>
     (await supabase.from("workouts").select("*").eq("user_id", "demo-user")).data.filter((w) => pattern.test(w.note ?? ""))
 
@@ -1274,7 +1277,7 @@ describe("saving on a slow connection", () => {
 
   async function openEdit(user, text = "slow") {
     await user.click(within(screen.getByText(text).closest(".workout-card")).getByRole("button", { name: /^Upravit trénink/ }))
-    return within(screen.getByRole("dialog"))
+    return within(screen.getByRole("dialog", FORM))
   }
 
   test("a new workout tapped several times is saved once, and the form says it is saving", async () => {
@@ -1287,7 +1290,7 @@ describe("saving on a slow connection", () => {
     expect(save.getAttribute("aria-disabled")).toBe("true")
     await user.click(save)
     await release()
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("dialog", FORM)).toBeNull())
     expect(await rowsWith(/slow new/)).toHaveLength(1)
   })
 
@@ -1300,7 +1303,7 @@ describe("saving on a slow connection", () => {
     expect(form.getByRole("alert").textContent).toMatch(/duplicate key/)
     await user.type(note(), " longer")
     await user.click(form.getByRole("button", { name: "Uložit trénink" }))
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("dialog", FORM)).toBeNull())
     expect((await rowsWith(/slow new/)).map((w) => w.note)).toEqual(["slow new longer"])
     expect(screen.queryByText("Čeká na rozhodnutí")).toBeNull()
   })
@@ -1314,10 +1317,10 @@ describe("saving on a slow connection", () => {
     vi.restoreAllMocks()
     user = await renderApp()
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-    form = within(screen.getByRole("dialog"))
+    form = within(screen.getByRole("dialog", FORM))
     expect(note().value).toBe("slow new")
     await user.click(form.getByRole("button", { name: "Uložit trénink" }))
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("dialog", FORM)).toBeNull())
     expect(await rowsWith(/slow new/)).toHaveLength(1)
 
     // The same draft open here while another tab has already queued its version.
@@ -1326,7 +1329,7 @@ describe("saving on a slow connection", () => {
     const queued = { id, date: toIsoDate(new Date()), type: "pull", exercises: [], note: "slow other tab" }
     localStorage.setItem("fitness.pendingWorkouts.demo-user", JSON.stringify([queued]))
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Uložit trénink" }))
+    await user.click(within(screen.getByRole("dialog", FORM)).getByRole("button", { name: "Uložit trénink" }))
     expect(await screen.findByText(/v jiné záložce změnil/)).toBeTruthy()
     expect(screen.getByText("slow other tab")).toBeTruthy()
     localStorage.clear()
@@ -1349,7 +1352,7 @@ describe("saving on a slow connection", () => {
     const user = await renderApp()
     const form = await fillNewWorkout(user, "slow twice")
     await user.click(form.getByRole("button", { name: "Uložit trénink" }))
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("dialog", FORM)).toBeNull())
     expect(await rowsWith(/slow twice/)).toHaveLength(1)
   })
 
@@ -1363,7 +1366,7 @@ describe("saving on a slow connection", () => {
     expect(note().value).toBe("slow new and more")
     expect(form.getByRole("status").textContent).toMatch(/uložená/)
     await user.click(form.getByRole("button", { name: "Uložit změny" }))
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("dialog", FORM)).toBeNull())
     expect((await rowsWith(/slow new/)).map((w) => w.note)).toEqual(["slow new and more"])
     expect(localStorage.getItem("fitness.workoutDraft.demo-user")).toBeNull()
   })
@@ -1377,7 +1380,7 @@ describe("saving on a slow connection", () => {
     await user.type(note(), " two")
     await release()
     await user.click(form.getByRole("button", { name: "Uložit změny" }))
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("dialog", FORM)).toBeNull())
     expect((await rowsWith(/slow/)).map((w) => w.note)).toEqual(["slow one two"])
     expect(screen.queryByText("Čeká na rozhodnutí")).toBeNull()
   })
@@ -1394,7 +1397,7 @@ describe("saving on a slow connection", () => {
     await user.type(note(), " two")
     await user.click(form.getByRole("button", { name: "Uložit změny" }))
     await release()
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("dialog", FORM)).toBeNull())
     expect((await rowsWith(/slow/)).map((w) => w.note)).toEqual(["slow one two"])
     expect(screen.queryByText("Čeká na rozhodnutí")).toBeNull()
   })
@@ -1497,7 +1500,7 @@ describe("changing saved workouts with no connection", () => {
 
   async function editNote(user, from, to) {
     await user.click(card(from).getByRole("button", { name: /^Upravit trénink/ }))
-    const form = within(screen.getByRole("dialog"))
+    const form = within(screen.getByRole("dialog", FORM))
     await user.clear(form.getByLabelText("Poznámka"))
     await user.type(form.getByLabelText("Poznámka"), to)
     await user.click(form.getByRole("button", { name: "Uložit změny" }))
@@ -1512,7 +1515,7 @@ describe("changing saved workouts with no connection", () => {
     const user = await renderApp()
     onLine.mockReturnValue(false)
     await editNote(user, "before", "first")
-    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.queryByRole("dialog", FORM)).toBeNull()
     expect(screen.getByText("1 změna čeká na připojení.")).toBeTruthy()
     expect(card("first").getByText("Úprava čeká na připojení")).toBeTruthy()
     await editNote(user, "first", "second")
@@ -1532,7 +1535,7 @@ describe("changing saved workouts with no connection", () => {
     const user = await renderApp()
     onLine.mockReturnValue(false)
     await editNote(user, "before", "before")
-    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.queryByRole("dialog", FORM)).toBeNull()
     expect(waiting()).toEqual([])
   })
 
@@ -1701,7 +1704,7 @@ describe("opening the app with no connection", () => {
 
     expect((await screen.findByRole("alert")).textContent).toMatch(/^Nejde se připojit/)
     await fillNewWorkout(user, "from the basement")
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Uložit trénink" }))
+    await user.click(within(screen.getByRole("dialog", FORM)).getByRole("button", { name: "Uložit trénink" }))
     expect(await screen.findByText("from the basement")).toBeTruthy()
     // The default plan is on screen; changing it now would later replace the real one.
     await waitFor(() => expect(screen.getByLabelText("Plán na Pondělí").disabled).toBe(true))
@@ -1769,7 +1772,7 @@ describe("offering to install the app", () => {
 
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))
     expect(heading()).toBeNull()
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zrušit" }))
+    await user.click(within(screen.getByRole("dialog", FORM)).getByRole("button", { name: "Zrušit" }))
     expect(heading()).toBeNull() // the workout may go on for a while after the form
 
     cleanup()

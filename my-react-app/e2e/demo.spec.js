@@ -1,4 +1,4 @@
-import { expect, SQUAT, test } from './app.js'
+import { check, expect, SQUAT, test } from './app.js'
 
 test('the sign-in page leads to the filled app, and back', async ({ page }) => {
   await page.goto('/')
@@ -50,12 +50,20 @@ test('a record from the form to the history of the exercise', async ({ app }) =>
   const form = app.getByRole('dialog', { name: 'Nový trénink' })
   await form.getByLabel('Vlastní název cviku').check()
   await form.getByLabel('Cvik', { exact: true }).fill(SQUAT)
-  await form.getByLabel('Opakování', { exact: true }).fill('3')
+  await form.getByLabel('Opakování', { exact: true }).fill('5')
   await form.getByRole('spinbutton', { name: /^Váha/ }).fill('200')
   await expect(form.getByText('nově 200 kg')).toBeVisible()
   await form.getByRole('button', { name: 'Přidat cvik' }).click()
   await form.getByRole('button', { name: 'Uložit trénink' }).click()
   await expect(form).toBeHidden()
+  const summary = app.getByRole('dialog', { name: 'Trénink uložený' })
+  await expect(summary.getByRole('button', { name: 'Hotovo' })).toBeFocused()
+  await expect(summary).toContainText('lepší než minule')
+  await expect(summary).toContainText('Rekord, dosud 130 kg')
+  await expect(summary).toContainText('Splněný cíl: 140 kg')
+  await check(app)
+  await app.keyboard.press('Enter')
+  await expect(summary).toBeHidden()
 
   await app.getByRole('button', { name: SQUAT }).first().click()
   const history = app.getByRole('dialog', { name: SQUAT })
