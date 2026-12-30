@@ -1,5 +1,14 @@
 # Progress log
 
+## 2026-12-30 (73rd run): supersets
+
+- `lib/supersets.js`: an entry carries a mark (`superset`), and exercises next to each other with the same mark are one superset. Nothing refers to another exercise, so
+  nothing has to be repaired when one is moved or removed. No migration: the mark is in the `exercises` JSON, and older versions of the app ignore it.
+- The rest starts when nobody in the superset has done fewer sets. Warm-ups aren't part of a round and have their rest as before. If the exercises have different rests of their own,
+  the one done last decides.
+- Whatever rebuilds entries has to keep the mark: `setLog.js`, `workoutDraft.js`, `templates.js`, both imports and the export. `supersets.test.js` has a test for each.
+- An older version of the app that is still open in a tab drops the mark when it changes a set. Nothing else is lost.
+
 ## 2026-12-30 (72nd run): stricter accessibility
 
 - The browser tests now check WCAG 2.2 AA and the best practices of axe too, on every page and dialog.

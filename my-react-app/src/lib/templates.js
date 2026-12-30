@@ -5,6 +5,7 @@
 // a new workout. The client is passed in, so the functions can be tested with a
 // fake instead of a real Supabase project.
 import { groupExercises, workingSets } from "./setLog.js"
+import { supersetField, supersetsOf } from "./supersets.js"
 import { workingEntries } from "./warmups.js"
 import { WORKOUT_TYPES } from "./workoutTypes.js"
 import { getLanguage, t } from "./i18n.js"
@@ -28,6 +29,7 @@ export function normalizeTemplate(row) {
       sets: positiveInt(ex?.sets),
       reps: positiveInt(ex?.reps),
       weight: weightKg(ex?.weight),
+      ...supersetField(ex),
     }))
     .filter((ex) => ex.name)
     .slice(0, MAX_TEMPLATE_EXERCISES)
@@ -52,10 +54,12 @@ export function templateNameError(name) {
 // the app's ids), in order. Null when it has no exercises. A template has one target per
 // exercise: for sets that differ, the working sets. Warm-ups aren't in it.
 export function templateFromWorkout(workout, name) {
-  const exercises = groupExercises(workout?.exercises)
-    .map((group) => ({ name: group.name, entries: workingEntries(group.entries) }))
+  const groups = groupExercises(workout?.exercises)
+  const supersets = supersetsOf(groups)
+  const exercises = groups
+    .map((group, i) => ({ name: group.name, entries: workingEntries(group.entries), superset: supersets[i] ? `${supersets[i][0] + 1}` : "" }))
     .filter(({ entries }) => entries.length)
-    .map(({ name, entries }) => (entries.length === 1 ? entries[0] : { name, ...workingSets(entries) }))
+    .map(({ name, entries, superset }) => ({ ...(entries.length === 1 ? entries[0] : { name, ...workingSets(entries) }), superset }))
   return normalizeTemplate({ name, type: workout?.type, exercises })
 }
 

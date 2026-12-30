@@ -663,6 +663,16 @@ export default {
   "Smazat celý trénink? Nejde to vrátit.": "Delete the whole workout? This can't be undone.",
   "Uloženo jako šablona „{name}“. Najdeš ji v novém tréninku.": "Saved as the template “{name}”. You will find it in a new workout.",
 
+  // Supersets
+  "Superset": "Superset",
+  "na řadě": "up next",
+  "{a} a {b} už nejsou superset": "{a} and {b} are no longer a superset",
+  "{a} a {b} jsou superset, pauza je až po obou": "{a} and {b} are a superset, the rest comes after both",
+  "Rozpojit superset: {a} a {b}": "Split superset: {a} and {b}",
+  "Spojit do supersetu: {a} a {b}": "Join in a superset: {a} and {b}",
+  "Rozpojit superset": "Split superset",
+  "Spojit do supersetu": "Join in a superset",
+
   // Waiting for a connection
   "Čeká na rozhodnutí": "Waiting for your decision",
   "Server ho odmítl": "The server refused it",

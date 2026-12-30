@@ -7,6 +7,7 @@
 // Pure functions, tested with Vitest.
 import { effortField, reserveOf } from "./effort.js"
 import { formatWeight } from "./preferences.js"
+import { supersetField } from "./supersets.js"
 import { isWarmup, setFields, setsIn, workingEntries } from "./warmups.js"
 import { t } from "./i18n.js"
 
@@ -69,6 +70,7 @@ function withSets(list, start, sets, newId) {
   const group = groupExercises(list).find((g) => g.start === start)
   if (!group || !sets.length) return list
   const ids = group.entries.map((ex) => ex.id)
+  const superset = supersetField(group.entries.find((ex) => supersetField(ex).superset))
   const runs = []
   for (const set of sets) {
     const last = runs.at(-1)
@@ -82,6 +84,7 @@ function withSets(list, start, sets, newId) {
     reps,
     weight,
     ...(!warmup && effortField(rpe)),
+    ...superset,
   }))
   return [...list.slice(0, start), ...entries, ...list.slice(start + group.entries.length)]
 }

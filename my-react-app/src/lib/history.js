@@ -14,9 +14,20 @@ import { parseLocalDate } from "./stats.js"
 // The workout being edited should not be in `workouts`.
 // Among workouts on the same date, the one listed first wins (the app keeps
 // the list newest first).
-export function lastPerformance(workouts, exerciseName, { onOrBefore } = {}) {
-  const key = String(exerciseName || "").trim().toLowerCase()
-  if (!key) return null
+export function lastPerformance(workouts, exerciseName, options) {
+  const last = lastWorkoutWith(workouts, exerciseName, options)
+  if (!last) return null
+  const entries = workingEntriesOf(last, exerciseName)
+    .map((ex) => ({ sets: Number(ex.sets) || 0, reps: Number(ex.reps) || 0, weight: Number(ex.weight) || 0, ...effortField(ex.rpe) }))
+  return { date: last.date, entries }
+}
+
+const keyOf = (name) => String(name || "").trim().toLowerCase()
+const workingEntriesOf = (workout, name) => workingEntries(workout.exercises || []).filter((ex) => keyOf(ex?.name) === keyOf(name))
+
+// The workout itself, or null.
+export function lastWorkoutWith(workouts, exerciseName, { onOrBefore } = {}) {
+  if (!keyOf(exerciseName)) return null
   const limit = parseLocalDate(onOrBefore) ? onOrBefore : null
 
   let best = null
@@ -24,10 +35,7 @@ export function lastPerformance(workouts, exerciseName, { onOrBefore } = {}) {
     if (!parseLocalDate(w?.date)) continue
     if (limit && w.date > limit) continue
     if (best && w.date <= best.date) continue
-    const entries = workingEntries(w.exercises || [])
-      .filter((ex) => String(ex?.name || "").trim().toLowerCase() === key)
-      .map((ex) => ({ sets: Number(ex.sets) || 0, reps: Number(ex.reps) || 0, weight: Number(ex.weight) || 0, ...effortField(ex.rpe) }))
-    if (entries.length) best = { date: w.date, entries }
+    if (workingEntriesOf(w, exerciseName).length) best = w
   }
   return best
 }

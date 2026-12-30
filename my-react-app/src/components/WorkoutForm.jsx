@@ -1,5 +1,5 @@
 // src/components/WorkoutForm.jsx
-import { useEffect, useId, useMemo, useRef, useState } from "react"
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react"
 import { exercises as exercisesDb } from "../data/exercises.js"
 import DatePicker from "./DatePicker.jsx"
 import NumberStepper from "./NumberStepper"
@@ -12,7 +12,7 @@ import Icon from "./Icon"
 import PlateLoad from "./PlateLoad"
 import { WORKOUT_TYPES } from "../lib/workoutTypes"
 import { OPTIONS, formatWeight, fromDisplayWeight, repRangeFor, toDisplayWeight, weightUnit } from "../lib/preferences"
-import { lastPerformance } from "../lib/history"
+import { lastPerformance, lastWorkoutWith } from "../lib/history"
 import {
   addSet,
   addWarmups,
@@ -28,6 +28,7 @@ import {
   workingSets,
 } from "../lib/setLog"
 import { isWarmup, setFields, setsIn } from "../lib/warmups"
+import { areTogether, joinNext, roundGoesOn, splitAfter, supersetLabels, supersetsOf, turnIn } from "../lib/supersets"
 import { proposeWarmups } from "../lib/warmupPlan"
 import { beats, bestLifts, groupRecord, standingRecords } from "../lib/records"
 import { estimateOneRepMax, parseLocalDate } from "../lib/stats"
@@ -37,6 +38,7 @@ import { exerciseNotes } from "../lib/exerciseNotes"
 import { goalFor, goalText, isReached, reaches } from "../lib/goals"
 import { liftProgress, lighterWorkout } from "../lib/stall"
 import RecordMark from "./RecordMark"
+import SupersetTag from "./SupersetTag"
 import { parseRepRange, suggestProgression, WEIGHT_STEP } from "../lib/progression"
 import { DEFAULT_REST_SECONDS } from "../lib/restTimer"
 import { formatWorkoutDate, workoutCount } from "../lib/format"
@@ -185,6 +187,7 @@ function WorkoutForm({
     onDraftChange({ date, type, exercises, note, done })
   }, [date, type, exercises, note, done, onDraftChange])
 
+  const cardRefs = useRef(new Map())
   const latest = useRef(null)
   useEffect(() => {
     latest.current = JSON.stringify([date, type, exercises, note])
@@ -290,7 +293,15 @@ function WorkoutForm({
       weight: fromDisplayWeight(weight, units),
     }
 
-    setExercises((prev) => [...prev, newExercise])
+    // In a superset with the one before it when the template has them so, or else the last workout with it.
+    const before = groups.at(-1)?.name
+    const source = [before, finalName].every((name) => name && templateEntryFor(name)) ? template : lastWorkoutWith(history, finalName, { onOrBefore: date })
+    const together = areTogether(groupExercises(source?.exercises), before, finalName)
+    setExercises((prev) => {
+      const next = [...prev, newExercise]
+      const all = groupExercises(next)
+      return together && all.at(-1).entries.length === 1 ? joinNext(all, all.length - 2) : next
+    })
     if (warmup) {
       // The working sets of the same exercise come next.
       setWarmup(false)
@@ -313,6 +324,25 @@ function WorkoutForm({
       for (const ex of group.entries) delete rest[ex.id]
       return count > 0 ? { ...rest, [group.entries[0].id]: count } : rest
     })
+
+  const supersets = supersetsOf(groups)
+  const labels = supersetLabels(groups)
+  // The working sets of each exercise, all and done; `done` of the group at `at` may be given.
+  const workingCounts = (at, doneAt) =>
+    groups.map((group, i) => {
+      const isWorking = setsOf(group.entries).map((set) => !set.warmup)
+      return { done: isWorking.slice(0, i === at ? doneAt : doneOf(group)).filter(Boolean).length, total: isWorking.filter(Boolean).length }
+    })
+  // Which exercises are to be done now: one in each superset that was started.
+  const counts = workingCounts()
+  const turns = supersets.filter((run, i) => run?.[0] === i && run.some((at) => doneOf(groups[at]) > 0)).map((run) => turnIn(run, counts))
+
+  const handleSuperset = (at) => {
+    const names = { a: groups[at].name, b: groups[at + 1].name }
+    const joined = supersets[at]?.includes(at + 1)
+    setExercises((prev) => (joined ? splitAfter : joinNext)(groupExercises(prev), at))
+    setDoneMessage(joined ? t("{a} a {b} už nejsou superset", names) : t("{a} a {b} jsou superset, pauza je až po obou", names))
+  }
 
   const handleRemoveExercise = (group) => {
     setExercises((prev) => prev.filter((ex) => !group.entries.includes(ex)))
@@ -355,7 +385,17 @@ function WorkoutForm({
     const added = count > doneOf(group)
     setDoneOf(group, count)
     setDoneMessage(t("{name}: hotové série {count} z celkem {all}", { name: group.name, count, all: setCount(group.entries) }))
-    if (added) startRest(group.name)
+    if (!added) return
+    // In a superset the rest comes after the last exercise of the round. A warm-up isn't part of a round.
+    const at = groups.indexOf(group)
+    const goesOn = supersets[at] && !setsOf(group.entries)[count - 1]?.warmup && roundGoesOn(supersets[at], workingCounts(at, count), at)
+    if (!goesOn) startRest(group.name)
+    // On a phone the other exercise can be under the edge of the screen.
+    const turn = supersets[at] && turnIn(supersets[at], workingCounts(at, count))
+    if (turn != null && turn !== at) {
+      const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      cardRefs.current.get(groups[turn].entries[0].id)?.scrollIntoView?.({ block: "nearest", behavior: calm ? "auto" : "smooth" })
+    }
   }
 
   const handleSubmit = (e) => {
@@ -685,11 +725,23 @@ function WorkoutForm({
                 const sets = setsOf(group.entries)
                 const lastWorking = sets.findLastIndex((set) => !set.warmup)
                 const warmups = warmupsFor(group)
+                const next = groups[place + 1]
+                const joined = supersets[place]?.includes(place + 1)
                 return (
-                <li key={group.entries[0].id}>
+                <Fragment key={group.entries[0].id}>
+                <li
+                  ref={(el) => {
+                    const key = group.entries[0].id
+                    if (el) cardRefs.current.set(key, el)
+                    else cardRefs.current.delete(key)
+                  }}
+                  className={supersets[place] ? "in-superset" : undefined}
+                >
                   <div>
                     <div className="exercise-name">
+                      <SupersetTag label={labels[place]} />
                       {group.name}
+                      {tracksSets && turns.includes(place) && <span className="superset-turn"> {t("na řadě")}</span>}
                       <RecordMark kind={groupRecord(formRecords, group)} />
                     </div>
                     <ExerciseSets className="muted small" entries={group.entries} units={units} />
@@ -755,6 +807,22 @@ function WorkoutForm({
                     />
                   )}
                 </li>
+                {next && (
+                  <li className={`superset-link ${joined ? "is-joined" : ""}`}>
+                    <button
+                      type="button"
+                      onClick={() => handleSuperset(place)}
+                      aria-label={
+                        joined
+                          ? t("Rozpojit superset: {a} a {b}", { a: group.name, b: next.name })
+                          : t("Spojit do supersetu: {a} a {b}", { a: group.name, b: next.name })
+                      }
+                    >
+                      {joined ? t("Rozpojit superset") : t("Spojit do supersetu")}
+                    </button>
+                  </li>
+                )}
+                </Fragment>
                 )
               })}
             </ul>

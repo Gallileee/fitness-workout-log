@@ -7,6 +7,7 @@ import { groupExercises, setCount } from "./setLog"
 import { isWarmup, setFields, setsIn } from "./warmups"
 import { WORKOUT_TYPES } from "./workoutTypes"
 import { effortField } from "./effort"
+import { supersetField } from "./supersets"
 import { toIsoDate } from "./adherence"
 import { formatShortDate } from "./format"
 import { getLanguage, t } from "./i18n.js"
@@ -50,7 +51,7 @@ function sanitizeExercises(list) {
     let id = Number.isFinite(ex.id) || (typeof ex.id === "string" && ex.id) ? ex.id : null
     if (id === null || seen.has(id)) id = Date.now() + Math.random()
     seen.add(id)
-    out.push({ id, name, ...setFields(sets, warmup), reps, weight, ...(!warmup && effortField(ex.rpe)) })
+    out.push({ id, name, ...setFields(sets, warmup), reps, weight, ...(!warmup && effortField(ex.rpe)), ...supersetField(ex) })
   }
   return out
 }

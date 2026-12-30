@@ -6,11 +6,13 @@
 import { workoutTypeLabel } from "../lib/workoutTypes"
 import { groupRecord } from "../lib/records"
 import { groupExercises } from "../lib/setLog"
+import { supersetLabels } from "../lib/supersets"
 import { formatWorkoutDate } from "../lib/format"
 import { queueMark } from "../lib/pendingChanges"
 import ExerciseName from "./ExerciseName"
 import ExerciseSets from "./ExerciseSets"
 import RecordMark from "./RecordMark"
+import SupersetTag from "./SupersetTag"
 import { t } from "../lib/i18n.js"
 
 function TodayCard({ today, workouts, records, units, onEdit, onStart, onOpenExercise }) {
@@ -31,9 +33,10 @@ function TodayCard({ today, workouts, records, units, onEdit, onStart, onOpenExe
         workouts.map((w) => (
           <div key={w.id} className="today-workout">
             <ul className="today-exercises">
-              {groupExercises(w.exercises).map((group) => (
+              {groupExercises(w.exercises).map((group, i, groups) => (
                 <li key={group.entries[0].id ?? group.start}>
                   <span className="today-exercise-name">
+                    <SupersetTag label={supersetLabels(groups)[i]} />
                     <ExerciseName name={group.name} onOpen={onOpenExercise} />
                     <RecordMark kind={groupRecord(records?.get(w.id), group)} />
                   </span>
