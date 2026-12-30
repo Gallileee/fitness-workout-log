@@ -1,5 +1,11 @@
 # Progress log
 
+## 2026-12-30: the muscles table is in the live project
+
+- The owner ran `20261211000000_exercise_muscles.sql`. Compared with the file by reading the database: columns, checks, the unique key, RLS and its four policies are the same.
+- Not tried: a choice saved from a signed-in account and seen in another browser.
+- `docs/DATABASE.md` also describes the newer fields of an exercise now (`rpe`, `timed`, `superset`, help as a weight below zero).
+
 ## 2026-12-30 (84th run): the label of a superset
 
 - In the phone's list *A2* stood on a line of its own when the name after it was long. The name is a button, and a button wraps as a whole. It leaves room for the label now, and stands on the
