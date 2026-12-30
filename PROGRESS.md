@@ -5,7 +5,8 @@
 - *Pull-up (Assisted)* is in the app's own list, but the help of the machine counted as lifted weight: more help was a record and more volume. The import left such sets out.
 - `lib/assisted.js`: help is a weight below zero, as in Strong. Every comparison then holds by itself, since less help is a bigger number, and what counts kilograms already took
   such a weight as none. Only texts and the fields of the form had to learn it.
-- What was logged as a weight before stays so. The form ticks the box for such a name the next time, so the first workout after this looks worse than the last one.
+- What was logged as a weight before is read as help when the name says so (*Assisted*): in `readable.js` for workouts and `templates.js`, so the records and the volume of old workouts are
+  right too. The rows in the account stay as they are until the workout is edited. That covers Hevy as well, whichever way it writes them.
 - As with timed sets, assisted ones don't count when an import looks for workouts it already has.
 - Measured on the way: with 3,000 workouts of 18 sets and a processor slowed four times, the app starts in 1.2 s, opening the form takes 0.2 s and a letter typed into a name 45 ms.
   Nothing to speed up.

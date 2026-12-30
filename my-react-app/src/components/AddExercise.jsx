@@ -101,24 +101,23 @@ function AddExercise({
   const loading = loadingFor(currentName, plateLoading)
   const showPlates = Boolean(currentName) && !assisted && (loading !== "none" || defaultLoading(currentName) !== "none")
 
-  const fillIn = (entry, name = currentName) => {
+  const fillIn = (entry) => {
     setSets(entry.sets || 1)
     setReps(entry.reps || 1)
     setTimed(isTimed(entry))
     setWeight(Math.abs(toDisplayWeight(entry.weight, units)))
-    // By its name: before there was help here, it was written as a weight.
-    setAssisted(isAssisted(entry) || (isHelped(name) && entry.weight > 0))
+    setAssisted(isAssisted(entry))
   }
 
   // Fills in last time's working sets.
-  const applyLast = (performance, name) => fillIn(workingSets(performance.entries) ?? performance.entries[0], name)
+  const applyLast = (performance) => fillIn(workingSets(performance.entries) ?? performance.entries[0])
 
   // Last time's numbers when there are some, else the template's target.
   const fillInFor = (name) => {
     filledFor.current = name
     const performance = findLast(name)
-    if (performance) applyLast(performance, name)
-    else if (templateEntryFor(name)) fillIn(templateEntryFor(name), name)
+    if (performance) applyLast(performance)
+    else if (templateEntryFor(name)) fillIn(templateEntryFor(name))
     else {
       if (isHeld(name) !== timed) switchTimed(isHeld(name))
       if (isHelped(name) !== assisted) switchHelp(name)
@@ -308,8 +307,8 @@ function AddExercise({
         exerciseRepRanges={exerciseRepRanges}
         onRepRangeChange={onRepRangeChange}
         onOpenExercise={onOpenExercise}
-        onUse={(entry) => fillIn(entry)}
-        onUseLast={(performance) => applyLast(performance)}
+        onUse={fillIn}
+        onUseLast={applyLast}
       />
 
       <div className="form-row form-row-3">

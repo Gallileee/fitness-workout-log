@@ -5,6 +5,7 @@
 // a new workout. The client is passed in, so the functions can be tested with a
 // fake instead of a real Supabase project.
 import { groupExercises, workingSets } from "./setLog.js"
+import { isHelped } from "./assisted.js"
 import { supersetField, supersetsOf } from "./supersets.js"
 import { timedField } from "./timed.js"
 import { workingEntries } from "./warmups.js"
@@ -29,7 +30,7 @@ export function normalizeTemplate(row) {
       name: String(ex?.name ?? "").trim(),
       sets: positiveInt(ex?.sets),
       reps: positiveInt(ex?.reps),
-      weight: weightKg(ex?.weight),
+      weight: isHelped(ex?.name) ? -Math.abs(weightKg(ex?.weight)) || 0 : weightKg(ex?.weight),
       ...timedField(ex),
       ...supersetField(ex),
     }))
