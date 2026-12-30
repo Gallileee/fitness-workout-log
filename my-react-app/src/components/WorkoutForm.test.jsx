@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from "vitest"
-import { render, screen, within } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import WorkoutForm from "./WorkoutForm"
 
@@ -714,6 +714,28 @@ describe("sets as they were done", () => {
     await user.click(set(3))
     await user.click(editor(3).getByRole("button", { name: "Odebrat sérii" }))
     expect(screen.getByText("2/2")).toBeTruthy()
+  })
+
+  test("a stuck lift gets a lighter workout, and after it the old numbers back", async () => {
+    const day = (date, sets, weight) => ({ id: date, date, exercises: [{ ...bench, sets, reps: 8, weight }] })
+    const stuck = ["2026-12-21", "2026-12-14", "2026-12-07", "2026-11-30", "2026-11-23"].map((date) => day(date, 4, 80))
+    const suggested = () => screen.getByText("Návrh:").parentElement.textContent.replaceAll("\u00a0", " ")
+    const first = setup({ initialDate: "2026-12-28", history: stuck })
+    await first.user.selectOptions(screen.getByLabelText("Cvik"), "Bench Press (Barbell)")
+    expect(suggested()).toBe("Návrh: 3×8 · 70 kg (4 tréninky bez zlepšení, jednou zlehka)")
+    await first.user.click(screen.getByRole("button", { name: "Použít návrh" }))
+    expect(["Série", "Opakování", "Váha (kg)"].map((label) => screen.getByLabelText(label).value)).toEqual(["3", "8", "70"])
+    cleanup()
+
+    const second = setup({ initialDate: "2027-01-04", history: [day("2026-12-28", 3, 70), ...stuck] })
+    await second.user.selectOptions(screen.getByLabelText("Cvik"), "Bench Press (Barbell)")
+    expect(suggested()).toBe("Návrh: 4×8 · 80 kg (zpátky po lehčím tréninku)")
+    cleanup()
+
+    // An earlier workout, opened to be edited, doesn't know what came after it.
+    const third = setup({ initialDate: "2026-12-07", history: stuck })
+    await third.user.selectOptions(screen.getByLabelText("Cvik"), "Bench Press (Barbell)")
+    expect(suggested()).toBe("Návrh: 4×9 · 80 kg (+1 opakování)")
   })
 
   test("last time's sets that differ give the working sets, not a reason to add weight", async () => {

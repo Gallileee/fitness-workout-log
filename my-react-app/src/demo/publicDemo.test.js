@@ -2,6 +2,7 @@ import { expect, test } from "vitest"
 import { DEMO_PLAN, halfYear } from "./publicDemo"
 import { parseLocalDate } from "../lib/stats"
 import { bestSets, exerciseSessions } from "../lib/exerciseHistory"
+import { liftProgress } from "../lib/stall"
 import { exercises } from "../data/exercises"
 
 const DAYS = Array.from({ length: 7 }, (_, i) => new Date(2026, 11, 21 + i)) // a whole week of "todays"
@@ -37,5 +38,13 @@ test("it looks like training: known exercises, weights a gym has, progress, and 
     const best = bestSets(sessions)
     expect(best.length).toBeGreaterThanOrEqual(3)
     expect(best[0].weight).toBeGreaterThan(sessions.at(-1).entries.at(-1).weight * 1.2)
+  }
+})
+
+test("one lift is stuck, whatever day it is", () => {
+  for (const today of DAYS) {
+    const log = halfYear(today)
+    const names = [...new Set(log.flatMap((w) => w.exercises.map((e) => e.name)))]
+    expect(names.filter((name) => liftProgress(exerciseSessions(log, name), { on: today }).stalled)).toEqual(["Overhead Press (Barbell)"])
   }
 })

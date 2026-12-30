@@ -1180,6 +1180,18 @@ textarea.input {
   white-space: nowrap;
 }
 
+/* A lift that hasn't got better for a while: worth a look, not an alarm. */
+.stall-mark {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* Sets that differ can be a long text: it takes up to two thirds of the row and wraps between weights. */
 .exercise-sets {
   flex: 0 0 auto;

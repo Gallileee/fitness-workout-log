@@ -1,5 +1,14 @@
 # Progress log
 
+## 2026-12-30 (53rd run): saying when a lift is stuck
+
+*Návrh* asked for more forever, and after a lighter workout it went on from the lighter weight. Plan and the exact rule: `docs/plans/2026-12-30-stalled-lifts.md`.
+
+- `lib/stall.js`: `liftProgress` (one pass over `exerciseSessions`) and `lighterWorkout`. Used by *Návrh* in the form, the exercise's history and
+  the records table (*Stojí*). Nothing is stored.
+- The thresholds (4 sessions, 14, 21 and 28 days, 90 %) are a choice, not from a study. Try them on a real log before tuning.
+- The public demo has one stuck lift, and its other lifts gain a repetition a week while their weight stays.
+
 ## 2026-12-30 (52nd run): a demo without an account, and tests in real browsers
 
 The live app showed a visitor only a sign-in form, and everything the browser does itself was checked by hand in Edge. Plan:

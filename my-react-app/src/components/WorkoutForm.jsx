@@ -28,11 +28,13 @@ import {
 import { isWarmup, setFields, setsIn } from "../lib/warmups"
 import { proposeWarmups } from "../lib/warmupPlan"
 import { beats, bestLifts, groupRecord, standingRecords } from "../lib/records"
-import { estimateOneRepMax } from "../lib/stats"
+import { estimateOneRepMax, parseLocalDate } from "../lib/stats"
+import { exerciseSessions } from "../lib/exerciseHistory"
+import { liftProgress, lighterWorkout } from "../lib/stall"
 import RecordMark from "./RecordMark"
 import { parseRepRange, suggestProgression, WEIGHT_STEP } from "../lib/progression"
 import { DEFAULT_REST_SECONDS } from "../lib/restTimer"
-import { formatWorkoutDate } from "../lib/format"
+import { formatWorkoutDate, workoutsWord } from "../lib/format"
 import { DEFAULT_PLATES, defaultLoading, exerciseKey, loadingFor } from "../lib/plates"
 import { draftRestoredText } from "../lib/workoutDraft"
 
@@ -213,12 +215,23 @@ function WorkoutForm({
   // Next step from last time's working sets, in this exercise's rep range.
   const exerciseRange = repRangeFor(currentName, exerciseRepRanges, repRange)
   const ownRange = exerciseRepRanges[exerciseKey(currentName)] ?? ""
-  const suggestion = last ? suggestProgression(workingSets(last.entries), { repRange: exerciseRange, units }) : null
+  // Unless the lift is stuck, or the last workout was a lighter one.
+  const progress = useMemo(
+    () => liftProgress(exerciseSessions(history.filter((w) => !date || w.date <= date), currentName), { on: parseLocalDate(date) }),
+    [history, date, currentName],
+  )
+  const working = last && workingSets(last.entries)
+  let suggestion = null
+  if (working && progress.stalled) suggestion = { ...lighterWorkout(working, units), reason: "stalled" }
+  else if (working && progress.lighter) suggestion = { ...workingSets(progress.before), reason: "back" }
+  else if (last) suggestion = suggestProgression(working, { repRange: exerciseRange, units })
   const suggestionReason = {
     reps: "+1 opakování",
     weight: `horní hranice ${rangeLabel(exerciseRange)} → přidej váhu`,
     sets: "nejdřív všechny série s touhle váhou",
     bodyweight: "+1 opakování",
+    stalled: `${progress.attempts} ${workoutsWord(progress.attempts)} bez zlepšení, jednou zlehka`,
+    back: "zpátky po lehčím tréninku",
   }[suggestion?.reason]
 
   const fillIn = (entry) => {
