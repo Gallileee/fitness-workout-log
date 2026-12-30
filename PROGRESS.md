@@ -1,5 +1,12 @@
 # Progress log
 
+## 2026-12-30 (80th run): counting down a hold
+
+- `components/HoldTimer.jsx`: 5 seconds to get ready, a beep, the hold, a beep; then the set is ticked off and the rest starts. Ended earlier, the set gets the time it really was.
+- The sound is opened by the tap that starts it, because an iPhone doesn't allow one later. The rest timer opened its sound only at its end, so on an iPhone it may have been
+  silent; now the tap that starts a rest opens it too. Not heard on a real iPhone, neither of the two.
+- A hold isn't kept through a reload: nobody reloads from a plank.
+
 ## 2026-12-30 (79th run): the rest of App.jsx in parts
 
 `App.jsx` from 866 lines to about 570, with nothing changed for the lifter and no test changed.

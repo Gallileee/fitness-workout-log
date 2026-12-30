@@ -3,6 +3,7 @@
 import { Fragment, useRef, useState } from "react"
 import SetTracker from "./SetTracker"
 import SetList from "./SetList"
+import HoldTimer from "./HoldTimer"
 import ExerciseSets from "./ExerciseSets"
 import ReservePicker from "./ReservePicker"
 import Icon from "./Icon"
@@ -26,8 +27,9 @@ const newId = () => Date.now() + Math.random()
 // done: how many sets of each exercise are ticked off, { [id of its first entry]: n }; tracksSets: whether they can be.
 // records: Map of an entry's position -> the record it holds. gymPlates: for the proposed warm-ups.
 // onChange(update), onDoneChange(update): as setState with a function. onSetDone(name): the rest may start.
+// onHoldStart(): a timed set is being counted down, so no rest is.
 // onSetError(group, message): the open set has a value that can't be saved ("" when it is gone).
-function FormExercises({ exercises, done, tracksSets, records, units, bar, gymPlates, plateLoading, onChange, onDoneChange, onSetDone, onSetError }) {
+function FormExercises({ exercises, done, tracksSets, records, units, bar, gymPlates, plateLoading, onChange, onDoneChange, onSetDone, onHoldStart, onSetError }) {
   const unit = weightUnit(units)
   const [doneMessage, setDoneMessage] = useState("")
   const cardRefs = useRef(new Map())
@@ -195,6 +197,22 @@ function FormExercises({ exercises, done, tracksSets, records, units, bar, gymPl
                   done={doneOf(group)}
                   next={doneOf(group) < sets.length ? setTitle(sets, doneOf(group)) : ""}
                   onChange={(count) => handleDoneChange(group, count)}
+                />
+              )}
+              {tracksSets && isTimed(sets[doneOf(group)]) && hasSetButtons(group.entries) && (
+                <HoldTimer
+                  key={doneOf(group)}
+                  name={group.name}
+                  seconds={sets[doneOf(group)].reps}
+                  onStart={onHoldStart}
+                  onDone={(held) => {
+                    const at = doneOf(group)
+                    if (held !== sets[at].reps) updateSets(group, changeSet, at, { reps: held })
+                    handleDoneChange(group, at + 1)
+                    // The countdown goes away, and the focus would with it.
+                    const card = cardRefs.current.get(group.entries[0].id)
+                    if (card?.contains(document.activeElement)) card.querySelector(".set-tracker-next")?.focus({ preventScroll: true })
+                  }}
                 />
               )}
               {/* The last set tells the most, and right after it is when one knows. */}

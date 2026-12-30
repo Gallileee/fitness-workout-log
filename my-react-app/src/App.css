@@ -2943,6 +2943,33 @@ button.calendar-day[aria-pressed="true"] {
   cursor: default;
 }
 
+/* Counting down a hold: seen from the floor. */
+.hold-start,
+.hold-timer {
+  flex: 0 0 100%;
+  min-height: 44px;
+}
+
+.hold-timer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.hold-timer-text {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.hold-timer-clock {
+  font-size: 2.5rem;
+  font-weight: 650;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
 @keyframes fade-in {
   from { opacity: 0; }
 }
