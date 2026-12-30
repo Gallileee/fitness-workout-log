@@ -1,5 +1,12 @@
 # Progress log
 
+## 2026-12-30 (68th run): the plan changes with no connection too
+
+- `lib/pendingPlan.js` keeps a changed plan until the account has it; `useWeeklyPlan` sends it after the next load or when the connection comes back. The last change
+  wins, without asking as for workouts: a plan is seven choices, and both versions are easily made again.
+- Before the plan was ever loaded on a device it still can't be changed, because the default one would replace the real one.
+- The text of #122 said there was a test for turning a phone with the form open. There wasn't; `e2e/turnedPhone.spec.js` is it, and it passes.
+
 ## 2026-12-30 (67th run): App.jsx in parts
 
 From 1,564 lines to 866, with nothing changed for the lifter. Moved by a script that cuts whole blocks, so the code is the same as before; what connects them is new.

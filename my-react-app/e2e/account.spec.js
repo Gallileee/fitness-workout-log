@@ -79,6 +79,41 @@ test('changed on two devices: the app asks, and keeps what is chosen', async ({ 
   await expect(card(page, 'z telefonu')).toBeVisible()
 })
 
+test('the plan changed with no connection is kept over a reload, and saved when the signal is back', async ({ page, context }) => {
+  let signal = true
+  const days = ['push', 'off', 'pull', 'off', 'legs', 'off', 'off']
+  const server = await playServer(context, { rows: { weekly_plans: [{ user_id: ME.id, days }] }, before: () => (signal ? undefined : 'lost') })
+  const monday = page.getByRole('combobox', { name: 'Plán na Pondělí' })
+  const showPlan = async () => {
+    await page.getByRole('navigation', { name: 'Hlavní navigace' }).waitFor()
+    const tab = page.getByRole('button', { name: 'Plán', exact: true })
+    if (await tab.isVisible()) await tab.click()
+  }
+  await page.goto('/')
+  await signIn(page)
+  await showPlan()
+  await expect(monday).toHaveValue('push')
+  await expect(monday).toBeEnabled()
+
+  signal = false
+  await monday.selectOption('core')
+  await expect(page.getByText('Změna plánu je v zařízení')).toBeVisible()
+  await page.reload()
+  await showPlan()
+  await expect(monday).toHaveValue('core')
+  await expect(monday).toBeEnabled()
+  await page.getByRole('combobox', { name: 'Plán na Neděle' }).selectOption('legs')
+  expect(server.rows.weekly_plans[0].days).toEqual(days)
+
+  signal = true
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(() => server.rows.weekly_plans[0].days).toEqual(['core', 'off', 'pull', 'off', 'legs', 'off', 'legs'])
+  await page.reload()
+  await showPlan()
+  await expect(monday).toHaveValue('core')
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('pendingPlan')))).toEqual([])
+})
+
 test('two people on one phone never see or send each other\'s workouts', async ({ page, context }) => {
   let signal = true
   const server = await playServer(context, { rows: { workouts: [workout({ note: 'můj starý' }), workout({ user_id: OTHER.id, note: 'jeho starý' })] }, before: () => (signal ? undefined : 'lost') })

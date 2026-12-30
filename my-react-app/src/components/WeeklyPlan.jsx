@@ -12,10 +12,12 @@ function statusText({ state, message }, fromCopy) {
       return t("Ukládám…")
     case "saved":
       return t("Plán uložen.")
+    case "waiting":
+      return t("Změna plánu je v zařízení a uloží se, až bude připojení.")
     case "error":
       return t("Plán se nepovedlo uložit ({message}). Změny platí jen do obnovení stránky.", { message })
     case "load-error":
-      if (fromCopy) return t("Plán se nepovedlo načíst z účtu ({message}). Vidíš ten uložený v zařízení, měnit ho půjde po načtení.", { message })
+      if (fromCopy) return t("Plán se nepovedlo načíst z účtu ({message}). Vidíš ten uložený v zařízení. Měnit ho můžeš, uloží se, až to půjde.", { message })
       return t("Uložený plán se nepovedlo načíst ({message}). Zobrazuji výchozí plán, měnit ho půjde po načtení.", { message })
     default:
       return ""
@@ -54,8 +56,8 @@ function WeeklyPlan({ plan, onChange, onDayClick, activeType, status = { state: 
                 className="input input-select plan-select"
                 value={day.type}
                 aria-label={t("Plán na {day}", { day: t(day.day) })}
-                // After a failed load this is the default plan or an old copy, and saving it would replace the real one.
-                disabled={status.state === "loading" || status.state === "load-error"}
+                // Until the plan was loaded once this is the default one, and saving it would replace the real one.
+                disabled={!fromCopy && (status.state === "loading" || status.state === "load-error")}
                 onChange={(e) => handleTypeChange(index, e.target.value)}
               >
                 {OPTIONS.map((opt) => (

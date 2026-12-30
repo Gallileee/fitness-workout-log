@@ -110,7 +110,7 @@ describe("opening with no signal after a visit online", () => {
     const alert = await screen.findByText(/^Nejde se připojit\. Vidíš tréninky uložené v zařízení z \d+\. \d+\. ve? \d+:\d\d\./)
     expect(alert.closest("[role=alert]").className).not.toMatch(/alert-error/)
     expect(screen.getByLabelText("Plán na Neděle").value).toBe("legs")
-    await waitFor(() => expect(screen.getByLabelText("Plán na Neděle").disabled).toBe(true))
+    await waitFor(() => expect(screen.getByLabelText("Plán na Neděle").disabled).toBe(false))
     expect(screen.getByText(/Vidíš ten uložený v zařízení/)).toBeTruthy()
 
     await user.click(screen.getByRole("button", { name: "Nový trénink" }))

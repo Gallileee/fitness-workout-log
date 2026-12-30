@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState } from "react"
 import { supabase } from "../supabaseClient"
 import { loadHistoryCopy, loadPlanCopy, saveHistoryCopy, savePlanCopy } from "./deviceCopy"
+import { loadPendingPlan, savePendingPlan, settlePendingPlan } from "./pendingPlan"
+import { isNetworkError } from "./pendingWorkouts"
 import { browserStorage } from "./preferences"
 import { requireSession } from "./session"
 import { createDefaultWeeklyPlan } from "./weeklyPlan"
@@ -11,9 +13,9 @@ import { createLatestSaver, loadPlanHistory, loadWeeklyPlan, saveWeeklyPlan } fr
 
 // history: plans of past weeks, for the adherence chart (lib/planHistory.js). Loaded once: a change made now only applies to
 // this week, which uses `plan` anyway. fromCopy: the plan is the lifter's own, from the browser's copy, not the default one.
-// status: { state: "idle" | "loading" | "load-error" | "saving" | "saved" | "error", message? }.
+// status: { state: "idle" | "loading" | "load-error" | "saving" | "saved" | "waiting" | "error", message? }.
 function open(userId) {
-  const copy = userId ? loadPlanCopy(browserStorage(), userId) : null
+  const copy = userId ? (loadPendingPlan(browserStorage(), userId) ?? loadPlanCopy(browserStorage(), userId)) : null
   return {
     userId,
     plan: copy ?? createDefaultWeeklyPlan(),
@@ -41,11 +43,12 @@ export function useWeeklyPlan(user) {
         await saveWeeklyPlan(supabase, userId, plan, {
           onHistoryError: (error) => console.warn("Historie plánu se neuložila:", error),
         })
+        settlePendingPlan(browserStorage(), userId, plan)
         if (!cancelled) savePlanCopy(browserStorage(), userId, plan)
       },
       (state, error) => {
         if (error) console.error("Chyba při ukládání plánu:", error)
-        if (!cancelled) change({ status: { state, message: error?.message } })
+        if (!cancelled) change({ status: isNetworkError(error) && state === "error" ? { state: "waiting" } : { state, message: error?.message } })
       }
     )
 
@@ -56,7 +59,10 @@ export function useWeeklyPlan(user) {
         const plan = await loadWeeklyPlan(supabase, userId)
         if (cancelled) return
         savePlanCopy(browserStorage(), userId, plan)
-        change({ plan, fromCopy: false, status: { state: "idle" } })
+        // What was changed with no connection is newer than what the account has.
+        const waiting = loadPendingPlan(browserStorage(), userId)
+        change({ plan: waiting ?? plan, fromCopy: false, status: { state: "idle" } })
+        if (waiting) planSaverRef.current?.(waiting)
       } catch (err) {
         console.error("Chyba při načítání plánu:", err)
         if (!cancelled) change({ status: { state: "load-error", message: err.message } })
@@ -85,7 +91,7 @@ export function useWeeklyPlan(user) {
     }
   }, [user, planAttempt])
 
-  const failed = state.status.state === "load-error"
+  const failed = ["load-error", "waiting"].includes(state.status.state)
   useEffect(() => {
     if (!failed) return
     const onOnline = () => setPlanAttempt((n) => n + 1)
@@ -95,6 +101,7 @@ export function useWeeklyPlan(user) {
 
   const changePlan = (plan) => {
     change({ plan })
+    if (currentId) savePendingPlan(browserStorage(), currentId, plan)
     planSaverRef.current?.(plan)
   }
   return { ...state, changePlan }
