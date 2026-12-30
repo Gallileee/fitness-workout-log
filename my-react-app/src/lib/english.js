@@ -663,6 +663,11 @@ export default {
   "Smazat celý trénink? Nejde to vrátit.": "Delete the whole workout? This can't be undone.",
   "Uloženo jako šablona „{name}“. Najdeš ji v novém tréninku.": "Saved as the template “{name}”. You will find it in a new workout.",
 
+  // When the app fails
+  "Aplikace se zasekla": "The app got stuck",
+  "Tréninky v účtu i ten rozepsaný jsou v pořádku. Načti stránku znovu.": "The workouts in your account and the unsaved one are fine. Load the page again.",
+  "Načíst znovu": "Load again",
+
   // Choosing an exercise
   "Tvoje cviky": "Your exercises",
   "Další: {type}": "More: {type}",

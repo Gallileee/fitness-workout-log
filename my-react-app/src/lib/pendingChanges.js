@@ -23,6 +23,7 @@
 // A new workout with warm-ups (warmups.js) waits here as well, as a change from nothing: an earlier
 // release open in another tab cleans up the queue of new workouts before it sends it, and would
 // take the warm-ups out, or drop a workout with nothing else. This one it sends as it is.
+import { asStored } from "./readable.js"
 import { hasWarmups } from "./warmups"
 import { loadPending, pendingRow, replacePending, removePending } from "./pendingWorkouts"
 import { plural, t } from "./i18n.js"
@@ -33,15 +34,11 @@ const MAX_REFUSAL = 300
 
 export const changesKey = (userId) => `fitness.pendingChanges.${userId}`
 
-export const versionOf = (workout) =>
-  workout
-    ? {
-        date: workout.date ?? null,
-        type: workout.type ?? null,
-        exercises: workout.exercises ?? null,
-        note: workout.note ?? null,
-      }
-    : null
+export function versionOf(workout) {
+  if (!workout) return null
+  const { date, type, exercises, note } = asStored(workout)
+  return { date: date ?? null, type: type ?? null, exercises: exercises ?? null, note: note ?? null }
+}
 
 // The database (jsonb) returns the keys of an exercise in its own order.
 function sortKeys(value) {

@@ -1,5 +1,13 @@
 # Progress log
 
+## 2026-12-30 (81st run): damaged data
+
+- `src/damaged.test.jsx` gives workouts with random damage to every card, the form and the CSV. 54 of 275 checks failed at first: one `null` among the exercises of one workout
+  took down the whole app. The database takes any JSON in `exercises`.
+- `lib/readable.js` keeps what can be read of a workout before it is shown. The row itself stays as it is and is remembered next to it, because a change is written only over exactly
+  that version; an edit then repairs it.
+- `components/ErrorPage.jsx`: anything else that fails shows a page with a button, not an empty one.
+
 ## 2026-12-30 (80th run): counting down a hold
 
 - `components/HoldTimer.jsx`: 5 seconds to get ready, a beep, the hold, a beep; then the set is ticked off and the rest starts. Ended earlier, the set gets the time it really was.

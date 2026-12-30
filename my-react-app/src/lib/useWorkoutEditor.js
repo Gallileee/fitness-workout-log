@@ -5,6 +5,7 @@ import { OFFLINE_FULL } from "./useWorkoutLog.js"
 import { browserStorage } from "./preferences.js"
 import { loadDraft, saveDraft, clearDraft, sanitizeDraft } from "./workoutDraft.js"
 import { isNetworkError } from "./pendingWorkouts.js"
+import { readableWorkout } from "./readable.js"
 import { queueChange, sameVersion, versionOf } from "./pendingChanges.js"
 import { msg, t } from "./i18n.js"
 
@@ -168,10 +169,11 @@ export function useWorkoutEditor(user, log, today) {
     setFormRound((n) => n + 1)
     setEditingId(id)
     setEditedVersion(version)
-    setCurrentDate(version.date || "")
-    setCurrentType(version.type || "push")
-    setCurrentExercises(version.exercises || [])
-    setCurrentNote(version.note || "")
+    const { date, type, exercises, note } = readableWorkout(version)
+    setCurrentDate(date || "")
+    setCurrentType(type || "push")
+    setCurrentExercises(exercises || [])
+    setCurrentNote(note || "")
     setView("editWorkout")
   }
 
