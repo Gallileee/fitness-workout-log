@@ -22,7 +22,8 @@ const sorted = (value) =>
   Array.isArray(value) ? value.map(sorted) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])])) : value
 const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b))
 
-// rows: { workouts: [...], … }. before(request): runs before each one is answered, to hold it or to count it.
+// rows: { workouts: [...], … }. before(request): runs before each one is answered, to hold it or to count it. It can
+// return "lost" (it never arrived) or "unanswered" (it did what it should, and the answer got lost).
 export async function playServer(context, { users = [ME, OTHER], rows = {}, before = () => {} } = {}) {
   const server = { rows: { workouts: [], ...rows }, before }
 
@@ -83,9 +84,11 @@ export async function playServer(context, { users = [ME, OTHER], rows = {}, befo
   await context.route(`${SERVER}/**`, async (route) => {
     const request = route.request()
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: HEADERS })
-    if ((await server.before(request)) === 'lost') return route.abort('internetdisconnected')
+    const fate = await server.before(request)
+    if (fate === 'lost') return route.abort('internetdisconnected')
     const url = new URL(request.url())
     const { status = 200, json } = url.pathname.startsWith('/auth/') ? auth(request, url) : await table(request, url)
+    if (fate === 'unanswered') return route.abort('internetdisconnected')
     return route.fulfill({ status, headers: HEADERS, ...(json !== undefined && { json }) })
   })
   return server
