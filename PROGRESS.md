@@ -1,5 +1,10 @@
 # Progress log
 
+## 2026-12-30 (84th run): the label of a superset
+
+- In the phone's list *A2* stood on a line of its own when the name after it was long. The name is a button, and a button wraps as a whole. It leaves room for the label now, and stands on the
+  line of its first row. Found while recording a demo; the screenshots of #128 only had short names.
+
 ## 2026-12-30 (83rd run): the whole workout with one tap
 
 - Starting today's workout took two taps for each exercise. *Přidat všech {n} cviků* adds all that aren't there yet, with last time's working sets and supersets. It starts no rest, as nothing

@@ -29,3 +29,28 @@ test('a superset rests after both exercises and is in the history', async ({ app
   await check(app)
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/ss-list-${info.project.name}.png` })
 })
+
+test('the label stays next to the first line of a name, however long', async ({ app }, info) => {
+  await show(app, 'list')
+  const card = app.locator('.workout-card').filter({ has: app.locator('.superset-tag') }).first()
+  const names = card.locator('.exercise-name', { has: app.locator('.superset-tag') })
+  const besides = () =>
+    names.evaluateAll((all) =>
+      all.map((name) => {
+        const label = name.querySelector('.superset-tag').lastChild // the text, without what only a screen reader gets
+        const range = document.createRange()
+        range.selectNode(label)
+        const tag = range.getBoundingClientRect()
+        range.selectNodeContents(name.querySelector('.exercise-link'))
+        const first = range.getClientRects()[0]
+        return first.left >= tag.right && Math.abs(first.top + first.height / 2 - (tag.top + tag.height / 2)) < 6
+      }),
+    )
+  await expect(names).toHaveCount(2)
+  if (process.env.SHOTS) await card.screenshot({ path: `${process.env.SHOTS}/label-${info.project.name}.png` })
+  expect(await besides()).toEqual([true, true])
+  await names.last().locator('.exercise-link').evaluate((link) => (link.textContent = 'Single-arm overhead triceps extension (Cable, rope attachment)'))
+  expect(await besides()).toEqual([true, true])
+  await check(app)
+  if (process.env.SHOTS) await card.screenshot({ path: `${process.env.SHOTS}/label-long-${info.project.name}.png` })
+})

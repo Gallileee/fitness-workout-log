@@ -2760,6 +2760,14 @@ button.calendar-day[aria-pressed="true"] {
   font-weight: 650;
 }
 
+/* The name is a button, which wraps as a whole: without room left for the label it would go under it.
+   As a flex box it stands on the line of its first row, not of the last one. */
+.superset-tag + .exercise-link {
+  display: inline-flex;
+  align-items: center;
+  max-width: calc(100% - 2.25rem);
+}
+
 .superset-turn {
   color: var(--accent);
   font-size: var(--fs-xs);
