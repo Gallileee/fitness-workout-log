@@ -16,7 +16,7 @@ export const DEMO_PLAN = ["push", "off", "pull", "off", "legs", "off", "off"]
 const LIFTS = {
   push: [
     { name: "Bench Press (Barbell)", sets: 4, reps: 6, from: 60, to: 90, heavy: true, warmups: [[10, 20], [5, 42.5], [3, 60]] },
-    { name: "Overhead Press (Barbell)", sets: 3, reps: 8, from: 35, to: 50 },
+    { name: "Overhead Press (Barbell)", sets: 3, reps: 8, from: 35, to: 50, stuckFrom: 19 }, // the demo shows what the app says about it
     { name: "Lateral Raise (Dumbbell)", sets: 3, reps: 15, from: 7.5, to: 12.5 },
     { name: "Triceps Pushdown (Cable)", sets: 3, reps: 12, from: 20, to: 32.5 },
   ],
@@ -59,18 +59,25 @@ function numbers(seed) {
 // Monday of the week `back` weeks before today's.
 const monday = (today, back) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7) - 7 * back)
 
+// Fast at first, then slower: about 90 % of the way after half a year.
+const weightIn = (lift, week, part = 1) => toPlates(lift.from + (lift.to - lift.from) * (1 - Math.exp(-week / 11)) * part)
+
 // The entries of one lift in week `week` (0 is the oldest).
 function entriesOf(lift, week, random) {
   const lighter = LIGHTER.includes(week)
-  // Fast at first, then slower: about 90 % of the way after half a year.
-  const progress = (1 - Math.exp(-week / 11)) * (lighter ? 0.75 : 1)
-  const weight = toPlates(lift.from + (lift.to - lift.from) * progress)
-  const reps = lift.to ? lift.reps : lift.reps + Math.floor(week / 4)
+  const stuck = week > lift.stuckFrom
+  const reached = stuck ? lift.stuckFrom : week
+  const weight = weightIn(lift, reached, lighter ? 0.75 : 1)
+  // While the weight stays, there is one more repetition every week.
+  let more = 0
+  while (!lighter && !stuck && more < reached && weightIn(lift, reached - more - 1) === weight) more++
+  const reps = lift.to ? lift.reps + more : lift.reps + Math.floor(week / 3)
   const sets = lift.sets - (lighter ? 1 : 0)
   const entry = (count, r, w) => ({ name: lift.name, sets: count, reps: r, weight: w })
 
   const warmups = week >= WEEKS - 6 ? (lift.warmups ?? []).map(([r, w]) => ({ ...entry(0, r, w), warmupSets: 1 })) : []
-  const worse = !lighter && random() < 0.35
+  const luck = random()
+  const worse = !lighter && (stuck || luck < 0.35)
   const work = worse ? [entry(sets - 1, reps, weight), entry(1, reps - 1 - Math.floor(random() * 2), weight)] : [entry(sets, reps, weight)]
   if (lift.heavy && week % 5 === 4 && !lighter) work.push(entry(1, 1, toPlates(weight * 1.12)))
   // One long set with less weight at the end.

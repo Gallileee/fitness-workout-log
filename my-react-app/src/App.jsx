@@ -1082,7 +1082,7 @@ function App() {
   )
 
   const chart = <ProgressChart workouts={statsWorkouts} units={units} />
-  const recordsTable = <PersonalRecords workouts={statsWorkouts} units={units} onOpenExercise={setHistoryOf} />
+  const recordsTable = <PersonalRecords workouts={statsWorkouts} log={workouts} today={todayDate} units={units} onOpenExercise={setHistoryOf} />
   // Always the whole log: a week is a week, whatever the history filter shows.
   const muscles = (
     <MuscleVolume
@@ -1133,7 +1133,7 @@ function App() {
 
   // The whole log, whatever the filter: the question is about the exercise. The key is for the same reason as below.
   const exerciseHistory = historyOf !== null && (
-    <ExerciseHistory key="exercise-history" name={historyOf} workouts={workouts} records={records} units={units} onClose={closeHistory} />
+    <ExerciseHistory key="exercise-history" name={historyOf} workouts={workouts} records={records} units={units} today={todayDate} onClose={closeHistory} />
   )
 
   // The key keeps the open form when the layout changes (a turned phone): the two layouts render

@@ -65,6 +65,16 @@ describe("ExerciseHistory", () => {
     expect(dialog.queryByRole("button", { name: /Zobrazit další/ })).toBeNull()
   })
 
+  test("a stuck lift gets the lighter workout to try, one that moves gets nothing", () => {
+    const days = ["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"]
+    const workouts = days.map((date, id) => ({ id, date, type: "legs", exercises: [ex("Squat", 4, 6, 87.5)] })).reverse()
+    const { dialog, rerender } = open({ workouts, today: new Date(2026, 11, 2) })
+    const text = dialog.getByText(/bez zlepšení/).textContent.replaceAll("\u00a0", " ")
+    expect(text).toBe("4 tréninky po sobě bez zlepšení, naposledy to šlo nahoru po 2. 11. 2026. Zkus jednou lehčí trénink, 3×6 · 77,5 kg, a pak se vrať k tomu, co děláš teď.")
+    rerender(<ExerciseHistory name="Squat" units="metric" workouts={workouts} today={new Date(2027, 1, 2)} onClose={() => {}} />)
+    expect(dialog.queryByText(/bez zlepšení/)).toBeNull()
+  })
+
   test("says so when its last workout is gone", () => {
     const { dialog } = open({ workouts: [] })
     dialog.getByText("V historii už tenhle cvik není.")

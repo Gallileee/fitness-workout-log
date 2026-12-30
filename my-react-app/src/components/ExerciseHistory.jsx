@@ -9,6 +9,8 @@ import RecordMark from "./RecordMark"
 import { bestSets, exerciseSessions } from "../lib/exerciseHistory"
 import { formatWorkoutDate, workoutsWord } from "../lib/format"
 import { formatWeight } from "../lib/preferences"
+import { formatSets, workingSets } from "../lib/setLog"
+import { liftProgress, lighterWorkout } from "../lib/stall"
 import { oneRepMaxHistory } from "../lib/stats"
 import { workoutTypeLabel } from "../lib/workoutTypes"
 
@@ -16,14 +18,16 @@ const PAGE_SIZE = 10
 const fullDate = (date) => formatWorkoutDate(date, { withYear: true })
 
 // workouts: the whole log. records: standingRecords in lib/records.js.
+// today: a lift is called stuck only while it is being trained.
 // onClose() is called once the dialog has closed, however that happened.
-function ExerciseHistory({ name, workouts, records, units, onClose }) {
+function ExerciseHistory({ name, workouts, records, units, today = null, onClose }) {
   const id = useId()
   const dialogRef = useRef(null)
   const [shown, setShown] = useState(PAGE_SIZE)
   const sessions = useMemo(() => exerciseSessions(workouts, name, records), [workouts, name, records])
   const best = useMemo(() => bestSets(sessions), [sessions])
   const oneRepMax = useMemo(() => oneRepMaxHistory(workouts, name), [workouts, name])
+  const progress = useMemo(() => liftProgress(sessions, { on: today }), [sessions, today])
   const hidden = sessions.length - shown
 
   // A modal dialog of the browser: on top of the form, with the focus kept inside and given back after.
@@ -53,6 +57,13 @@ function ExerciseHistory({ name, workouts, records, units, onClose }) {
 
       <div className="dialog-body history-body">
         <p className="muted small">{summary(sessions)}</p>
+
+        {progress.stalled && (
+          <p className="alert">
+            {progress.attempts} {workoutsWord(progress.attempts)} po sobě bez zlepšení, naposledy to šlo nahoru {fullDate(progress.betterOn)}. Zkus jednou
+            lehčí trénink, {formatSets([lighterWorkout(workingSets(sessions[0].entries), units)], units).replaceAll(" ", "\u00a0")}, a pak se vrať k tomu, co děláš teď.
+          </p>
+        )}
 
         {best.length > 0 && (
           <section>
