@@ -4,7 +4,8 @@
 import { useId } from "react"
 import { scaleSeries } from "../lib/chart"
 import { toDisplayWeight, weightUnit } from "../lib/preferences"
-import { formatNumber, formatWorkoutDate, workoutsWord } from "../lib/format"
+import { formatNumber, formatWorkoutDate, workoutCount } from "../lib/format"
+import { t } from "../lib/i18n.js"
 import { useElementSize } from "../lib/useElementSize"
 
 // The SVG is drawn in real pixels of its box (measured), so it always fills
@@ -14,7 +15,7 @@ const PADDING = 12
 // Left gutter for the axis labels (the highest and lowest value), in pixels.
 const AXIS_WIDTH = 40
 
-const czech = (value) => formatNumber(value, 1, "cs-CZ")
+const number = (value) => formatNumber(value, 1)
 
 function OneRepMaxChart({ history, exercise, units, children }) {
   const gradientId = useId()
@@ -52,12 +53,12 @@ function OneRepMaxChart({ history, exercise, units, children }) {
         {last && (
           <div className="progress-current">
             <span className="progress-value">
-              {czech(last.value)} {unit}
+              {number(last.value)} {unit}
             </span>
             {change !== null && (
               <span className={`delta ${change >= 0 ? "delta-up" : "delta-down"}`}>
                 {change > 0 ? "+" : ""}
-                {czech(change)} {unit}
+                {number(change)} {unit}
               </span>
             )}
           </div>
@@ -69,7 +70,7 @@ function OneRepMaxChart({ history, exercise, units, children }) {
         className="progress-chart"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label={`Odhad 1RM pro ${exercise}: ${series.map((h) => `${h.date} ${czech(h.value)} ${unit}`).join(", ")}`}
+        aria-label={`${t("Odhad 1RM pro {exercise}", { exercise })}: ${series.map((h) => `${h.date} ${number(h.value)} ${unit}`).join(", ")}`}
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -81,7 +82,7 @@ function OneRepMaxChart({ history, exercise, units, children }) {
           <g key={a.y} className="progress-axis" aria-hidden="true">
             <line x1={AXIS_WIDTH} x2={WIDTH} y1={a.y} y2={a.y} />
             <text x={AXIS_WIDTH - 8} y={a.y} dominantBaseline="middle" textAnchor="end">
-              {czech(a.value)}
+              {number(a.value)}
             </text>
           </g>
         ))}
@@ -91,14 +92,14 @@ function OneRepMaxChart({ history, exercise, units, children }) {
         )}
         {points.map((p, i) => (
           <circle key={series[i].date} cx={p.x} cy={p.y} r="3.25" className="progress-dot">
-            <title>{`${formatWorkoutDate(series[i].date, { withYear: true })}: ${czech(series[i].value)} ${unit}`}</title>
+            <title>{`${formatWorkoutDate(series[i].date, { withYear: true })}: ${number(series[i].value)} ${unit}`}</title>
           </circle>
         ))}
       </svg>
 
       <p className="progress-caption">
-        {series.length} {workoutsWord(series.length)} · osa v {unit}
-        {first && series.length > 1 && ` · od ${formatWorkoutDate(first.date, { withYear: true })}`}
+        {workoutCount(series.length)} · {t("osa v {unit}", { unit })}
+        {first && series.length > 1 && ` · ${t("od {date}", { date: formatWorkoutDate(first.date, { withYear: true }) })}`}
       </p>
     </div>
   )

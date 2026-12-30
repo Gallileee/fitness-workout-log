@@ -15,7 +15,7 @@ function PersonalRecords({ workouts, log = workouts, today, units, onOpenExercis
   const records = personalRecords(workouts)
     .sort((a, b) => (b.bestE1rm ?? b.bestWeight) - (a.bestE1rm ?? a.bestWeight))
     .slice(0, MAX_ROWS)
-  const weight = (kg) => formatWeight(kg, units, { locale: "cs-CZ" })
+  const weight = (kg) => formatWeight(kg, units)
 
   if (records.length === 0) {
     return <p className="empty">{t("Zatím žádné cviky se zátěží.")}</p>
@@ -27,7 +27,7 @@ function PersonalRecords({ workouts, log = workouts, today, units, onOpenExercis
         <tr>
           <th scope="col">{t("Cvik")}</th>
           <th scope="col">{t("Max váha")}</th>
-          <th scope="col" title={t("Epley: váha × (1 + opakování / 30), jen série do {MAX_REPS_FOR_1RM} opakování", { MAX_REPS_FOR_1RM })}>
+          <th scope="col" title={t("Epley: váha × (1 + opakování / 30), jen série do {most} opakování", { most: MAX_REPS_FOR_1RM })}>
             {t("Odhad 1RM")}
           </th>
         </tr>

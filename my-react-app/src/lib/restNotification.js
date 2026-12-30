@@ -9,18 +9,18 @@
 // (the dev server) it is registered once the setting is on.
 import { useCallback, useEffect, useState } from "react"
 import { WORKER_URL } from "./appUpdate"
-import { msg } from "./i18n.js"
+import { getLanguage, msg, t } from "./i18n.js"
 
 export const NOTIFICATION_TAG = "rest-timer"
 
 const TITLE = msg("Pauza skončila")
-const OPTIONS = {
-  body: msg("Čas na další sérii."),
+const options = () => ({
+  body: t("Čas na další sérii."),
   tag: NOTIFICATION_TAG,
   // Replacing an older one (same tag) should still buzz.
   renotify: true,
-  lang: "cs",
-}
+  lang: getLanguage(),
+})
 
 // The browser APIs this module uses, overridable in tests.
 export function browserEnv() {
@@ -74,14 +74,14 @@ export async function showRestDoneNotification(env = browserEnv()) {
   const registration = await restWorker(serviceWorker)
   if (registration?.showNotification) {
     try {
-      await registration.showNotification(TITLE, OPTIONS)
+      await registration.showNotification(t(TITLE), options())
       return true
     } catch {
       // fall through to the page notification
     }
   }
   try {
-    const notification = new Notification(TITLE, OPTIONS)
+    const notification = new Notification(t(TITLE), options())
     notification.onclick = () => {
       globalThis.focus?.()
       notification.close()

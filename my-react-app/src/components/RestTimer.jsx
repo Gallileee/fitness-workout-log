@@ -14,7 +14,7 @@ function RestTimer({ timer, defaultSeconds, compact = false }) {
         <Icon name="timer" size={18} />
         <span>{t("Pauza skončila")}</span>
         <button type="button" className="btn btn-ghost btn-small" onClick={timer.dismiss}>
-          {t("OK")}
+          OK
         </button>
       </div>
     )
@@ -31,7 +31,7 @@ function RestTimer({ timer, defaultSeconds, compact = false }) {
           onClick={() => timer.addTime(30)}
           title={t("Prodloužit pauzu")}
         >
-          {t("+30 s")}
+          +30 s
         </button>
         <button type="button" className="icon-btn" onClick={timer.stop} aria-label={t("Zastavit pauzu")}>
           <Icon name="close" size={16} />
@@ -44,7 +44,7 @@ function RestTimer({ timer, defaultSeconds, compact = false }) {
   return (
     <button type="button" className="btn btn-ghost rest-timer-start" onClick={() => timer.start(defaultSeconds)}>
       <Icon name="timer" size={18} />
-      Pauza {formatClock(defaultSeconds)}
+      {t("Pauza {clock}", { clock: formatClock(defaultSeconds) })}
     </button>
   )
 }

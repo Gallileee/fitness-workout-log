@@ -82,7 +82,7 @@ import { hasWarmups } from "./lib/warmups"
 import { useOnline } from "./lib/useOnline"
 import { useInstall, OFFER_AFTER_WORKOUTS } from "./lib/installApp"
 import { loadLastImport, saveLastImport, clearLastImport, presentImportIds, deleteWorkoutsByIds, sanitizeLastImport } from "./lib/lastImport"
-import { msg, t } from "./lib/i18n.js"
+import { msg, t, useLanguage } from "./lib/i18n.js"
 
 // Below this width "auto" layout switches to the mobile layout.
 const NARROW_VIEWPORT = "(max-width: 760px)"
@@ -105,7 +105,8 @@ const OFFLINE_LIST = msg("Nejde se připojit. Uložené tréninky se načtou, a�
 
 // The list comes from the copy in the browser (lib/deviceCopy.js), and why the account's isn't here.
 function copyText({ at, partial }, reason) {
-  const from = `${partial ? t("novější tréninky") : t("tréninky")} uložené v zařízení z ${dayTimeText(new Date(at))}`
+  const when = dayTimeText(new Date(at))
+  const from = partial ? t("novější tréninky uložené v zařízení z {when}", { when }) : t("tréninky uložené v zařízení z {when}", { when })
   if (reason === OFFLINE_LIST) return t("Nejde se připojit. Vidíš {from}. Zapisovat a upravovat můžeš i teď.", { from })
   return t("{reason}. Vidíš {from}.", { reason, from })
 }
@@ -247,6 +248,8 @@ function App() {
   // { userId, status: "loading" | "account" | "local", edits made before "account", save queue }.
   const musclesSyncRef = useRef(null)
 
+  // Every text on the screen is made while rendering, so another language draws everything below again (key).
+  const language = useLanguage()
   const [preferences, setPreferences] = useState(() => loadPreferences(browserStorage()))
   const isNarrow = useMediaQuery(NARROW_VIEWPORT)
   const layout = resolveLayout(preferences.layout, isNarrow)
@@ -701,14 +704,14 @@ function App() {
     const storage = browserStorage()
     const keep = ({ tried = false, conflict } = {}) => {
       if (!from && !known.length && !conflict && !isQueued(storage, user.userId, id) && !hasWarmups(next)) {
-        if (!addPending(storage, user.userId, { id, ...next }, { unsent: !tried })) throw new Error(OFFLINE_FULL)
+        if (!addPending(storage, user.userId, { id, ...next }, { unsent: !tried })) throw new Error(t(OFFLINE_FULL))
       } else {
         const problem = queueChange(storage, user.userId, { id, from, next, known, tried, conflict })
         if (problem && conflict) {
           applyRow(id, conflict.theirs)
           throw new Error(unkeptConflictText(conflict.theirs, units))
         }
-        if (problem) throw new Error(QUEUE_ERRORS[problem])
+        if (problem) throw new Error(t(QUEUE_ERRORS[problem]))
       }
       refreshQueue()
       return false
@@ -783,7 +786,7 @@ function App() {
       console.error("Chyba při ukládání:", err)
       if (isOpen()) {
         setSaving(false)
-        setSaveError(t("Nepovedlo se uložit trénink: ") + (id === null && isNetworkError(err) ? OFFLINE_FULL : err.message))
+        setSaveError(t("Nepovedlo se uložit trénink: ") + (id === null && isNetworkError(err) ? t(OFFLINE_FULL) : err.message))
       } else if (editingId !== null) {
         // Nobody would see the error, and an edit has no draft: the list shows it instead.
         queueChange(browserStorage(), user.userId, { id, from: editedVersion, next: version, tried: true })
@@ -799,7 +802,7 @@ function App() {
       closeForm()
     } else if (isOpen()) {
       setSaving(false)
-      setSaveNote(SAVE_AGAIN)
+      setSaveNote(t(SAVE_AGAIN))
       setEditingId(id)
       setEditedVersion(version)
       setView("editWorkout")
@@ -963,7 +966,7 @@ function App() {
   if (!user) {
     if (historyOf !== null) setHistoryOf(null) // not for whoever signs in next
     return (
-      <div className="app-shell" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
+      <div key={language} className="app-shell" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
         <Login onLogin={handleLogin} />
       </div>
     )
@@ -989,7 +992,7 @@ function App() {
   // While offline the load may take a while to give up, so say it straight away.
   const loadProblem = loadError || (loading && !online ? OFFLINE_LIST : "")
   const hasCopy = account.workouts.at !== null
-  const loadMessage = loadProblem && hasCopy ? copyText(account.workouts, loadProblem) : loadProblem
+  const loadMessage = loadProblem && hasCopy ? copyText(account.workouts, loadProblem) : t(loadProblem)
   const demo = isDemo()
   // Reloading loses the form and the rest timer, so not during a workout.
   const updateNote = appUpdate.ready && !workout.active && (
@@ -1015,7 +1018,7 @@ function App() {
   // What needs a decision comes first whatever the filter, so it isn't lost on a later page.
   const attention = [...conflicts, ...refused]
   const listItems = [...attention, ...filterWorkouts(listed, filters).filter((w) => !attention.includes(w))]
-  const listCount = filtersActive ? `${filteredWorkouts.length} z ${workouts.length}` : `${workouts.length}`
+  const listCount = filtersActive ? t("{shown} z {all}", { shown: filteredWorkouts.length, all: workouts.length }) : `${workouts.length}`
 
   const statsSummary = (
     <StatsSummary
@@ -1184,12 +1187,12 @@ function App() {
   if (layout === "mobile") {
     const current = MOBILE_NAV.find((n) => n.page === page) ?? MOBILE_NAV[0]
     return (
-      <div className="app-shell" data-layout="mobile" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
+      <div key={language} className="app-shell" data-layout="mobile" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
         <header className="m-appbar">
           <span className="brand-mark" aria-hidden="true">
             <Icon name="brand" size={18} />
           </span>
-          <h1 className="m-title">{current.label}</h1>
+          <h1 className="m-title">{t(current.label)}</h1>
           {!dialogOpen && current.page !== "overview" && <RestTimer timer={restTimer} compact />}
           {loading && <span className="loading-dot" role="status" aria-label={t("Načítám tréninky")} />}
         </header>
@@ -1282,12 +1285,12 @@ function App() {
             <>
               <details className="card filters-card" open={filtersActive}>
                 <summary className="card-title">
-                  <Icon name="filter" size={18} /> Filtry
+                  <Icon name="filter" size={18} /> {t("Filtry")}
                   {filtersActive && <span className="badge">{t("aktivní")}</span>}
                 </summary>
                 <WorkoutFilters filters={filters} onChange={setFilters} />
               </details>
-              <p className="muted small list-count">Tréninků: {listCount}</p>
+              <p className="muted small list-count">{t("Tréninků: {listCount}", { listCount })}</p>
               {workoutList}
             </>
           )}
@@ -1324,13 +1327,13 @@ function App() {
   // --- DESKTOP LAYOUT: everything important on one dashboard ---
   const desktopPage = page === "settings" ? "settings" : "overview"
   return (
-    <div className="app-shell" data-layout="desktop" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
+    <div key={language} className="app-shell" data-layout="desktop" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
             <Icon name="brand" size={18} />
           </span>
-          <span className="brand-name">{t("Fitness tracker")}</span>
+          <span className="brand-name">Fitness tracker</span>
         </div>
 
         <nav className="topnav" aria-label={t("Hlavní navigace")}>
@@ -1343,7 +1346,7 @@ function App() {
               onClick={() => setPage(n.page)}
             >
               <Icon name={n.icon} size={18} />
-              {n.label}
+              {t(n.label)}
             </button>
           ))}
         </nav>
@@ -1440,7 +1443,7 @@ function TabButton({ item, active, onSelect }) {
       onClick={() => onSelect(item.page)}
     >
       <Icon name={item.icon} size={22} />
-      <span>{item.label}</span>
+      <span>{t(item.label)}</span>
     </button>
   )
 }

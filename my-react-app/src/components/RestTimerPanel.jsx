@@ -20,7 +20,7 @@ function RestTimerPanel({ timer, restSeconds, primary = true }) {
         <RestClock className="rest-panel-clock" endsAt={timer.endsAt} />
         <div className="rest-panel-actions">
           <button type="button" className="btn btn-secondary rest-panel-btn" onClick={() => timer.addTime(30)}>
-            {t("+30 s")}
+            +30 s
           </button>
           <button type="button" className="btn btn-ghost rest-panel-btn" onClick={timer.stop}>
             {t("Zastavit")}
@@ -53,7 +53,7 @@ function RestTimerPanel({ timer, restSeconds, primary = true }) {
         className={`btn ${primary ? "btn-primary" : "btn-secondary"} rest-panel-start`}
         onClick={() => timer.start(defaultSeconds)}
       >
-        Spustit {formatClock(defaultSeconds)}
+        {t("Spustit {clock}", { clock: formatClock(defaultSeconds) })}
       </button>
       <div className="rest-panel-presets" role="group" aria-label={t("Jiná délka pauzy")}>
         {PRESETS.filter((s) => s !== defaultSeconds).map((s) => (

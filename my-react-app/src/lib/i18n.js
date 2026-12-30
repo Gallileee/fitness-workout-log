@@ -66,7 +66,7 @@ function browserLanguage() {
   return /^(cs|sk)\b/i.test(wanted[0] ?? "") ? "cs" : "en"
 }
 
-async function use(next) {
+async function speak(next) {
   const texts = next === "en" ? (await import("./english.js")).default : null
   language = next
   catalog = texts
@@ -84,7 +84,10 @@ const remember = (storage, value) => {
 
 // Before the first render: ?lang=en in the address, the last choice, or the browser's language. Whoever was
 // signed in before there was a choice stays with Czech.
-export async function startLanguage(storage) {
+let started
+export const startLanguage = (storage) => (started ??= findLanguage(storage))
+
+async function findLanguage(storage) {
   let stored = null
   let signedIn = false
   try {
@@ -95,7 +98,7 @@ export async function startLanguage(storage) {
   }
   const next = [parameters().get(PARAMETER), stored].find(isLanguage) ?? (signedIn ? "cs" : browserLanguage())
   try {
-    await use(next)
+    await speak(next)
     remember(storage, next)
   } catch (err) {
     console.warn("Angličtina se nenačetla:", err) // Czech is in the code
@@ -104,7 +107,7 @@ export async function startLanguage(storage) {
 
 // The lifter's choice. Rejects when the texts can't be downloaded; the language then stays.
 export async function changeLanguage(next, storage) {
-  await use(next)
+  await speak(next)
   remember(storage, next)
   // The demo forgets its storage on reload, and a language in the address would win over the choice.
   if (isDemo() || parameters().has(PARAMETER)) {

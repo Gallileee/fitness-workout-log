@@ -34,10 +34,10 @@ import { liftProgress, lighterWorkout } from "../lib/stall"
 import RecordMark from "./RecordMark"
 import { parseRepRange, suggestProgression, WEIGHT_STEP } from "../lib/progression"
 import { DEFAULT_REST_SECONDS } from "../lib/restTimer"
-import { formatWorkoutDate, workoutsWord } from "../lib/format"
+import { formatWorkoutDate, workoutCount } from "../lib/format"
 import { DEFAULT_PLATES, defaultLoading, exerciseKey, loadingFor } from "../lib/plates"
 import { draftRestoredText } from "../lib/workoutDraft"
-import { t } from "../lib/i18n.js"
+import { plural, t } from "../lib/i18n.js"
 
 const DEFAULT_WEIGHT = { metric: 60, imperial: 135 }
 
@@ -59,15 +59,15 @@ const isWholeNumberInRange = (value, min, max) => {
   return value !== "" && Number.isInteger(n) && n >= min && n <= max
 }
 
-const REPS_ERROR = t("Opakování musí být celé číslo od 1 do {MAX_SETS_REPS}.", { MAX_SETS_REPS })
-const weightError = (unit) => t("Váha musí být číslo od 0 do {MAX_WEIGHT} {unit} (0 = vlastní váha).", { MAX_WEIGHT, unit })
+const repsError = () => t("Opakování musí být celé číslo od 1 do {max}.", { max: MAX_SETS_REPS })
+const weightError = (unit) => t("Váha musí být číslo od 0 do {max} {unit} (0 = vlastní váha).", { max: MAX_WEIGHT, unit })
 
 // Returns an error message for the "add exercise" fields, or "" when they are valid.
 // The inputs' min/step attributes aren't enforced, because "Přidat cvik" isn't a submit button.
 function exerciseError({ name, sets, reps, weight, unit }) {
   if (!name) return t("Vyber nebo zadej název cviku.")
-  if (!isWholeNumberInRange(sets, 1, MAX_SETS_REPS)) return t("Série musí být celé číslo od 1 do {MAX_SETS_REPS}.", { MAX_SETS_REPS })
-  if (!isWholeNumberInRange(reps, 1, MAX_SETS_REPS)) return REPS_ERROR
+  if (!isWholeNumberInRange(sets, 1, MAX_SETS_REPS)) return t("Série musí být celé číslo od 1 do {max}.", { max: MAX_SETS_REPS })
+  if (!isWholeNumberInRange(reps, 1, MAX_SETS_REPS)) return repsError()
   const w = Number(weight)
   if (weight === "" || !Number.isFinite(w) || w < 0 || w > MAX_WEIGHT) {
     return weightError(unit)
@@ -206,7 +206,7 @@ function WorkoutForm({
   const typed = { weight: fromDisplayWeight(weight, units), reps: Number(reps) }
   const beaten = warmup ? null : beats(typed, best)
   const formRecords = useMemo(() => standingRecords(soFar).get("form"), [soFar])
-  const formatKg = (kg) => formatWeight(kg, units, { locale: "cs-CZ" })
+  const formatKg = (kg) => formatWeight(kg, units)
   // The plate calculator shows for exercises loaded with plates; one hidden by the user keeps
   // its picker, so it can be shown again.
   const loading = loadingFor(currentName, plateLoading)
@@ -228,10 +228,10 @@ function WorkoutForm({
   else if (last) suggestion = suggestProgression(working, { repRange: exerciseRange, units })
   const suggestionReason = {
     reps: t("+1 opakování"),
-    weight: `horní hranice ${rangeLabel(exerciseRange)} → přidej váhu`,
+    weight: t("horní hranice {range} → přidej váhu", { range: rangeLabel(exerciseRange) }),
     sets: t("nejdřív všechny série s touhle váhou"),
     bodyweight: t("+1 opakování"),
-    stalled: `${progress.attempts} ${workoutsWord(progress.attempts)} bez zlepšení, jednou zlehka`,
+    stalled: t("{workouts} bez zlepšení, jednou zlehka", { workouts: workoutCount(progress.attempts) }),
     back: t("zpátky po lehčím tréninku"),
   }[suggestion?.reason]
 
@@ -322,13 +322,13 @@ function WorkoutForm({
   const handleSetError = (group, message) => {
     setSetErrors((prev) => ({ ...prev, [group.entries[0].id]: message }))
     // The same message from an attempt to save goes with it.
-    if (!message) setError((prev) => (prev === REPS_ERROR || prev === weightError(unit) ? "" : prev))
+    if (!message) setError((prev) => (prev === repsError() || prev === weightError(unit) ? "" : prev))
   }
 
   const handleDoneChange = (group, count) => {
     const added = count > doneOf(group)
     setDoneOf(group, count)
-    setDoneMessage(`${group.name}: hotové série ${count} z celkem ${setCount(group.entries)}`)
+    setDoneMessage(t("{name}: hotové série {count} z celkem {all}", { name: group.name, count, all: setCount(group.entries) }))
     if (added && restTimer && restSeconds) restTimer.start(restSeconds)
   }
 
@@ -411,9 +411,9 @@ function WorkoutForm({
                 onChange={(e) => pickTemplate(e.target.value)}
               >
                 <option value="">{t("Bez šablony")}</option>
-                {templates.map((t) => (
-                  <option key={t.id} value={String(t.id)}>
-                    {t.name} ({t.exercises.length} {t.exercises.length === 1 ? "cvik" : t.exercises.length < 5 ? "cviky" : t("cviků")})
+                {templates.map((item) => (
+                  <option key={item.id} value={String(item.id)}>
+                    {item.name} ({plural(item.exercises.length, "{n} cvik", "{n} cviky", "{n} cviků")})
                   </option>
                 ))}
               </select>
@@ -446,7 +446,7 @@ function WorkoutForm({
           {chipNames.length > 0 && (
             <div className="planned" role="group" aria-labelledby={`${id}-planned`}>
               <span id={`${id}-planned`} className="label">
-                {template ? `Cviky ze šablony ${template.name}` : t("Dnešní cviky")}
+                {template ? t("Cviky ze šablony {name}", { name: template.name }) : t("Dnešní cviky")}
               </span>
               <div className="planned-list">
                 {chipNames.map((name) => {
@@ -514,7 +514,7 @@ function WorkoutForm({
               {templateEntry && (
                 <p className="last-time-row">
                   <span>
-                    <span className="last-time-label">Šablona {template.name}:</span> {formatEntry(templateEntry)}
+                    <span className="last-time-label">{t("Šablona {name}:", { name: template.name })}</span> {formatEntry(templateEntry)}
                   </span>
                   <button
                     type="button"
@@ -529,7 +529,7 @@ function WorkoutForm({
               {last && (
                 <p className="last-time-row">
                   <span>
-                    <span className="last-time-label">Minule ({formatWorkoutDate(last.date)}):</span>{" "}
+                    <span className="last-time-label">{t("Minule ({date})", { date: formatWorkoutDate(last.date) })}:</span>{" "}
                     {formatSets(last.entries, units)}
                   </span>
                   <span className="last-time-actions">
@@ -550,17 +550,17 @@ function WorkoutForm({
                   {beaten === "e1rm" ? (
                     <span>
                       <span className="last-time-label">{t("Rekord 1RM:")}</span> {formatKg(best.e1rm)},{" "}
-                      <strong>nově {formatKg(estimateOneRepMax(typed.weight, typed.reps))}</strong>
+                      <strong>{t("nově {weight}", { weight: formatKg(estimateOneRepMax(typed.weight, typed.reps)) })}</strong>
                     </span>
                   ) : (
                     <span>
                       <span className="last-time-label">{t("Rekord:")}</span> {formatKg(best.weight)}
                       {beaten ? (
                         <>
-                          , <strong>nově {formatKg(typed.weight)}</strong>
+                          , <strong>{t("nově {weight}", { weight: formatKg(typed.weight) })}</strong>
                         </>
                       ) : (
-                        best.e1rm !== null && <span className="muted"> (odhad 1RM {formatKg(best.e1rm)})</span>
+                        best.e1rm !== null && <span className="muted"> ({t("odhad 1RM {weight}", { weight: formatKg(best.e1rm) })})</span>
                       )}
                     </span>
                   )}
@@ -588,7 +588,7 @@ function WorkoutForm({
                     value={ownRange}
                     onChange={(e) => onRepRangeChange(currentName, e.target.value)}
                   >
-                    <option value="">Obecný ({rangeLabel(repRange)})</option>
+                    <option value="">{t("Obecný ({range})", { range: rangeLabel(repRange) })}</option>
                     {OPTIONS.repRange.map((range) => (
                       <option key={range} value={range}>
                         {rangeLabel(range)}
@@ -636,7 +636,7 @@ function WorkoutForm({
         </fieldset>
 
         <section aria-label={t("Cviky v tréninku")}>
-          <h3 className="subcard-title">Cviky v tréninku ({groups.length})</h3>
+          <h3 className="subcard-title">{t("Cviky v tréninku")} ({groups.length})</h3>
           {exercises.length === 0 ? (
             <p className="empty">{t("Zatím žádný cvik.")}</p>
           ) : (
@@ -657,7 +657,7 @@ function WorkoutForm({
                     type="button"
                     className="icon-btn icon-btn-danger"
                     onClick={() => handleRemoveExercise(group)}
-                    aria-label={`Odebrat ${group.name}`}
+                    aria-label={t("Odebrat {name}", { name: group.name })}
                   >
                     <Icon name="trash" size={18} />
                   </button>
@@ -670,7 +670,7 @@ function WorkoutForm({
                       unit={unit}
                       weightStep={WEIGHT_STEP[units] ?? 2.5}
                       limits={SET_LIMITS}
-                      errors={{ reps: REPS_ERROR, weight: weightError(unit) }}
+                      errors={{ reps: repsError(), weight: weightError(unit) }}
                       onError={(message) => handleSetError(group, message)}
                       onChange={(i, values) => updateSets(group, changeSet, i, values)}
                       onRepeat={(i) => updateSets(group, repeatSet, i)}

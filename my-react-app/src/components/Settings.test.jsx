@@ -319,7 +319,7 @@ describe("CSV import", () => {
 
     expect(screen.getByText("strong.csv (Strong): 1 trénink. Nové tréninky se přidají k historii.")).toBeTruthy()
     expect(screen.getByText("Vynechá se: 1 série bez opakování (kardio, výdrž).")).toBeTruthy()
-    expect(screen.getByText("1 rozcvičovací série: v historii budou vidět, do statistik se nepočítají.")).toBeTruthy()
+    expect(screen.getByText("1 rozcvičovací série: v historii bude vidět, do statistik se nepočítá.")).toBeTruthy()
     const unit = screen.getByRole("radiogroup", { name: "Váhy v souboru ze Strongu jsou v" })
     expect(within(unit).getByRole("radio", { name: "lb" }).checked).toBe(true)
 

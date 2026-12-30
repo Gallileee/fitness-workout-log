@@ -158,7 +158,7 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
       else weight = kg !== 0 || col.weightLbs < 0 ? Math.round(kg * 100) / 100 : fromDisplayWeight(lb, "imperial")
     }
     if (reps === null || (reps !== 0 && !Number.isInteger(reps))) {
-      errors.push({ line, message: `opakování musí být celé číslo (je „${get(fields, "reps").trim()}“).` })
+      errors.push({ line, message: t("opakování musí být celé číslo (je „{value}“).", { value: get(fields, "reps").trim() }) })
       continue
     }
     if (weight === null) {

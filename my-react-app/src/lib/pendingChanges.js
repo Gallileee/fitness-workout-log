@@ -25,7 +25,7 @@
 // take the warm-ups out, or drop a workout with nothing else. This one it sends as it is.
 import { hasWarmups } from "./warmups"
 import { loadPending, pendingRow, replacePending, removePending } from "./pendingWorkouts"
-import { t } from "./i18n.js"
+import { plural, t } from "./i18n.js"
 
 export const MAX_CHANGES = 50
 const MAX_KNOWN = 6
@@ -273,9 +273,8 @@ export function queueMark(workout) {
   return workout.pending ? t("Čeká na připojení") : ""
 }
 
-const countChanges = (n) => `${n} ${n === 1 ? t("změna") : n >= 2 && n <= 4 ? t("změny") : t("změn")}`
-
 // "1 změna čeká na připojení." / "3 změny čekají …" / "5 změn čeká …"
-export const changesText = (n) => `${countChanges(n)} ${n >= 2 && n <= 4 ? t("čekají") : t("čeká")} na připojení.`
-export const refusedChangesText = (n) => `${n === 1 ? t("1 změnu") : countChanges(n)} server odmítl.`
-export const conflictsText = (n) => `${countChanges(n)} ${n >= 2 && n <= 4 ? t("čekají") : t("čeká")} na tvoje rozhodnutí.`
+export const changesText = (n) => plural(n, "{n} změna čeká na připojení.", "{n} změny čekají na připojení.", "{n} změn čeká na připojení.")
+export const refusedChangesText = (n) => plural(n, "{n} změnu server odmítl.", "{n} změny server odmítl.", "{n} změn server odmítl.")
+export const conflictsText = (n) =>
+  plural(n, "{n} změna čeká na tvoje rozhodnutí.", "{n} změny čekají na tvoje rozhodnutí.", "{n} změn čeká na tvoje rozhodnutí.")

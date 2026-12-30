@@ -4,9 +4,10 @@
 // (leg press: no bar to count) and a landmine (T-bar row: all plates on one end).
 import { useId } from "react"
 import { barWeight, groupPlates, loadBar } from "../lib/plates"
+import { formatNumber } from "../lib/format"
 import { msg, t } from "../lib/i18n.js"
 
-const formatNumber = (value) => value.toLocaleString("cs-CZ", { maximumFractionDigits: 2 })
+const kilos = (value) => formatNumber(value, 2)
 
 const LOADING_LABELS = {
   barbell: msg("Osa"),
@@ -21,7 +22,7 @@ const NBSP = "\u00a0"
 // unit don't wrap apart on a phone.
 function plateText(perSide, unit) {
   const groups = groupPlates(perSide).map(({ plate, count }) =>
-    count > 1 ? `${count}${NBSP}×${NBSP}${formatNumber(plate)}` : formatNumber(plate),
+    count > 1 ? `${count}${NBSP}×${NBSP}${kilos(plate)}` : kilos(plate),
   )
   return `${groups.join(" + ")}${NBSP}${unit}`
 }
@@ -33,16 +34,16 @@ const NOT_COUNTED = { machine: msg("váha stroje se nepočítá"), landmine: msg
 // The sentence for a load result, e.g. "Na každou stranu: 2 × 25 + 15 kg (osa 20 kg)."
 // Weights in the sentence keep their number and unit on one line ("osa 20 kg").
 function describeLoad(result, { loading, barTotal, unit }) {
-  const amount = (value) => `${formatNumber(value)}${NBSP}${unit}`
-  if (result.status === "belowBar") return `Lehčí než prázdná osa (${amount(barTotal)}).`
-  if (result.perSide.length === 0 && result.status === "exact") return `Jen prázdná osa (${amount(barTotal)}).`
+  const amount = (value) => `${kilos(value)}${NBSP}${unit}`
+  if (result.status === "belowBar") return t("Lehčí než prázdná osa ({bar}).", { bar: amount(barTotal) })
+  if (result.perSide.length === 0 && result.status === "exact") return t("Jen prázdná osa ({bar}).", { bar: amount(barTotal) })
 
   const where = loading === "landmine" ? t("Na jeden konec") : t("Na každou stranu")
   const plates = result.perSide.length > 0 ? plateText(result.perSide, unit) : t("nic")
-  const what = loading === "barbell" ? `osa${NBSP}${amount(barTotal)}` : NOT_COUNTED[loading]
+  const what = loading === "barbell" ? t("osa\u00a0{bar}", { bar: amount(barTotal) }) : t(NOT_COUNTED[loading])
   let text = `${where}: ${plates} (${what})`
   if (result.status === "under") {
-    text += ` – přesně to nejde, naloženo ${amount(result.loaded)}, o ${amount(result.missing)} méně.`
+    text += t(" – přesně to nejde, naloženo {loaded}, o {missing} méně.", { loaded: amount(result.loaded), missing: amount(result.missing) })
   } else {
     text += "."
   }
@@ -65,7 +66,7 @@ function PlateLoad({ weight, units = "metric", bar = "standard", plates = [], lo
       <select id={`${id}-loading`} className="input input-select" value={loading} onChange={(e) => onLoadingChange(e.target.value)}>
         {Object.entries(LOADING_LABELS).map(([value, label]) => (
           <option key={value} value={value}>
-            {label}
+            {t(label)}
           </option>
         ))}
       </select>
@@ -100,9 +101,9 @@ function PlateLoad({ weight, units = "metric", bar = "standard", plates = [], lo
               key={index}
               className="plate"
               style={{ height: `${Math.max(30, Math.round((Math.sqrt(plate / heaviest)) * 100))}%` }}
-              title={`${formatNumber(plate)} ${unit}`}
+              title={`${kilos(plate)} ${unit}`}
             >
-              {formatNumber(plate)}
+              {kilos(plate)}
             </span>
           ))}
           <span className="plate-sleeve-end" />

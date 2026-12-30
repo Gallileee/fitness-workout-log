@@ -22,7 +22,7 @@ function TodayCard({ today, workouts, records, units, onEdit, onStart, onOpenExe
         <h2 id="today-title" className="card-title">
           {t("Dnes")}
         </h2>
-        <span className={`pill pill-${today.type === "off" ? "other" : today.type}`}>Plán: {planned}</span>
+        <span className={`pill pill-${today.type === "off" ? "other" : today.type}`}>{t("Plán: {planned}", { planned })}</span>
       </div>
 
       {workouts.length === 0 ? (
@@ -71,7 +71,7 @@ function TodayStart({ today, planned, onStart, onOpenExercise }) {
     <>
       {names.length > 0 ? (
         <div className="today-last">
-          <div className="today-last-label">Minule ({formatWorkoutDate(today.sourceDate)})</div>
+          <div className="today-last-label">{t("Minule ({date})", { date: formatWorkoutDate(today.sourceDate) })}</div>
           <ul className="today-last-list">
             {names.map((name) => (
               <li key={name}>
@@ -84,7 +84,7 @@ function TodayStart({ today, planned, onStart, onOpenExercise }) {
         <p className="muted today-text">{t("Zatím žádný předchozí trénink tohoto typu.")}</p>
       )}
       <button type="button" className="btn btn-primary today-start" onClick={onStart}>
-        Začít {planned}
+        {t("Začít {planned}", { planned })}
       </button>
     </>
   )

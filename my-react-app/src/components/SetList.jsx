@@ -4,6 +4,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 import Icon from "./Icon"
 import NumberStepper from "./NumberStepper"
+import { formatNumber } from "../lib/format"
 import { hasLaterSets, setTitle } from "../lib/setLog"
 import { formatWeight, fromDisplayWeight, toDisplayWeight } from "../lib/preferences"
 import { t } from "../lib/i18n.js"
@@ -22,7 +23,7 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
   // Has the text of the button in it ("8×80"), so that whoever controls the phone by voice can say what they see.
   const describe = (set, i) =>
     `${setTitle(sets, i)}, ${name}: ${set.reps}` +
-    (set.weight > 0 ? `×${formatWeight(set.weight, units, { locale: "cs-CZ" })}` : t(" opakování")) +
+    (set.weight > 0 ? `×${formatWeight(set.weight, units)}` : t(" opakování")) +
     (done !== null && i < done ? t(", hotová") : "")
 
   const remove = () => {
@@ -56,7 +57,7 @@ function SetList({ name, sets, done, units, unit, weightStep, limits, errors, on
           >
             <span>
               {set.reps}
-              {set.weight > 0 && <span className="set-chip-weight">×{toDisplayWeight(set.weight, units).toLocaleString("cs-CZ")}</span>}
+              {set.weight > 0 && <span className="set-chip-weight">×{formatNumber(toDisplayWeight(set.weight, units), 1)}</span>}
             </span>
           </button>
         ))}

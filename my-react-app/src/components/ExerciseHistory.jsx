@@ -7,7 +7,7 @@ import Icon from "./Icon"
 import OneRepMaxChart from "./OneRepMaxChart"
 import RecordMark from "./RecordMark"
 import { bestSets, exerciseSessions } from "../lib/exerciseHistory"
-import { formatWorkoutDate, workoutsWord } from "../lib/format"
+import { formatWorkoutDate, workoutCount } from "../lib/format"
 import { formatWeight } from "../lib/preferences"
 import { formatSets, workingSets } from "../lib/setLog"
 import { liftProgress, lighterWorkout } from "../lib/stall"
@@ -61,8 +61,11 @@ function ExerciseHistory({ name, workouts, records, units, today = null, onClose
 
         {progress.stalled && (
           <p className="alert">
-            {progress.attempts} {workoutsWord(progress.attempts)} po sobě bez zlepšení, naposledy to šlo nahoru {fullDate(progress.betterOn)}. Zkus jednou
-            lehčí trénink, {formatSets([lighterWorkout(workingSets(sessions[0].entries), units)], units).replaceAll(" ", "\u00a0")}, a pak se vrať k tomu, co děláš teď.
+            {t("{workouts} po sobě bez zlepšení, naposledy to šlo nahoru {date}. Zkus jednou lehčí trénink, {lighter}, a pak se vrať k tomu, co děláš teď.", {
+              workouts: workoutCount(progress.attempts),
+              date: fullDate(progress.betterOn),
+              lighter: formatSets([lighterWorkout(workingSets(sessions[0].entries), units)], units).replaceAll(" ", "\u00a0"),
+            })}
           </p>
         )}
 
@@ -81,7 +84,7 @@ function ExerciseHistory({ name, workouts, records, units, today = null, onClose
               <tbody>
                 {best.map((set) => (
                   <tr key={set.reps}>
-                    <th scope="row">{set.weight > 0 ? formatWeight(set.weight, units, { locale: "cs-CZ" }) : t("bez zátěže")}</th>
+                    <th scope="row">{set.weight > 0 ? formatWeight(set.weight, units) : t("bez zátěže")}</th>
                     <td>{set.reps}</td>
                     <td>{fullDate(set.date)}</td>
                   </tr>
@@ -119,7 +122,7 @@ function ExerciseHistory({ name, workouts, records, units, today = null, onClose
             {hidden > 0 && (
               <div className="workout-more">
                 <button type="button" className="btn btn-secondary" onClick={() => setShown((n) => n + PAGE_SIZE)}>
-                  Zobrazit další ({Math.min(hidden, PAGE_SIZE)} z {hidden})
+                  {t("Zobrazit další ({next} z {hidden})", { next: Math.min(hidden, PAGE_SIZE), hidden })}
                 </button>
               </div>
             )}
@@ -133,7 +136,7 @@ function ExerciseHistory({ name, workouts, records, units, today = null, onClose
 function summary(sessions) {
   if (!sessions.length) return t("V historii už tenhle cvik není.")
   const first = fullDate(sessions.at(-1).date)
-  const count = `${sessions.length} ${workoutsWord(sessions.length)}`
+  const count = workoutCount(sessions.length)
   return sessions.length === 1 ? `${count}, ${first}` : t("{count}, první {first}", { count, first })
 }
 

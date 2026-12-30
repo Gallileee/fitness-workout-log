@@ -4,7 +4,7 @@
 // the same for everybody.
 import { replaceTable, supabase } from "./demoSupabaseClient.js"
 import { DEMO_USER } from "../lib/demoMode.js"
-import { msg } from "../lib/i18n.js"
+import { msg, t } from "../lib/i18n.js"
 
 const WEEKS = 26
 const HOLIDAY = 12 // the week without training
@@ -104,7 +104,7 @@ export function halfYear(today) {
         user_id,
         date: toIso(date),
         type,
-        note: type === "push" ? (NOTES[week] ?? "") : "",
+        note: type === "push" ? t(NOTES[week] ?? "") : "",
         exercises: exercises.map((entry, i) => ({ id: `${id}-${i}`, ...entry })),
       })
     })

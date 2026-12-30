@@ -6,7 +6,7 @@
 // with warm-ups. Pure functions that take the storage, so they can be
 // tested; a storage that throws (full, blocked) is ignored.
 import { sanitizeDraft } from "./workoutDraft"
-import { t } from "./i18n.js"
+import { plural } from "./i18n.js"
 
 export const MAX_PENDING = 20
 const MAX_REFUSAL = 300
@@ -118,14 +118,6 @@ export function removePending(storage, userId, id) {
 }
 
 // "1 trénink čeká na připojení." / "3 tréninky čekají …" / "5 tréninků čeká …"
-export function pendingText(count) {
-  if (count === 1) return t("1 trénink čeká na připojení.")
-  if (count >= 2 && count <= 4) return t("{count} tréninky čekají na připojení.", { count })
-  return t("{count} tréninků čeká na připojení.", { count })
-}
+export const pendingText = (n) => plural(n, "{n} trénink čeká na připojení.", "{n} tréninky čekají na připojení.", "{n} tréninků čeká na připojení.")
 
-// "1 trénink server odmítl." / "3 tréninky server odmítl." / "5 tréninků server odmítl."
-export function refusedText(count) {
-  const noun = count === 1 ? t("trénink") : count >= 2 && count <= 4 ? t("tréninky") : t("tréninků")
-  return t("{count} {noun} server odmítl.", { count, noun })
-}
+export const refusedText = (n) => plural(n, "{n} trénink server odmítl.", "{n} tréninky server odmítl.", "{n} tréninků server odmítl.")

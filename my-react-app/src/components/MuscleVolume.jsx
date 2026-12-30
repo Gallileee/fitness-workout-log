@@ -7,23 +7,18 @@
 import { memo, useEffect, useId, useRef, useState } from "react"
 import { MUSCLES, TARGET_SETS, assignedIn, firstWeek, muscleTrend, muscleTrends, targetZone, weeklyMuscleSets } from "../lib/muscles"
 import { startOfWeek, toIsoDate } from "../lib/adherence"
-import { formatNumber, formatWorkoutDate } from "../lib/format"
+import { dayAndMonth, formatNumber, formatShortDate, formatWorkoutDate } from "../lib/format"
 import Icon from "./Icon"
-import { msg, t } from "../lib/i18n.js"
+import { msg, plural, t } from "../lib/i18n.js"
 
 const ZONE_TEXT = { below: msg("pod pásmem"), within: msg("v pásmu"), above: msg("nad pásmem") }
 
-const number = (n) => formatNumber(n, 1, "cs-CZ")
+const number = (n) => formatNumber(n, 1)
 
-// Czech plural for "série" (1 série, 2–4 série, 5 sérií, 1,5 série).
-function setsWord(n) {
-  if (!Number.isInteger(n)) return t("série")
-  if (n >= 1 && n <= 4) return t("série")
-  return t("sérií")
-}
+const setCountText = (n) => plural(n, "{count} série", "{count} série", "{count} sérií", { count: number(n) })
 
 const MUSCLE_LABEL = Object.fromEntries(MUSCLES.map(({ id, label }) => [id, label]))
-const assignedLabel = (muscle) => (muscle === "none" ? t("nepočítat") : MUSCLE_LABEL[muscle])
+const assignedLabel = (muscle) => (muscle === "none" ? t("nepočítat") : t(MUSCLE_LABEL[muscle]))
 const keyOf = (name) => name.toLowerCase()
 const weeksBack = (date, weeks) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - 7 * weeks)
 
@@ -153,7 +148,7 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
     <div className="muscles" ref={root}>
       {head}
       <p className="muscles-legend">
-        <span className="muscles-legend-band" aria-hidden="true" /> {TARGET_SETS.min}–{TARGET_SETS.max} sérií
+        <span className="muscles-legend-band" aria-hidden="true" /> {t("{min}–{max} sérií", TARGET_SETS)}
       </p>
 
       <ul
@@ -173,7 +168,7 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
                 aria-controls={trendId}
                 onClick={() => setTrendPick(id)}
               >
-                {label}
+                {t(label)}
               </button>
               <span className="muscles-track" aria-hidden="true">
                 <span
@@ -184,14 +179,13 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
                 {before > 0 && <span className="muscles-before" style={{ left: pct(before) }} />}
               </span>
               <span className="muscles-value">
-                {number(sets)}
+                <span aria-hidden="true">{number(sets)}</span>
                 <span className="visually-hidden">
-                  {" "}
-                  {setsWord(sets)}, {ZONE_TEXT[zone]}, {beforeName} {number(before)}
+                  {setCountText(sets)}, {t(ZONE_TEXT[zone])}, {beforeName} {number(before)}
                 </span>
               </span>
               <span className="muscles-before-value" aria-hidden="true">
-                {before > 0 ? `minule ${number(before)}` : "minule –"}
+                {t("minule {sets}", { sets: before > 0 ? number(before) : "–" })}
               </span>
             </li>
           )
@@ -211,18 +205,18 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
       {unknown.length > 0 && (
         <div className="muscles-extra">
           <p className="muscles-note">
-            Nezapočítáno, neznámá partie{onAssign ? t(". Vyber ji a série se začnou počítat:") : ":"}
+            {onAssign ? t("Nezapočítáno, neznámá partie. Vyber ji a série se začnou počítat:") : t("Nezapočítáno, neznámá partie:")}
           </p>
           <ul className="muscles-extra-list" aria-label={t("Nezapočítáno, neznámá partie")}>
             {unknown.map((u) => (
               <li key={keyOf(u.name)} className="muscles-extra-row">
                 <span className="muscles-extra-name">
-                  {u.name} <span className="muscles-extra-sets">({number(u.sets)} {setsWord(u.sets)})</span>
+                  {u.name} <span className="muscles-extra-sets">({setCountText(u.sets)})</span>
                 </span>
                 {onAssign && (
                   <select
                     className="input input-select input-compact muscles-extra-control"
-                    aria-label={`Partie pro ${u.name}`}
+                    aria-label={t("Partie pro {name}", { name: u.name })}
                     data-focus={`select:${keyOf(u.name)}`}
                     value=""
                     onChange={(e) => e.target.value && assign(u.name, e.target.value)}
@@ -230,7 +224,7 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
                     <option value="">{t("Přiřadit partii…")}</option>
                     {MUSCLES.map(({ id, label }) => (
                       <option key={id} value={id}>
-                        {label}
+                        {t(label)}
                       </option>
                     ))}
                     <option value="none">{t("Nepočítat (kondice)")}</option>
@@ -268,16 +262,13 @@ function MuscleVolume({ workouts, today = new Date(), assigned = {}, onAssign })
         </div>
       )}
       <p className="muscles-note">
-        Hlavní sval počítá sérii celou, pomocný napůl (4 série přítahů = 4 záda + 2 biceps). Svislá čárka je{" "}
-        {back === 0 ? t("minulý týden") : t("týden předtím")}.
+        {t("Hlavní sval počítá sérii celou, pomocný napůl (4 série přítahů = 4 záda + 2 biceps). Svislá čárka je {week}.", { week: beforeName })}
       </p>
     </div>
   )
 }
 
 const TREND_WEEKS = 8
-
-const shortDate = (iso) => `${Number(iso.slice(8))}. ${Number(iso.slice(5, 7))}.`
 
 // One muscle's sets per week as bars over the 10–20 band. Weeks before the first
 // logged set are empty slots (no bar, a dash), not zeros. The last bar is the
@@ -288,7 +279,7 @@ function MuscleTrend({ id, workouts, muscle, onPick, today, assigned }) {
   const highest = Math.max(0, ...trend.map((w) => w.sets ?? 0))
   const scale = Math.max(TARGET_SETS.max * 1.25, highest)
   const share = (n) => Math.min(1, n / scale)
-  const label = MUSCLE_LABEL[muscle]
+  const label = t(MUSCLE_LABEL[muscle])
 
   return (
     <div className="muscle-trend" id={id}>
@@ -302,15 +293,15 @@ function MuscleTrend({ id, workouts, muscle, onPick, today, assigned }) {
         >
           {MUSCLES.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.label}
+              {t(m.label)}
             </option>
           ))}
         </select>
-        <span className="muscle-trend-weeks">za {TREND_WEEKS} týdnů</span>
+        <span className="muscle-trend-weeks">{t("za {weeks} týdnů", { weeks: TREND_WEEKS })}</span>
       </div>
       <ol
         className="muscle-trend-bars"
-        aria-label={t("Série na partii {label} za {TREND_WEEKS} týdnů", { label, TREND_WEEKS })}
+        aria-label={t("Série na partii {label} za {weeks} týdnů", { label, weeks: TREND_WEEKS })}
         style={{
           "--band-top": 1 - share(TARGET_SETS.max),
           "--band-height": share(TARGET_SETS.max) - share(TARGET_SETS.min),
@@ -320,7 +311,7 @@ function MuscleTrend({ id, workouts, muscle, onPick, today, assigned }) {
           const empty = w.sets === null
           const zone = empty ? "empty" : targetZone(w.sets)
           const shown = i === trend.length - 1
-          const result = empty ? t("bez záznamu") : `${number(w.sets)} ${setsWord(w.sets)}, ${ZONE_TEXT[zone]}`
+          const result = empty ? t("bez záznamu") : `${setCountText(w.sets)}, ${t(ZONE_TEXT[zone])}`
           return (
             <li key={w.from} className={`muscle-trend-week is-${zone}${shown ? " is-shown" : ""}`}>
               <span className="muscle-trend-track" aria-hidden="true">
@@ -330,10 +321,10 @@ function MuscleTrend({ id, workouts, muscle, onPick, today, assigned }) {
                 {empty ? "–" : number(w.sets)}
               </span>
               <span className="muscle-trend-date" aria-hidden="true">
-                {shortDate(w.from)}
+                {formatShortDate(w.from)}
               </span>
               <span className="visually-hidden">
-                Týden od {shortDate(w.from)}: {result}
+                {t("Týden od {date}", { date: formatShortDate(w.from) })}: {result}
               </span>
             </li>
           )
@@ -351,10 +342,10 @@ function AllTrends({ workouts, today, assigned }) {
     <div className="muscle-table-wrap">
       <table className="muscle-table">
         <caption>
-          Všechny partie za {TREND_WEEKS} týdnů
+          {t("Všechny partie za {weeks} týdnů", { weeks: TREND_WEEKS })}
           <span className="muscle-table-legend" aria-hidden="true">
             <span className="muscle-table-key is-within" /> {TARGET_SETS.min}–{TARGET_SETS.max}
-            <span className="muscle-table-key is-above" /> víc
+            <span className="muscle-table-key is-above" /> {t("víc")}
           </span>
         </caption>
         <thead>
@@ -366,11 +357,11 @@ function AllTrends({ workouts, today, assigned }) {
               <th key={from} scope="col">
                 {/* The day over the month: a whole date doesn't fit eight times on a phone. */}
                 <span aria-hidden="true">
-                  {Number(from.slice(8))}.
+                  {dayAndMonth(from).day}
                   <br />
-                  {Number(from.slice(5, 7))}.
+                  {dayAndMonth(from).month}
                 </span>
-                <span className="visually-hidden">Týden od {shortDate(from)}</span>
+                <span className="visually-hidden">{t("Týden od {date}", { date: formatShortDate(from) })}</span>
               </th>
             ))}
           </tr>
@@ -378,7 +369,7 @@ function AllTrends({ workouts, today, assigned }) {
         <tbody>
           {MUSCLES.map(({ id, label }) => (
             <tr key={id}>
-              <th scope="row">{label}</th>
+              <th scope="row">{t(label)}</th>
               {sets[id].map((n, i) => {
                 if (n === null) {
                   return (
@@ -392,7 +383,7 @@ function AllTrends({ workouts, today, assigned }) {
                 return (
                   <td key={weeks[i].from} className={`is-${zone}`}>
                     {number(n)}
-                    {zone !== "below" && <span className="visually-hidden">, {ZONE_TEXT[zone]}</span>}
+                    {zone !== "below" && <span className="visually-hidden">, {t(ZONE_TEXT[zone])}</span>}
                   </td>
                 )
               })}

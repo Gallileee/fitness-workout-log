@@ -3,7 +3,8 @@ import { useState } from "react"
 import { supabase } from "../supabaseClient"
 import Icon from "./Icon"
 import { DEMO_LINK } from "../lib/demoMode"
-import { t } from "../lib/i18n.js"
+import LanguageLink from "./LanguageLink"
+import { inThisLanguage, t } from "../lib/i18n.js"
 
 function Login({ onLogin }) {
   const [email, setEmail] = useState("")
@@ -71,7 +72,7 @@ function Login({ onLogin }) {
           <span className="brand-mark">
             <Icon name="brand" size={22} />
           </span>
-          {t("Fitness tracker")}
+          Fitness tracker
         </div>
         <p className="muted">{t("Přihlas se a zapisuj tréninky, rekordy a týdenní plán.")}</p>
 
@@ -127,9 +128,11 @@ function Login({ onLogin }) {
           </div>
         </form>
 
+        <LanguageLink />
+
         <div className="auth-demo">
           <p className="muted small">{t("Chceš se nejdřív podívat? Ukázka má půl roku vymyšlených tréninků a nepotřebuje účet.")}</p>
-          <a className="btn btn-secondary btn-block" href={DEMO_LINK}>
+          <a className="btn btn-secondary btn-block" href={inThisLanguage(DEMO_LINK)}>
             {t("Vyzkoušet s ukázkovými daty")}
           </a>
         </div>

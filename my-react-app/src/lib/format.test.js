@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest"
-import { formatNumber, formatShortDate, formatWorkoutDate } from "./format"
+import { dayAndMonth, formatDayTime, formatNumber, formatShortDate, formatWorkoutDate } from "./format"
+import { changeLanguage } from "./i18n"
 import { toIsoDate } from "./adherence"
 
 afterEach(() => vi.restoreAllMocks())
@@ -46,4 +47,20 @@ test("a long log makes no formatter per workout", () => {
     formatNumber(i, 1, "cs-CZ")
   }
   for (const spy of [...made, ...slow]) expect(spy).not.toHaveBeenCalled()
+})
+
+test("in English the month is a word, and the numbers have their own marks", async () => {
+  const moment = new Date(2026, 9, 6, 9, 5)
+  expect([formatDayTime(moment), dayAndMonth("2026-10-06")]).toEqual(["6. 10. 9:05", { day: "6.", month: "10." }])
+  await changeLanguage("en", null)
+  try {
+    expect(formatShortDate("2026-10-06")).toBe("6 Oct")
+    expect(dayAndMonth("2026-10-06")).toEqual({ day: "6", month: "Oct" })
+    expect(formatWorkoutDate("2026-10-06")).toBe("Tue 6 Oct")
+    expect(formatWorkoutDate("2026-10-06", { withYear: true })).toBe("Tue 6 Oct 2026")
+    expect(formatDayTime(moment)).toBe("6 Oct 9:05")
+    expect(formatNumber(1234.5, 1)).toBe("1,234.5")
+  } finally {
+    await changeLanguage("cs", null)
+  }
 })

@@ -74,7 +74,7 @@ function TemplateForm({ form, replaces, onName, onSubmit, onCancel }) {
           {t("Zrušit")}
         </button>
       </div>
-      {replaces && !form.error && <p className="muted small">Přepíše šablonu „{replaces}“.</p>}
+      {replaces && !form.error && <p className="muted small">{t("Přepíše šablonu „{replaces}“.", { replaces })}</p>}
       {form.error && (
         <p className="alert alert-error" role="alert">
           {form.error}
@@ -105,20 +105,23 @@ function ExerciseList({ workout, units, records, onOpenExercise }) {
 function Conflict({ workout, units, onResolve }) {
   const { theirs, local } = workout.conflict
   const deleting = workout.change === "delete"
-  const where = local ? t("v jiné záložce") : t("jinde")
   let text
   let mine = t("Nechat tuhle")
   let other = local ? t("Nechat tu z jiné záložky") : t("Nechat tu z účtu")
   if (!theirs) {
-    text = t("Trénink se mezitím {where} smazal. Tahle úprava se zatím neuložila.", { where })
+    text = local
+      ? t("Trénink se mezitím v jiné záložce smazal. Tahle úprava se zatím neuložila.")
+      : t("Trénink se mezitím jinde smazal. Tahle úprava se zatím neuložila.")
     mine = t("Uložit ho znovu")
     other = t("Zahodit úpravu")
   } else if (deleting) {
-    text = t("Trénink se má smazat, ale mezitím se {where} změnil:", { where })
+    text = local ? t("Trénink se má smazat, ale mezitím se v jiné záložce změnil:") : t("Trénink se má smazat, ale mezitím se jinde změnil:")
     mine = t("Přesto smazat")
     other = t("Nemazat")
   } else {
-    text = t("Trénink se mezitím {where} změnil. Tahle karta ukazuje tvoji úpravu, druhá verze je:", { where })
+    text = local
+      ? t("Trénink se mezitím v jiné záložce změnil. Tahle karta ukazuje tvoji úpravu, druhá verze je:")
+      : t("Trénink se mezitím jinde změnil. Tahle karta ukazuje tvoji úpravu, druhá verze je:")
   }
   return (
     <div className="workout-conflict" role="group" aria-label={t("Dvě verze tréninku")}>
@@ -166,7 +169,7 @@ function WorkoutList({
   const [shown, setShown] = useState(pageSize)
   const list = all.slice(0, shown)
   const hidden = all.length - list.length
-  const weight = (kg, decimals = 1) => formatWeight(kg, units, { decimals, locale: "cs-CZ" })
+  const weight = (kg, decimals = 1) => formatWeight(kg, units, { decimals })
 
   // Deleting is two steps inside the card: the trash button asks, "Smazat" deletes.
   const [confirmId, setConfirmId] = useState(null)
@@ -220,7 +223,7 @@ function WorkoutList({
       requestAnimationFrame(() => bookmarkRefs.current.get(w.id)?.focus())
     } catch (err) {
       if (mounted.current) {
-        setTemplateForm((f) => f && { ...f, busy: false, error: `Šablonu se nepodařilo uložit: ${err?.message || t("neznámá chyba")}` })
+        setTemplateForm((f) => f && { ...f, busy: false, error: t("Šablonu se nepodařilo uložit: ") + (err?.message || t("neznámá chyba")) })
       }
     }
   }
@@ -261,7 +264,7 @@ function WorkoutList({
       if (mounted.current) returnFocusTo.current = stays ? id : neighbour ? neighbour.id : EMPTY
     } catch (err) {
       if (mounted.current) {
-        setErrors((prev) => ({ ...prev, [id]: `Nepovedlo se smazat trénink: ${err?.message || t("neznámá chyba")}` }))
+        setErrors((prev) => ({ ...prev, [id]: t("Nepovedlo se smazat trénink: ") + (err?.message || t("neznámá chyba")) }))
         returnFocusTo.current = id
       }
     } finally {
@@ -288,6 +291,7 @@ function WorkoutList({
       {list.map((w) => {
         const asking = confirmId === w.id
         const busy = busyId === w.id
+        const date = formatWorkoutDate(w.date, { withYear: true })
         return (
           <li
             key={w.id}
@@ -313,7 +317,7 @@ function WorkoutList({
                   className="btn btn-ghost btn-small"
                   type="button"
                   onClick={() => settle(w.id, onUndo(w.id))}
-                  aria-label={`Nemazat trénink ${formatWorkoutDate(w.date, { withYear: true })}`}
+                  aria-label={t("Nemazat trénink {date}", { date })}
                 >
                   {t("Nemazat")}
                 </button>
@@ -328,7 +332,7 @@ function WorkoutList({
                     className="icon-btn"
                     type="button"
                     onClick={() => openTemplateForm(w)}
-                    aria-label={`Uložit trénink ${formatWorkoutDate(w.date, { withYear: true })} jako šablonu`}
+                    aria-label={t("Uložit trénink {date} jako šablonu", { date })}
                     aria-expanded={templateForm?.id === w.id}
                     title={t("Uložit jako šablonu")}
                     disabled={busy}
@@ -340,7 +344,7 @@ function WorkoutList({
                   className="icon-btn"
                   type="button"
                   onClick={() => onEdit(w.id)}
-                  aria-label={`Upravit trénink ${formatWorkoutDate(w.date, { withYear: true })}`}
+                  aria-label={t("Upravit trénink {date}", { date })}
                   title={t("Upravit")}
                   disabled={busy}
                 >
@@ -355,7 +359,13 @@ function WorkoutList({
                   className={w.refusal ? "btn btn-ghost btn-small" : "icon-btn icon-btn-danger"}
                   type="button"
                   onClick={() => ask(w.id)}
-                  aria-label={`${w.refusal ? (w.change ? t("Zahodit úpravu tréninku") : t("Zahodit trénink")) : t("Smazat trénink")} ${formatWorkoutDate(w.date, { withYear: true })}`}
+                  aria-label={
+                    w.refusal
+                      ? w.change
+                        ? t("Zahodit úpravu tréninku {date}", { date })
+                        : t("Zahodit trénink {date}", { date })
+                      : t("Smazat trénink {date}", { date })
+                  }
                   aria-expanded={asking}
                   title={w.refusal ? undefined : t("Smazat")}
                   disabled={busy || asking}
@@ -365,7 +375,7 @@ function WorkoutList({
               </div>}
             </div>
 
-            {w.refusal && !w.conflict && <p className="alert alert-error workout-error">Důvod: {w.refusal}</p>}
+            {w.refusal && !w.conflict && <p className="alert alert-error workout-error">{t("Důvod: {reason}", { reason: w.refusal })}</p>}
             {w.conflict && <Conflict workout={w} units={units} onResolve={(keep) => settle(w.id, onResolve(w.id, keep))} />}
 
             {asking && (
@@ -410,7 +420,7 @@ function WorkoutList({
 
             {templateSaved?.id === w.id && (
               <p className="muted small template-saved" role="status">
-                Uloženo jako šablona „{templateSaved.name}“. Najdeš ji v novém tréninku.
+                {t("Uloženo jako šablona „{name}“. Najdeš ji v novém tréninku.", { name: templateSaved.name })}
               </p>
             )}
 
@@ -438,7 +448,7 @@ function WorkoutList({
       {hidden > 0 && (
         <li className="workout-more">
           <button type="button" className="btn btn-secondary" onClick={() => setShown((n) => n + pageSize)}>
-            Zobrazit další ({Math.min(hidden, pageSize)} z {hidden})
+            {t("Zobrazit další ({next} z {hidden})", { next: Math.min(hidden, pageSize), hidden })}
           </button>
         </li>
       )}

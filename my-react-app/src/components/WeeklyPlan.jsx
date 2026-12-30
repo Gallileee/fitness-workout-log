@@ -46,21 +46,21 @@ function WeeklyPlan({ plan, onChange, onDayClick, activeType, status = { state: 
                 type="button"
                 className="plan-day-button"
                 onClick={() => onDayClick(index, day)}
-                title={isOff ? t("Zrušit filtr typu") : `Zobrazit tréninky typu ${day.type}`}
+                title={isOff ? t("Zrušit filtr typu") : t("Zobrazit tréninky typu {type}", { type: day.type })}
               >
-                {day.day}
+                {t(day.day)}
               </button>
               <select
                 className="input input-select plan-select"
                 value={day.type}
-                aria-label={`Plán na ${day.day}`}
+                aria-label={t("Plán na {day}", { day: t(day.day) })}
                 // After a failed load this is the default plan or an old copy, and saving it would replace the real one.
                 disabled={status.state === "loading" || status.state === "load-error"}
                 onChange={(e) => handleTypeChange(index, e.target.value)}
               >
                 {OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {t(opt.label)}
                   </option>
                 ))}
               </select>

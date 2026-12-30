@@ -13,7 +13,7 @@ import { setFields, workingEntries } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
 import { WORKOUT_TYPES } from "./workoutTypes.js"
 import { detectForeignFormat, foreignToWorkouts } from "./foreignImport.js"
-import { t } from "./i18n.js"
+import { plural, t } from "./i18n.js"
 
 // Strong and Hevy write one row per set, so a few years of history is a few MB.
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
@@ -80,7 +80,7 @@ export function parseCsv(text, delimiter = ",") {
     }
     i++
   }
-  if (quoted) throw new Error(t("Řádek {rowLine}: uvozovky nejsou uzavřené.", { rowLine }))
+  if (quoted) throw new Error(t("Řádek {line}: uvozovky nejsou uzavřené.", { line: rowLine }))
   if (field !== "" || row.length) endRow()
   return rows
 }
@@ -117,7 +117,7 @@ function exerciseFrom(fields, col, errors, line) {
   const warmupText = (fields[col[WARMUP_COLUMN]] ?? "").trim()
   const warmupSets = warmupText === "" ? 0 : parseNumber(warmupText)
   if (!Number.isInteger(warmupSets) || warmupSets < 0) {
-    errors.push({ line, message: t("rozcvičovací série musí být celé číslo od 0 (je „{warmupText}“).", { warmupText }) })
+    errors.push({ line, message: t("rozcvičovací série musí být celé číslo od 0 (je „{value}“).", { value: warmupText }) })
     return null
   }
   const plainSets = raw.sets.trim() === "" && warmupSets ? 0 : parseNumber(raw.sets)
@@ -128,9 +128,9 @@ function exerciseFrom(fields, col, errors, line) {
   const sets = plainSets === null ? null : warmupSets || plainSets
   const reps = parseNumber(raw.reps)
   const weight = parseNumber(raw.weight)
-  if (!Number.isInteger(sets) || sets < 1) errors.push({ line, message: `série musí být celé číslo od 1 (je „${raw.sets}“).` })
-  else if (!Number.isInteger(reps) || reps < 1) errors.push({ line, message: `opakování musí být celé číslo od 1 (je „${raw.reps}“).` })
-  else if (weight === null || weight < 0) errors.push({ line, message: `váha musí být číslo od 0 v kg (je „${raw.weight}“).` })
+  if (!Number.isInteger(sets) || sets < 1) errors.push({ line, message: t("série musí být celé číslo od 1 (je „{value}“).", { value: raw.sets }) })
+  else if (!Number.isInteger(reps) || reps < 1) errors.push({ line, message: t("opakování musí být celé číslo od 1 (je „{value}“).", { value: raw.reps }) })
+  else if (weight === null || weight < 0) errors.push({ line, message: t("váha musí být číslo od 0 v kg (je „{value}“).", { value: raw.weight }) })
   else return { name, ...setFields(sets, warmupSets > 0), reps, weight }
   return null
 }
@@ -161,7 +161,7 @@ export function csvToWorkouts(text, { weightUnit = "kg" } = {}) {
     return result([], [
       {
         line: 1,
-        message: `chybí sloupce ${missing.join(", ")}. Importovat jde soubor z „Stáhnout CSV“, ze Strongu nebo z Hevy.`,
+        message: t("chybí sloupce {columns}. Importovat jde soubor z „Stáhnout CSV“, ze Strongu nebo z Hevy.", { columns: missing.join(", ") }),
       },
     ])
   }
@@ -171,7 +171,7 @@ export function csvToWorkouts(text, { weightUnit = "kg" } = {}) {
 // The limits and the order shared by every format; with errors, no workouts.
 function result(workouts, errors, format = null, skipped = null) {
   if (!errors.length && workouts.length > MAX_IMPORT_WORKOUTS) {
-    errors = [{ line: null, message: `Soubor má ${workouts.length} tréninků; najednou jde importovat nejvýš ${MAX_IMPORT_WORKOUTS}.` }]
+    errors = [{ line: null, message: t("Soubor má {n} tréninků; najednou jde importovat nejvýš {most}.", { n: workouts.length, most: MAX_IMPORT_WORKOUTS }) }]
   }
   if (!errors.length && !workouts.length) errors = [{ line: null, message: t("V souboru nejsou žádné tréninky.") }]
   if (errors.length) return { workouts: [], errors, format, skipped }
@@ -250,8 +250,8 @@ export function planImport(parsed, existing) {
 // "Řádek 4: …" or just the message for errors about the whole file; with more
 // than MAX_REPORTED_ERRORS, the rest is counted.
 export function formatImportErrors(errors) {
-  const shown = errors.slice(0, MAX_REPORTED_ERRORS).map((e) => (e.line ? `Řádek ${e.line}: ${e.message}` : e.message))
+  const shown = errors.slice(0, MAX_REPORTED_ERRORS).map((e) => (e.line ? `${t("Řádek {line}", { line: e.line })}: ${e.message}` : e.message))
   const rest = errors.length - shown.length
-  if (rest > 0) shown.push(`… a ${rest} ${rest === 1 ? t("další chyba") : rest < 5 ? t("další chyby") : t("dalších chyb")}.`)
+  if (rest > 0) shown.push(plural(rest, "… a {n} další chyba.", "… a {n} další chyby.", "… a {n} dalších chyb."))
   return shown
 }
