@@ -276,6 +276,7 @@ function WorkoutForm({
           onChange={setExercises}
           onDoneChange={setDone}
           onSetDone={startRest}
+          onHoldStart={restTimer?.stop}
           onSetError={handleSetError}
         />
 

@@ -88,9 +88,20 @@ export function restSecondsFromPreference(value) {
   return Number.isInteger(n) && n > 0 ? n : null
 }
 
+// A place for a sound, or null. One opened by a tap may be heard later too.
+export function openSound() {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext
+    return AudioContext ? new AudioContext() : null
+  } catch {
+    return null
+  }
+}
+
 // Vibrates (where supported) and plays a short beep. Never throws: browsers
 // without these APIs, or that block audio until the user interacts, just stay quiet.
-export function signalRestDone() {
+// last: the sound is closed after it.
+export function signal(sound, { last = false } = {}) {
   try {
     // Chrome refuses (and logs an error) before the user has interacted with the page.
     if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.([200, 100, 200])
@@ -98,21 +109,31 @@ export function signalRestDone() {
     // vibration not allowed
   }
   try {
-    const AudioContext = window.AudioContext || window.webkitAudioContext
-    if (!AudioContext) return
-    const ctx = new AudioContext()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
+    if (!sound) return
+    const osc = sound.createOscillator()
+    const gain = sound.createGain()
     osc.frequency.value = 880
-    gain.gain.setValueAtTime(0.2, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6)
-    osc.connect(gain).connect(ctx.destination)
+    gain.gain.setValueAtTime(0.2, sound.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.001, sound.currentTime + 0.6)
+    osc.connect(gain).connect(sound.destination)
     osc.start()
-    osc.stop(ctx.currentTime + 0.6)
-    osc.onended = () => ctx.close()
+    osc.stop(sound.currentTime + 0.6)
+    if (last) osc.onended = () => sound.close()
   } catch {
     // audio not available
   }
+}
+
+// The sound of the rest: opened by the tap that starts one, and then the same for every rest.
+let restSound = null
+function openRestSound() {
+  if (!restSound || restSound.state === "closed") restSound = openSound()
+  restSound?.resume?.()?.catch?.(() => {}) // a phone puts it to sleep with the app
+}
+
+export function signalRestDone() {
+  openRestSound() // after a reload there was no tap
+  signal(restSound)
 }
 
 const FOUR_TIMES_A_SECOND = (onChange) => {
@@ -199,6 +220,7 @@ export function useRestTimer({ onDone, storage = null } = {}) {
 
   const begin = useCallback(
     (end) => {
+      openRestSound()
       markOwn(end)
       change({ endsAt: end, rung: false })
     },
