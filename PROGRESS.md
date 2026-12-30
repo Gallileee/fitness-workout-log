@@ -1,5 +1,14 @@
 # Progress log
 
+## 2026-12-30 (56th run): a goal, and when it could be reached
+
+Plan: `docs/plans/2026-12-30-goals.md`.
+
+- `lib/goals.js`: goals in the browser under `fitness.goals.<user>`, and `goalProgress`. The numbers in it were chosen on simulated lifters, not on real
+  logs; change them only together with the simulation in `goals.test.js`.
+- An estimate over the goal says *na to už máš* instead of a date (found on the demo: "between tomorrow and tomorrow").
+- The demo's smaller lifts go up steadily now. Before, repetitions piled up while the weight stayed (3×24 lateral raises).
+
 ## 2026-12-30 (55th run): trying to break the last three features
 
 A separate implementation of the stall rule agreed with `lib/stall.js` over 15,000 random logs (1,685 of them stuck), 2,500 damaged logs rendered

@@ -3,11 +3,13 @@
 // sets, the 1RM chart and every session.
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import ExerciseSets from "./ExerciseSets"
+import GoalSection from "./GoalSection"
 import Icon from "./Icon"
 import OneRepMaxChart from "./OneRepMaxChart"
 import RecordMark from "./RecordMark"
 import { bestSets, exerciseSessions } from "../lib/exerciseHistory"
 import { formatWorkoutDate, workoutCount } from "../lib/format"
+import { goalProgress } from "../lib/goals"
 import { formatWeight } from "../lib/preferences"
 import { formatSets, workingSets } from "../lib/setLog"
 import { liftProgress, lighterWorkout } from "../lib/stall"
@@ -20,8 +22,9 @@ const fullDate = (date) => formatWorkoutDate(date, { withYear: true })
 
 // workouts: the whole log. records: standingRecords in lib/records.js.
 // today: a lift is called stuck only while it is being trained.
+// goal: { weight, reps } or null; onGoalChange(goal or null) as in GoalSection.jsx.
 // onClose() is called once the dialog has closed, however that happened.
-function ExerciseHistory({ name, workouts, records, units, today = null, onClose }) {
+function ExerciseHistory({ name, workouts, records, units, today = null, goal = null, onGoalChange, onClose }) {
   const id = useId()
   const dialogRef = useRef(null)
   const [shown, setShown] = useState(PAGE_SIZE)
@@ -29,6 +32,7 @@ function ExerciseHistory({ name, workouts, records, units, today = null, onClose
   const best = useMemo(() => bestSets(sessions), [sessions])
   const oneRepMax = useMemo(() => oneRepMaxHistory(workouts, name), [workouts, name])
   const progress = useMemo(() => liftProgress(sessions, { on: today }), [sessions, today])
+  const goalNow = useMemo(() => goal && goalProgress(sessions, oneRepMax, goal, { on: today ?? new Date() }), [sessions, oneRepMax, goal, today])
   const hidden = sessions.length - shown
 
   // A modal dialog of the browser: on top of the form, with the focus kept inside and given back after.
@@ -69,6 +73,10 @@ function ExerciseHistory({ name, workouts, records, units, today = null, onClose
           </p>
         )}
 
+        {onGoalChange && oneRepMax.length > 0 && (
+          <GoalSection goal={goal} progress={goalNow} heaviest={best[0]} units={units} today={today ?? new Date()} onChange={onGoalChange} />
+        )}
+
         {best.length > 0 && (
           <section>
             <h3 className="history-title">{t("Nejlepší série")}</h3>
@@ -96,7 +104,7 @@ function ExerciseHistory({ name, workouts, records, units, today = null, onClose
 
         {oneRepMax.length > 1 && (
           <section>
-            <OneRepMaxChart history={oneRepMax} exercise={name} units={units}>
+            <OneRepMaxChart history={oneRepMax} exercise={name} units={units} goal={goalNow && goalNow.state !== "reached" ? goalNow.needed : null}>
               <h3 className="history-title">{t("Vývoj odhadu 1RM")}</h3>
             </OneRepMaxChart>
           </section>

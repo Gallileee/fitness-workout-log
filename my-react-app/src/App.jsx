@@ -56,6 +56,7 @@ import {
   saveWorkoutsCopy,
 } from "./lib/deviceCopy"
 import { standingRecords } from "./lib/records"
+import { goalFor, goalsKey, loadGoals, saveGoal } from "./lib/goals"
 import { addPending, isNetworkError, pendingKey, pendingText, refusedText } from "./lib/pendingWorkouts"
 import {
   changesKey,
@@ -278,6 +279,18 @@ function App() {
     setPlanFromCopy(plan !== null)
     setPlanHistory(queueUserId ? loadHistoryCopy(browserStorage(), queueUserId) : [])
   }
+  // Goals of the user by exercise (lib/goals.js), read again whenever the user changes.
+  const [goalState, setGoalState] = useState({ userId: null, goals: {} })
+  if (goalState.userId !== queueUserId) setGoalState({ userId: queueUserId, goals: queueUserId ? loadGoals(browserStorage(), queueUserId) : {} })
+  const { goals } = goalState
+  const handleGoalChange = useCallback(
+    (goal) => {
+      const next = saveGoal(browserStorage(), queueUserId, historyOf, goal)
+      if (next) setGoalState({ userId: queueUserId, goals: next })
+      return next !== null
+    },
+    [queueUserId, historyOf],
+  )
   const { rows } = account.workouts
   const { templates } = account
   // Changes that reached the account go into the state (unless another user has signed in since)
@@ -428,6 +441,7 @@ function App() {
   // Another tab changed the queue. What it sent is in the account now, so load that.
   useEffect(() => {
     const onStorage = (e) => {
+      if (queueUserId && e.key === goalsKey(queueUserId)) setGoalState({ userId: queueUserId, goals: loadGoals(browserStorage(), queueUserId) })
       if (!queueUserId || ![pendingKey(queueUserId), changesKey(queueUserId), null].includes(e.key)) return
       const next = readQueue(browserStorage(), queueUserId)
       const left = new Set([...next.added, ...next.changes].map((item) => String(item.id)))
@@ -1089,7 +1103,7 @@ function App() {
     </>
   )
 
-  const chart = <ProgressChart workouts={statsWorkouts} units={units} />
+  const chart = <ProgressChart workouts={statsWorkouts} log={workouts} units={units} goals={goals} today={todayDate} />
   const recordsTable = <PersonalRecords workouts={statsWorkouts} log={workouts} today={todayDate} units={units} onOpenExercise={setHistoryOf} />
   // Always the whole log: a week is a week, whatever the history filter shows.
   const muscles = (
@@ -1141,7 +1155,7 @@ function App() {
 
   // The whole log, whatever the filter: the question is about the exercise. The key is for the same reason as below.
   const exerciseHistory = historyOf !== null && (
-    <ExerciseHistory key="exercise-history" name={historyOf} workouts={workouts} records={records} units={units} today={todayDate} onClose={closeHistory} />
+    <ExerciseHistory key="exercise-history" name={historyOf} workouts={workouts} records={records} units={units} today={todayDate} goal={goalFor(goals, historyOf)} onGoalChange={handleGoalChange} onClose={closeHistory} />
   )
 
   // The key keeps the open form when the layout changes (a turned phone): the two layouts render
@@ -1165,6 +1179,7 @@ function App() {
         saveNote={saveNote}
         history={formHistory}
         onOpenExercise={setHistoryOf}
+        goals={goals}
         repRange={preferences.repRange}
         exerciseRepRanges={preferences.exerciseRepRanges}
         onRepRangeChange={(name, range) =>
