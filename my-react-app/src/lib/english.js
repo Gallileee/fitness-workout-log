@@ -198,6 +198,16 @@ export default {
   "Lýtka": "Calves",
   "Břicho": "Abs",
 
+  // Training calendar
+  "Kalendář": "Calendar",
+  "{date}: bez tréninku": "{date}: no workout",
+  "{n} série": ["{n} set", "{n} sets"],
+  "Za posledních {weeks} týdnů žádný trénink.": "No workout in the last {weeks} weeks.",
+  "{workouts}, {perWeek} týdně.": "{workouts}, {perWeek} a week.",
+  "Nejdéle {n} den bez tréninku.": ["At most {n} day without one.", "At most {n} days without one."],
+  "Ukázat v seznamu": "Show in the list",
+  "méně": "less",
+
   // Weekly plan
   "{n} týden": ["{n} week", "{n} weeks"],
   "Splněno": "Done",

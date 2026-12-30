@@ -1558,6 +1558,120 @@ textarea.input {
   color: var(--text-faint);
 }
 
+/* Training calendar: one hue, brighter for more sets. */
+.calendar {
+  --level-0: var(--surface-3);
+  --level-1: color-mix(in oklab, var(--accent) 34%, var(--surface-2));
+  --level-2: color-mix(in oklab, var(--accent) 56%, var(--surface-2));
+  --level-3: color-mix(in oklab, var(--accent) 78%, var(--surface-2));
+  --level-4: var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.calendar-grid {
+  display: flex;
+}
+
+/* 18 px for a day with its space (CELL in TrainingCalendar.jsx). The buttons fill all of it, so there is no gap to miss. */
+.calendar-week {
+  display: grid;
+  grid-template-rows: 18px repeat(7, 18px);
+  flex: 0 0 18px;
+  width: 18px;
+}
+
+.calendar-names {
+  flex-basis: 28px;
+  width: 28px;
+  font-size: var(--fs-2xs);
+  line-height: 18px;
+  color: var(--text-faint);
+}
+
+.calendar-month {
+  position: relative;
+}
+
+.calendar-month > span {
+  position: absolute;
+  left: 2px;
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.calendar-day {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-xs);
+  background: var(--level-0) padding-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.calendar-day {
+  cursor: pointer;
+}
+
+.calendar-day.level-1 {
+  background-color: var(--level-1);
+}
+
+.calendar-day.level-2 {
+  background-color: var(--level-2);
+}
+
+.calendar-day.level-3 {
+  background-color: var(--level-3);
+}
+
+.calendar-day.level-4 {
+  background-color: var(--level-4);
+}
+
+button.calendar-day:hover,
+button.calendar-day[aria-pressed="true"] {
+  border-color: var(--text);
+}
+
+.calendar-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  /* the height of the button, so choosing a day moves nothing */
+  min-height: 34px;
+}
+
+.calendar-line {
+  flex: 1 1 200px;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-legend {
+  display: flex;
+  align-items: center;
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+  gap: 1px;
+}
+
+.calendar-legend .calendar-day:first-of-type {
+  margin-left: 4px;
+}
+
+.calendar-legend .calendar-day:last-of-type {
+  margin-right: 4px;
+}
+
 .adherence-weeks {
   list-style: none;
   margin: 0;

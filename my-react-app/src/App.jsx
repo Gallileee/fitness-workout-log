@@ -12,6 +12,7 @@ import ExerciseHistory from "./components/ExerciseHistory"
 import ProgressChart from "./components/ProgressChart"
 import WeeklyPlan from "./components/WeeklyPlan"
 import PlanAdherence from "./components/PlanAdherence"
+import TrainingCalendar from "./components/TrainingCalendar"
 import TodayCard from "./components/TodayCard"
 import RestTimerPanel from "./components/RestTimerPanel"
 import RestTimer from "./components/RestTimer"
@@ -980,6 +981,14 @@ function App() {
     if (layout === "mobile") setPage("workouts")
   }
 
+  const handleShowDay = useCallback(
+    (date) => {
+      setFilters({ ...EMPTY_FILTERS, from: date, to: date })
+      setWorkoutsView("list")
+    },
+    [],
+  )
+
   // LOGIN VIEW
   if (!user) {
     if (historyOf !== null) setHistoryOf(null) // not for whoever signs in next
@@ -1104,6 +1113,8 @@ function App() {
   )
 
   const chart = <ProgressChart workouts={statsWorkouts} log={workouts} units={units} goals={goals} today={todayDate} />
+  // The whole log, whatever the filter: it is what one filters by.
+  const calendar = <TrainingCalendar workouts={workouts} today={todayDate} units={units} onShowDay={handleShowDay} />
   const recordsTable = <PersonalRecords workouts={statsWorkouts} log={workouts} today={todayDate} units={units} onOpenExercise={setHistoryOf} />
   // Always the whole log: a week is a week, whatever the history filter shows.
   const muscles = (
@@ -1285,6 +1296,10 @@ function App() {
           {current.page === "workouts" && workoutsView === "progress" && (
             <>
               {statsSummary}
+              <section className="card">
+                <h2 className="card-title">{t("Kalendář")}</h2>
+                {calendar}
+              </section>
               <section className="card card-featured">
                 <h2 className="card-title">{t("Vývoj odhadu 1RM")}</h2>
                 {chart}
@@ -1441,6 +1456,13 @@ function App() {
                 >
                   {sideTab === "records" ? recordsTable : sideTab === "muscles" ? muscles : plan}
                 </div>
+              </section>
+
+              <section className="card" aria-labelledby="calendar-title">
+                <h2 id="calendar-title" className="card-title">
+                  {t("Kalendář")}
+                </h2>
+                {calendar}
               </section>
             </div>
           </div>
