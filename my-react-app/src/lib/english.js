@@ -154,6 +154,24 @@ export default {
   "nejdřív se musí odeslat tréninky, které čekají": "the workouts that are waiting have to be sent first",
   "připojení vypadlo nebo se trénink mezitím změnil": "the connection was lost, or the workout was changed meanwhile",
 
+  // Summary after saving
+  "Trénink uložený": "Workout saved",
+  "Je v tomhle zařízení a odešle se, až bude připojení.": "It is on this device and will be sent once there is a connection.",
+  "Objem": "Volume",
+  "stejně jako {date}": "the same as {date}",
+  "{change} % proti {date}": "{change}% against {date}",
+  "lepší než minule": "better than last time",
+  "stejné jako minule": "the same as last time",
+  "slabší než minule": "less than last time",
+  "Rekord, dosud {was}": "Record, {was} until now",
+  "Rekord v odhadu 1RM, dosud {was}": "Estimated 1RM record, {was} until now",
+  "Splněný cíl: {goal}": "Goal reached: {goal}",
+  "rekord": "record",
+  "splněný cíl": "goal reached",
+  "Zkopírováno.": "Copied.",
+  "Sdílet se nepovedlo.": "It couldn't be shared.",
+  "Hotovo": "Done",
+
   // Installing
   "Měj aplikaci na ploše": "Put the app on your home screen",
   "Otevře se jedním klepnutím, na celou obrazovku a i bez signálu.": "It opens with one tap, on the whole screen and without a signal too.",

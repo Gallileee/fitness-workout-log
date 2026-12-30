@@ -132,6 +132,7 @@ export async function log(page, note, { exercise = 'Bench Press (Barbell)' } = {
   await form.getByLabel('Poznámka').fill(note)
   await form.getByRole('button', { name: 'Uložit trénink' }).click()
   await expect(form).toBeHidden()
+  await page.getByRole('dialog', { name: 'Trénink uložený' }).getByRole('button', { name: 'Hotovo' }).click()
 }
 
 export const test = base.extend({

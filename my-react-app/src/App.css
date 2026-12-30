@@ -2127,6 +2127,52 @@ button.calendar-day[aria-pressed="true"] {
   gap: var(--space-3);
 }
 
+.summary-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.summary-lifts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.summary-lifts li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.summary-lift-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-lifts p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+
+.summary-change.is-up {
+  color: var(--success);
+}
+
+.summary-good {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .rename-start {
   display: flex;
   flex-wrap: wrap;

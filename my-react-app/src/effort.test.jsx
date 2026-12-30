@@ -4,6 +4,9 @@ import { fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import App from "./App"
 
+// The form, not the summary that opens after saving.
+const FORM = { name: /^(Nový|Upravit) trénink$/ }
+
 vi.mock("./supabaseClient", () => import("./demo/demoSupabaseClient.js"))
 beforeEach(() => localStorage.setItem("user", '{"userId":"demo-user","email":"demo@example.com"}'))
 
@@ -12,7 +15,7 @@ const plain = (element) => element.textContent.replaceAll("\u00a0", " ")
 
 async function openForm(user) {
   await user.click(screen.getByRole("button", { name: "Nový trénink" }))
-  const form = within(screen.getByRole("dialog"))
+  const form = within(screen.getByRole("dialog", FORM))
   await user.click(form.getByLabelText("Vlastní název cviku"))
   fireEvent.change(form.getByLabelText("Cvik"), { target: { value: NAME } })
   return form
