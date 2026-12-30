@@ -18,9 +18,16 @@ real("the second one starts when the first is done, also when that failed", asyn
   expect(await second).toBe(3)
 })
 
+real("waits a moment for the storage of the tab before", async () => {
+  const start = performance.now()
+  await inOneTab("c", async () => {}, { locks, settle: 60 })
+  expect(performance.now() - start).toBeGreaterThanOrEqual(55)
+})
+
 real("doesn't wait forever for a tab that sleeps", async () => {
   let wakeUp
-  const asleep = inOneTab("a", () => new Promise((resolve) => (wakeUp = resolve)), { locks })
+  const asleep = inOneTab("a", () => new Promise((resolve) => (wakeUp = resolve)), { locks, settle: 0 })
+  await vi.waitFor(() => expect(wakeUp).toBeDefined())
   expect(await inOneTab("a", async () => "went ahead", { locks, patience: 20 })).toBe("went ahead")
   wakeUp()
   await asleep

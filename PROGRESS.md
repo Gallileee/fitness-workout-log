@@ -1,5 +1,13 @@
 # Progress log
 
+## 2026-12-30 (71st run): a lock is faster than localStorage
+
+- `e2e/twoTabs.spec.js` failed in 1 of 12 runs, and once was enough to look: the fix of #110 had only made the fault rare. The second tab got the lock and still read
+  the queue from before the first one had emptied it, sent the workout again and wrote the old queue back. Tabs are separate processes, and a write to
+  `localStorage` reaches the others a little later than the lock does.
+- `inOneTab` now waits 150 ms after it gets the lock. No API says when the storage of another tab has arrived; IndexedDB would be exact, and the queue would have to
+  move there.
+
 ## 2026-12-30 (70th run): the order of exercises
 
 - `moveExercise` in `lib/setLog.js` and two buttons at each exercise in the form. Buttons and not dragging: with a sweaty thumb a scroll would become a drag, and the
