@@ -1,5 +1,13 @@
 # Progress log
 
+## 2026-12-30 (69th run): a random lifter
+
+- `e2e/randomLifter.spec.js` checks the whole way of a workout, from the form to the account. Over 1,200 random actions of a first version and 40 rounds of
+  this one lost nothing and brought nothing back.
+- How much it notices: a queue that forgets that a workout may have arrived already was caught in 2 of 16 rounds (seeds 9 and 11, so those run in CI). A
+  forgotten earlier version of an edit wasn't in 16 rounds; `workoutSync.test.js` has that. So it is a net under the unit tests, not instead of them.
+- `account.js` can lose an answer (`unanswered`), not only a request. Without that the test noticed nothing at all.
+
 ## 2026-12-30 (68th run): the plan changes with no connection too
 
 - `lib/pendingPlan.js` keeps a changed plan until the account has it; `useWeeklyPlan` sends it after the next load or when the connection comes back. The last change

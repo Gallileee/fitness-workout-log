@@ -198,6 +198,7 @@ The browser tests (`my-react-app/e2e`, Playwright) run on the production build a
 - `exerciseHistory.spec.js`: Escape, the focus and two dialogs over each other, which are the browser's work.
 - `english.spec.js`: every page in English with nothing Czech left on it, and switching the language with a rest running.
 - `security.spec.js`: a script, an image and a request put into the page by someone else are stopped by its Content Security Policy. Every other test runs under it too, and fails on anything it stops.
+- `randomLifter.spec.js`: someone logs, edits and deletes in any order, in two tabs, reloads, and loses the signal, requests and answers; at the end the account has exactly the workouts it should. `RANDOM_RUNS=40 npm run e2e -- randomLifter` does more of it.
 - `turnedPhone.spec.js`: the open form survives a change of the layout.
 - `settingsFile.spec.js`: settings, a goal and a note from one browser to another, as a file.
 - `account.spec.js`, `twoTabs.spec.js`: the app with an account, against a server played by the tests (`account.js`), which shows everybody only their own rows: signing in and out, a workout logged with no signal, a workout changed on two devices, two people on one phone, two tabs, the installed app opened offline, HTML typed as a name.
