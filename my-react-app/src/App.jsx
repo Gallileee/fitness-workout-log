@@ -20,6 +20,8 @@ import RestTimer from "./components/RestTimer"
 import Settings from "./components/Settings"
 import InstallOffer from "./components/InstallOffer"
 import Login from "./components/Login"
+import DesktopLayout from "./components/DesktopLayout"
+import MobileLayout from "./components/MobileLayout"
 import Icon from "./components/Icon"
 import { createDefaultWeeklyPlan } from "./lib/weeklyPlan"
 import {
@@ -29,6 +31,9 @@ import {
   createLatestSaver,
 } from "./lib/weeklyPlanStore"
 import { useToday } from "./lib/useToday"
+import { useAssignedMuscles } from "./lib/useAssignedMuscles"
+import { usePerExercise } from "./lib/usePerExercise"
+import { useWeeklyPlan } from "./lib/useWeeklyPlan"
 import { todaysWorkout } from "./lib/todaysWorkout"
 import { useRestTimer, restSecondsFromPreference, signalRestDone, DEFAULT_REST_SECONDS } from "./lib/restTimer"
 import { loadFontTheme } from "./lib/fonts"
@@ -96,18 +101,6 @@ import { msg, t, useLanguage } from "./lib/i18n.js"
 const NARROW_VIEWPORT = "(max-width: 760px)"
 // The history list shows this many workouts, then "Zobrazit další".
 const WORKOUTS_PAGE_SIZE = 10
-
-const MOBILE_NAV = [
-  { page: "overview", label: msg("Přehled"), icon: "home" },
-  { page: "workouts", label: msg("Tréninky"), icon: "list" },
-  { page: "plan", label: msg("Plán"), icon: "calendar" },
-  { page: "settings", label: msg("Nastavení"), icon: "settings" },
-]
-
-const DESKTOP_NAV = [
-  { page: "overview", label: msg("Přehled"), icon: "home" },
-  { page: "settings", label: msg("Nastavení"), icon: "settings" },
-]
 
 const OFFLINE_LIST = msg("Nejde se připojit. Uložené tréninky se načtou, až bude signál. Nový trénink si můžeš zapsat i teď.")
 
@@ -191,8 +184,6 @@ function App() {
   // when the connection comes back.
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [templatesAttempt, setTemplatesAttempt] = useState(0)
-  const [musclesAttempt, setMusclesAttempt] = useState(0)
-  const [planAttempt, setPlanAttempt] = useState(0)
   const online = useOnline()
   const appUpdate = useAppUpdate()
   const install = useInstall()
@@ -237,26 +228,12 @@ function App() {
   const [workoutsView, setWorkoutsView] = useState("list")
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [statsSource, setStatsSource] = useState("all")
-  const [weeklyPlan, setWeeklyPlan] = useState(createDefaultWeeklyPlan)
-  // Plans of past weeks, for the adherence chart (lib/planHistory.js). Loaded once:
-  // a change made now only applies to this week, which uses weeklyPlan anyway.
-  const [planHistory, setPlanHistory] = useState([])
-  // { state: "idle" | "loading" | "load-error" | "saving" | "saved" | "error", message? }
-  const [planStatus, setPlanStatus] = useState({ state: "idle" })
-  const planSaverRef = useRef(null)
-  // The plan on screen is the lifter's own, from the browser's copy, not the default one.
-  const [planFromCopy, setPlanFromCopy] = useState(false)
   // Workout templates (lib/templates.js) are in `account`; templatesError when they couldn't be
   // loaded, e.g. before the migration is run: the app works on without them.
   const [templatesError, setTemplatesError] = useState("")
   // The last CSV import (lib/lastImport.js) of the signed-in user, kept in the browser:
   // { userId, record }, read again whenever the user changes.
   const [lastImportState, setLastImportState] = useState({ userId: null, record: null })
-  // Muscles assigned by hand live in the account (lib/exerciseMusclesStore.js), with
-  // preferences.exerciseMuscles as the browser's copy. For the signed-in user:
-  // { userId, status: "loading" | "account" | "local", edits made before "account", save queue }.
-  const musclesSyncRef = useRef(null)
-
   // Every text on the screen is made while rendering, so another language draws everything below again (key).
   const language = useLanguage()
   const [preferences, setPreferences] = useState(() => loadPreferences(browserStorage()))
@@ -280,65 +257,12 @@ function App() {
   const queueUserId = user?.userId ?? null
   if (queue.userId !== queueUserId) setQueue(readQueue(browserStorage(), queueUserId))
   if (account.userId !== queueUserId) {
-    const plan = queueUserId ? loadPlanCopy(browserStorage(), queueUserId) : null
     setAccount(openAccount(queueUserId))
-    setWeeklyPlan(plan ?? createDefaultWeeklyPlan())
-    setPlanFromCopy(plan !== null)
-    setPlanHistory(queueUserId ? loadHistoryCopy(browserStorage(), queueUserId) : [])
   }
-  // Goals of the user by exercise (lib/goals.js), read again whenever the user changes.
-  const [goalState, setGoalState] = useState({ userId: null, goals: {} })
-  if (goalState.userId !== queueUserId) setGoalState({ userId: queueUserId, goals: queueUserId ? loadGoals(browserStorage(), queueUserId) : {} })
-  const { goals } = goalState
-  // Notes and rests of single exercises, in the same way (lib/exerciseNotes.js).
-  const [notesState, setNotesState] = useState({ userId: null, notes: {} })
-  if (notesState.userId !== queueUserId) setNotesState({ userId: queueUserId, notes: queueUserId ? exerciseNotes.load(browserStorage(), queueUserId) : {} })
-  const { notes } = notesState
-  const handleNoteChange = useCallback(
-    (value) => {
-      const next = exerciseNotes.save(browserStorage(), queueUserId, historyOf, value)
-      if (next) setNotesState({ userId: queueUserId, notes: next })
-      return next !== null
-    },
-    [queueUserId, historyOf],
-  )
-  // The exercise in the open history gets another name everywhere (lib/renameExercise.js). One workout after another, each
-  // written only over the version that is on the screen. Stopped half way, the rest still has the old name, so
-  // the same again finishes it.
-  const handleRename = async (name, onProgress) => {
-    const plan = planRename(workouts, historyOf, name)
-    if (!plan) return
-    if (globalThis.navigator?.onLine === false) throw new Error(t("není připojení"))
-    if (listed.some((w) => w.pending || w.change)) throw new Error(t("nejdřív se musí odeslat tréninky, které čekají"))
-    // The templates first: once the workouts are done, there is nothing left to try again with.
-    for (const template of renameInTemplates(templates, historyOf, plan.to)) {
-      const saved = await saveTemplate(supabase, user.userId, template)
-      setTemplates((prev) => withTemplate(prev, saved))
-    }
-    let done = 0
-    for (const { workout: w, exercises } of plan.workouts) {
-      const version = versionOf(w)
-      if (!(await changeWorkout(w.id, version, { ...version, exercises }))) throw new Error(t("připojení vypadlo nebo se trénink mezitím změnil"))
-      onProgress(++done)
-    }
-    const { muscle } = renameInPreferences(preferences, historyOf, plan.to)
-    setPreferences((p) => renameInPreferences(p, historyOf, plan.to).preferences)
-    if (muscle) handleAssignMuscle(plan.to, muscle)
-    const movedGoals = renameGoal(browserStorage(), queueUserId, historyOf, plan.to)
-    if (movedGoals) setGoalState({ userId: queueUserId, goals: movedGoals })
-    const movedNotes = exerciseNotes.rename(browserStorage(), queueUserId, historyOf, plan.to)
-    if (movedNotes) setNotesState({ userId: queueUserId, notes: movedNotes })
-    setHistoryOf((open) => (open === historyOf ? plan.to : open)) // unless it was closed meanwhile
-  }
-
-  const handleGoalChange = useCallback(
-    (goal) => {
-      const next = saveGoal(browserStorage(), queueUserId, historyOf, goal)
-      if (next) setGoalState({ userId: queueUserId, goals: next })
-      return next !== null
-    },
-    [queueUserId, historyOf],
-  )
+  const handleAssignMuscle = useAssignedMuscles(user, setPreferences)
+  const weekly = useWeeklyPlan(user)
+  const goals = usePerExercise(goalStore, queueUserId)
+  const notes = usePerExercise(exerciseNotes, queueUserId)
   const { rows } = account.workouts
   const { templates } = account
   // Changes that reached the account go into the state (unless another user has signed in since)
@@ -372,7 +296,7 @@ function App() {
   // As a day, so that at midnight the cards change too.
   const todayIso = useToday()
   const todayDate = useMemo(() => parseLocalDate(todayIso), [todayIso])
-  const today = useMemo(() => todaysWorkout(weeklyPlan, workouts, todayDate), [weeklyPlan, workouts, todayDate])
+  const today = useMemo(() => todaysWorkout(weekly.plan, workouts, todayDate), [weekly.plan, workouts, todayDate])
   const todaysWorkouts = workouts.filter((w) => w.date === today.date)
   const records = useMemo(() => standingRecords(workouts), [workouts])
   const formHistory = useMemo(() => workouts.filter((w) => w.id !== editingId), [workouts, editingId])
@@ -440,7 +364,6 @@ function App() {
     restTimer.stop()
     setPendingSync({ busy: false, error: "" })
     setLoadError("")
-    setPlanStatus({ state: "idle" })
     setTemplatesError("")
     // Once the browser's copy of the assigned muscles mirrors an account, it goes with the user.
     if (browserCopyIsFromAccount(browserStorage())) setPreferences((p) => ({ ...p, exerciseMuscles: {} }))
@@ -489,8 +412,6 @@ function App() {
   // Another tab changed the queue. What it sent is in the account now, so load that.
   useEffect(() => {
     const onStorage = (e) => {
-      if (queueUserId && e.key === goalsKey(queueUserId)) setGoalState({ userId: queueUserId, goals: loadGoals(browserStorage(), queueUserId) })
-      if (queueUserId && e.key === exerciseNotes.keyFor(queueUserId)) setNotesState({ userId: queueUserId, notes: exerciseNotes.load(browserStorage(), queueUserId) })
       if (!queueUserId || ![pendingKey(queueUserId), changesKey(queueUserId), null].includes(e.key)) return
       const next = readQueue(browserStorage(), queueUserId)
       const left = new Set([...next.added, ...next.changes].map((item) => String(item.id)))
@@ -565,55 +486,6 @@ function App() {
     }
   }, [user, templatesAttempt])
 
-  // LOAD ASSIGNED MUSCLES from the account. The first load on this device uploads the
-  // browser's earlier choices (the account wins on a name it already has). Without the
-  // table (migration not run) the browser's copy keeps working and a warning is logged.
-  useEffect(() => {
-    if (!user) return
-    const userId = user.userId
-    let cancelled = false
-    // Choices made while the account couldn't be reached are saved to it now.
-    const previous = musclesSyncRef.current
-    const unsaved = previous?.userId === userId && previous.status !== "account" ? previous.edits : {}
-    const sync = { userId, status: "loading", edits: unsaved, enqueue: createSerialQueue() }
-    musclesSyncRef.current = sync
-    const storage = browserStorage()
-    requireSession(supabase, userId)
-      .then(() => syncExerciseMuscles(supabase, userId, loadPreferences(storage).exerciseMuscles, storage))
-      .then((map) => {
-        if (cancelled) return
-        sync.status = "account"
-        for (const [name, muscle] of Object.entries(unsaved)) {
-          sync
-            .enqueue(() => saveExerciseMuscle(supabase, userId, name, muscle))
-            .catch((err) => console.warn("Přiřazení partie se do účtu neuložilo:", err))
-        }
-        setPreferences((p) => ({ ...p, exerciseMuscles: withEdits(map, sync.edits) }))
-      })
-      .catch((err) => {
-        if (cancelled) return
-        sync.status = "local"
-        console.warn("Přiřazené partie se nepovedlo načíst z účtu, zůstávají jen v prohlížeči:", err)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [user, musclesAttempt])
-
-  // A muscle chosen in the card ("" undoes it): kept in the browser at once and saved to
-  // the account in order; if the account couldn't be loaded, once it is.
-  const handleAssignMuscle = useCallback((name, muscle) => {
-    setPreferences((p) => ({ ...p, exerciseMuscles: withExerciseMuscle(p.exerciseMuscles, name, muscle) }))
-    const sync = musclesSyncRef.current
-    if (!user || !sync) return
-    if (sync.status !== "account") sync.edits = { ...sync.edits, [exerciseKey(name)]: muscle }
-    if (sync.status === "local") return
-    const userId = user.userId
-    sync
-      .enqueue(() => saveExerciseMuscle(supabase, userId, name, muscle))
-      .catch((err) => console.warn("Přiřazení partie se do účtu neuložilo:", err))
-  }, [user])
-
   // Saves a workout as a template under `name` (replacing one with that name).
   // Throws on failure; the list card shows the error.
   const handleSaveTemplate = async (workout, name) => {
@@ -632,80 +504,15 @@ function App() {
     setTemplates((prev) => prev.filter((t) => t.id !== id))
   }
 
-  // LOAD WEEKLY PLAN, and set up saving it for this user
-  useEffect(() => {
-    if (!user) return
-    const userId = user.userId
-    let cancelled = false
-
-    planSaverRef.current = createLatestSaver(
-      async (plan) => {
-        await saveWeeklyPlan(supabase, userId, plan, {
-          onHistoryError: (error) => console.warn("Historie plánu se neuložila:", error),
-        })
-        if (!cancelled) savePlanCopy(browserStorage(), userId, plan)
-      },
-      (state, error) => {
-        if (error) console.error("Chyba při ukládání plánu:", error)
-        if (!cancelled) setPlanStatus({ state, message: error?.message })
-      }
-    )
-
-    const fetchPlan = async () => {
-      setPlanStatus({ state: "loading" })
-      try {
-        await requireSession(supabase, userId)
-        const plan = await loadWeeklyPlan(supabase, userId)
-        if (cancelled) return
-        setWeeklyPlan(plan)
-        setPlanFromCopy(false)
-        savePlanCopy(browserStorage(), userId, plan)
-        setPlanStatus({ state: "idle" })
-      } catch (err) {
-        console.error("Chyba při načítání plánu:", err)
-        if (!cancelled) setPlanStatus({ state: "load-error", message: err.message })
-      }
-    }
-
-    // Without the history (e.g. its migration wasn't run) the chart measures
-    // every week by the current plan, so a failure here is only logged.
-    const fetchHistory = async () => {
-      try {
-        await requireSession(supabase, userId)
-        const history = await loadPlanHistory(supabase, userId)
-        if (cancelled) return
-        setPlanHistory(history)
-        saveHistoryCopy(browserStorage(), userId, history)
-      } catch (err) {
-        console.warn("Historii plánu se nepovedlo načíst:", err)
-      }
-    }
-
-    fetchPlan()
-    fetchHistory()
-    return () => {
-      cancelled = true
-      planSaverRef.current = null
-    }
-  }, [user, planAttempt])
-
   // The connection is back: load what couldn't be loaded without it.
-  const planFailed = planStatus.state === "load-error"
   useEffect(() => {
     const onOnline = () => {
       if (loadError) setLoadAttempt((n) => n + 1)
       if (templatesError) setTemplatesAttempt((n) => n + 1)
-      if (planFailed) setPlanAttempt((n) => n + 1)
-      if (musclesSyncRef.current?.status === "local") setMusclesAttempt((n) => n + 1)
     }
     window.addEventListener("online", onOnline)
     return () => window.removeEventListener("online", onOnline)
-  }, [loadError, templatesError, planFailed])
-
-  const handlePlanChange = (plan) => {
-    setWeeklyPlan(plan)
-    planSaverRef.current?.(plan)
-  }
+  }, [loadError, templatesError])
 
   const resetEditing = () => {
     formRef.current += 1
@@ -728,7 +535,38 @@ function App() {
     setView("dashboard")
   }
 
+  // The exercise in the open history gets another name everywhere (lib/renameExercise.js). One workout after another, each
+  // written only over the version that is on the screen. Stopped half way, the rest still has the old name, so
+  // the same again finishes it.
+  const handleRename = async (name, onProgress) => {
+    const plan = planRename(workouts, historyOf, name)
+    if (!plan) return
+    if (globalThis.navigator?.onLine === false) throw new Error(t("není připojení"))
+    if (listed.some((w) => w.pending || w.change)) throw new Error(t("nejdřív se musí odeslat tréninky, které čekají"))
+    // The templates first: once the workouts are done, there is nothing left to try again with.
+    for (const template of renameInTemplates(templates, historyOf, plan.to)) {
+      const saved = await saveTemplate(supabase, user.userId, template)
+      setTemplates((prev) => withTemplate(prev, saved))
+    }
+    let done = 0
+    for (const { workout: w, exercises } of plan.workouts) {
+      const version = versionOf(w)
+      if (!(await changeWorkout(w.id, version, { ...version, exercises }))) throw new Error(t("připojení vypadlo nebo se trénink mezitím změnil"))
+      onProgress(++done)
+    }
+    const { muscle } = renameInPreferences(preferences, historyOf, plan.to)
+    setPreferences((p) => renameInPreferences(p, historyOf, plan.to).preferences)
+    if (muscle) handleAssignMuscle(plan.to, muscle)
+    goals.rename(historyOf, plan.to)
+    notes.rename(historyOf, plan.to)
+    setHistoryOf((open) => (open === historyOf ? plan.to : open)) // unless it was closed meanwhile
+  }
+
   const closeHistory = useCallback(() => setHistoryOf(null), [])
+  const { save: saveGoal } = goals
+  const handleGoalChange = useCallback((goal) => saveGoal(historyOf, goal), [saveGoal, historyOf])
+  const { save: saveExerciseNote } = notes
+  const handleNoteChange = useCallback((value) => saveExerciseNote(historyOf, value), [saveExerciseNote, historyOf])
   // Escape closes the workout dialog.
   const dialogOpen = view !== "dashboard"
   const onEscape = useEffectEvent(() => {
@@ -869,7 +707,7 @@ function App() {
       closeForm()
       if (editingId === null) {
         const saved = { id, ...version }
-        const summary = summarizeWorkout(saved, workouts, goals)
+        const summary = summarizeWorkout(saved, workouts, goals.all)
         if (summary.lifts.length) setFinished({ workout: saved, summary, waiting: isQueued(browserStorage(), user.userId, id) })
       }
     } else if (isOpen()) {
@@ -1036,12 +874,9 @@ function App() {
 
   // From a file made on another device (lib/settingsFile.js).
   const handleLoadSettings = (file) => {
-    const merged = mergeSettings({ preferences, goals, notes }, file)
-    const storage = browserStorage()
-    if (!goalStore.write(storage, queueUserId, merged.goals) || !exerciseNotes.write(storage, queueUserId, merged.notes)) return false
+    const merged = mergeSettings({ preferences, goals: goals.all, notes: notes.all }, file)
+    if (!goals.replace(merged.goals) || !notes.replace(merged.notes)) return false
     setPreferences(merged.preferences)
-    setGoalState({ userId: queueUserId, goals: merged.goals })
-    setNotesState({ userId: queueUserId, notes: merged.notes })
     return true
   }
 
@@ -1177,7 +1012,7 @@ function App() {
     </>
   )
 
-  const chart = <ProgressChart workouts={statsWorkouts} log={workouts} units={units} goals={goals} today={todayDate} />
+  const chart = <ProgressChart workouts={statsWorkouts} log={workouts} units={units} goals={goals.all} today={todayDate} />
   // The whole log, whatever the filter: it is what one filters by.
   const calendar = <TrainingCalendar workouts={workouts} today={todayDate} units={units} onShowDay={handleShowDay} />
   const recordsTable = <PersonalRecords workouts={statsWorkouts} log={workouts} today={todayDate} units={units} onOpenExercise={setHistoryOf} />
@@ -1192,14 +1027,14 @@ function App() {
   )
   const plan = (
     <>
-      <PlanAdherence plan={weeklyPlan} workouts={workouts} today={todayDate} history={planHistory} />
+      <PlanAdherence plan={weekly.plan} workouts={workouts} today={todayDate} history={weekly.history} />
       <WeeklyPlan
-        plan={weeklyPlan}
-        onChange={handlePlanChange}
+        plan={weekly.plan}
+        onChange={weekly.changePlan}
         onDayClick={handlePlanDayClick}
         activeType={filters.type}
-        status={planStatus}
-        fromCopy={planFromCopy}
+        status={weekly.status}
+        fromCopy={weekly.fromCopy}
       />
     </>
   )
@@ -1226,14 +1061,14 @@ function App() {
       demo={demo}
       installWay={install.way}
       onInstall={install.install}
-      kept={{ preferences, goals, notes }}
+      kept={{ preferences, goals: goals.all, notes: notes.all }}
       onLoadSettings={handleLoadSettings}
     />
   )
 
   // The whole log, whatever the filter: the question is about the exercise. The key is for the same reason as below.
   const exerciseHistory = historyOf !== null && (
-    <ExerciseHistory key="exercise-history" name={historyOf} workouts={workouts} records={records} units={units} today={todayDate} goal={goalFor(goals, historyOf)} onGoalChange={handleGoalChange} note={exerciseNotes.find(notes, historyOf)} onNoteChange={handleNoteChange} onRename={dialogOpen ? undefined : handleRename} onClose={closeHistory} />
+    <ExerciseHistory key="exercise-history" name={historyOf} workouts={workouts} records={records} units={units} today={todayDate} goal={goalFor(goals.all, historyOf)} onGoalChange={handleGoalChange} note={exerciseNotes.find(notes.all, historyOf)} onNoteChange={handleNoteChange} onRename={dialogOpen ? undefined : handleRename} onClose={closeHistory} />
   )
 
   const summary = finished && <WorkoutSummary key="summary" {...finished} units={units} onClose={() => setFinished(null)} />
@@ -1259,8 +1094,8 @@ function App() {
         saveNote={saveNote}
         history={formHistory}
         onOpenExercise={setHistoryOf}
-        goals={goals}
-        notes={notes}
+        goals={goals.all}
+        notes={notes.all}
         repRange={preferences.repRange}
         exerciseRepRanges={preferences.exerciseRepRanges}
         onRepRangeChange={(name, range) =>
@@ -1283,281 +1118,85 @@ function App() {
     </div>
   )
 
-  // --- MOBILE LAYOUT: one section per tab, bottom navigation ---
-  if (layout === "mobile") {
-    const current = MOBILE_NAV.find((n) => n.page === page) ?? MOBILE_NAV[0]
-    return (
-      <div key={language} className="app-shell" data-layout="mobile" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
-        <header className="m-appbar">
-          <span className="brand-mark" aria-hidden="true">
-            <Icon name="brand" size={18} />
-          </span>
-          <h1 className="m-title">{t(current.label)}</h1>
-          {!dialogOpen && current.page !== "overview" && <RestTimer timer={restTimer} compact />}
-          {loading && <span className="loading-dot" role="status" aria-label={t("Načítám tréninky")} />}
-        </header>
-
-        <main className="m-main">
-          {demo && <DemoNote />}
-          {updateNote}
-          {/* Gym mode: only what you need between sets. Progress is under Tréninky → Pokrok. */}
-          {current.page === "overview" && (
-            <>
-              {attention.length > 0 && (
-                <div className="alert load-error app-update" role="status">
-                  <span>{conflicts.length > 0 ? conflictsText(conflicts.length) : t("Server něco odmítl uložit.")}</span>
-                  <button
-                    className="btn btn-secondary btn-small"
-                    type="button"
-                    onClick={() => {
-                      setWorkoutsView("list")
-                      setPage("workouts")
-                    }}
-                  >
-                    {t("Ukázat")}
-                  </button>
-                </div>
-              )}
-              <RestTimerPanel
-                timer={restTimer}
-                restSeconds={restSeconds}
-                primary={todaysWorkouts.length > 0}
-              />
-              <TodayCard
-                today={today}
-                workouts={todaysWorkouts}
-                records={records}
-                units={units}
-                onEdit={handleEditWorkout}
-                onStart={handleNewWorkout}
-                onOpenExercise={setHistoryOf}
-              />
-              {loadProblem && hasCopy && (
-                <p className="muted small" role="status">
-                  {loadMessage}
-                </p>
-              )}
-              {installOffer}
-            </>
-          )}
-
-          {current.page === "workouts" && (
-            <>
-              <div className="segmented m-view-switch" role="radiogroup" aria-label={t("Zobrazit")}>
-                {[
-                  { value: "list", label: t("Seznam") },
-                  { value: "progress", label: t("Pokrok") },
-                ].map((opt) => (
-                  <label key={opt.value} className="segmented-option">
-                    <input
-                      type="radio"
-                      name="workouts-view"
-                      value={opt.value}
-                      checked={workoutsView === opt.value}
-                      onChange={() => setWorkoutsView(opt.value)}
-                    />
-                    <span>{opt.label}</span>
-                  </label>
-                ))}
-              </div>
-            </>
-          )}
-
-          {current.page === "workouts" && workoutsView === "progress" && (
-            <>
-              {statsSummary}
-              <section className="card">
-                <h2 className="card-title">{t("Kalendář")}</h2>
-                {calendar}
-              </section>
-              <section className="card card-featured">
-                <h2 className="card-title">{t("Vývoj odhadu 1RM")}</h2>
-                {chart}
-              </section>
-              <section className="card">
-                <h2 className="card-title">{t("Série na partie")}</h2>
-                {muscles}
-              </section>
-              <section className="card">
-                <h2 className="card-title">{t("Osobní rekordy")}</h2>
-                {recordsTable}
-              </section>
-            </>
-          )}
-
-          {current.page === "workouts" && workoutsView === "list" && (
-            <>
-              <details className="card filters-card" open={filtersActive}>
-                <summary className="card-title">
-                  <Icon name="filter" size={18} /> {t("Filtry")}
-                  {filtersActive && <span className="badge">{t("aktivní")}</span>}
-                </summary>
-                <WorkoutFilters filters={filters} onChange={setFilters} />
-              </details>
-              <p className="muted small list-count">{t("Tréninků: {listCount}", { listCount })}</p>
-              {workoutList}
-            </>
-          )}
-
-          {current.page === "plan" && (
-            <section className="card">
-              <h2 className="card-title">{t("Týdenní plán")}</h2>
-              <p className="muted small">{t("Klepnutím na den zobrazíš tréninky daného typu.")}</p>
-              {plan}
-            </section>
-          )}
-
-          {current.page === "settings" && settings}
-        </main>
-
-        <nav className="m-tabbar" aria-label={t("Hlavní navigace")}>
-          {MOBILE_NAV.slice(0, 2).map((n) => (
-            <TabButton key={n.page} item={n} active={page === n.page} onSelect={setPage} />
-          ))}
-          <button type="button" className="m-fab" onClick={handleNewWorkout} aria-label={t("Nový trénink")}>
-            <Icon name="plus" size={26} />
-          </button>
-          {MOBILE_NAV.slice(2).map((n) => (
-            <TabButton key={n.page} item={n} active={page === n.page} onSelect={setPage} />
-          ))}
-        </nav>
-
-        {dialog}
-        {exerciseHistory}
-        {summary}
-      </div>
-    )
-  }
-
-  // --- DESKTOP LAYOUT: everything important on one dashboard ---
-  const desktopPage = page === "settings" ? "settings" : "overview"
+  // The form, the history and the summary stand next to either layout: a turned phone changes it, and they stay.
   return (
-    <div key={language} className="app-shell" data-layout="desktop" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <Icon name="brand" size={18} />
-          </span>
-          <span className="brand-name">Fitness tracker</span>
-        </div>
-
-        <nav className="topnav" aria-label={t("Hlavní navigace")}>
-          {DESKTOP_NAV.map((n) => (
-            <button
-              key={n.page}
-              type="button"
-              className={`topnav-item ${desktopPage === n.page ? "is-active" : ""}`}
-              aria-current={desktopPage === n.page ? "page" : undefined}
-              onClick={() => setPage(n.page)}
-            >
-              <Icon name={n.icon} size={18} />
-              {t(n.label)}
-            </button>
-          ))}
-        </nav>
-
-        <div className="topbar-end">
-          {/* Start button while idle, countdown while running. Email and logout are in Settings. */}
-          {!dialogOpen && <RestTimer timer={restTimer} defaultSeconds={restSeconds ?? DEFAULT_REST_SECONDS} />}
-          <button type="button" className="btn btn-primary" onClick={handleNewWorkout}>
-            <Icon name="plus" size={18} />
-            {t("Nový trénink")}
-          </button>
-        </div>
-      </header>
-
-      {desktopPage === "settings" ? (
-        <main className="page page-scroll">
-          {demo && <DemoNote />}
-          {updateNote}
-          {settings}
-        </main>
+    <div
+      key={language}
+      className="app-shell"
+      data-layout={layout}
+      data-accent={preferences.accent}
+      data-font={preferences.font}
+      data-density={preferences.density}
+    >
+      {layout === "mobile" ? (
+        <MobileLayout
+          page={page}
+          dialogOpen={dialogOpen}
+          restTimer={restTimer}
+          loading={loading}
+          demo={demo}
+          updateNote={updateNote}
+          attention={attention}
+          conflicts={conflicts}
+          setWorkoutsView={setWorkoutsView}
+          setPage={setPage}
+          restSeconds={restSeconds}
+          today={today}
+          todaysWorkouts={todaysWorkouts}
+          records={records}
+          units={units}
+          handleEditWorkout={handleEditWorkout}
+          handleNewWorkout={handleNewWorkout}
+          setHistoryOf={setHistoryOf}
+          loadProblem={loadProblem}
+          hasCopy={hasCopy}
+          loadMessage={loadMessage}
+          installOffer={installOffer}
+          workoutsView={workoutsView}
+          statsSummary={statsSummary}
+          calendar={calendar}
+          chart={chart}
+          muscles={muscles}
+          recordsTable={recordsTable}
+          filters={filters}
+          filtersActive={filtersActive}
+          setFilters={setFilters}
+          listCount={listCount}
+          workoutList={workoutList}
+          plan={plan}
+          settings={settings}
+        />
       ) : (
-        <main className="page dashboard">
-          {demo && <DemoNote />}
-          {updateNote}
-          {installOffer}
-          {statsSummary}
-
-          <div className="dashboard-grid">
-            <section className="card panel" aria-labelledby="workouts-title">
-              <div className="card-head">
-                <h2 id="workouts-title" className="card-title">
-                  {t("Tréninky")} <span className="count">{listCount}</span>
-                </h2>
-                {loading && <span className="muted small">{t("Načítám…")}</span>}
-              </div>
-              <WorkoutFilters filters={filters} onChange={setFilters} />
-              {workoutList}
-            </section>
-
-            <div className="dashboard-side">
-              <section className="card card-featured" aria-labelledby="chart-title">
-                <h2 id="chart-title" className="card-title">
-                  {t("Vývoj odhadu 1RM")}
-                </h2>
-                {chart}
-              </section>
-
-              <section className="card panel">
-                <div className="tabs" role="tablist" aria-label={t("Plán, partie a rekordy")}>
-                  {[
-                    { id: "plan", label: t("Týdenní plán") },
-                    { id: "muscles", label: t("Partie") },
-                    { id: "records", label: t("Osobní rekordy") },
-                  ].map((t) => (
-                    <button
-                      key={t.id}
-                      id={`tab-${t.id}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={sideTab === t.id}
-                      aria-controls={`tabpanel-${t.id}`}
-                      className="tab"
-                      onClick={() => setSideTab(t.id)}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-                <div
-                  role="tabpanel"
-                  id={`tabpanel-${sideTab}`}
-                  aria-labelledby={`tab-${sideTab}`}
-                >
-                  {sideTab === "records" ? recordsTable : sideTab === "muscles" ? muscles : plan}
-                </div>
-              </section>
-
-              <section className="card" aria-labelledby="calendar-title">
-                <h2 id="calendar-title" className="card-title">
-                  {t("Kalendář")}
-                </h2>
-                {calendar}
-              </section>
-            </div>
-          </div>
-        </main>
+        <DesktopLayout
+          page={page}
+          settings={settings}
+          setPage={setPage}
+          dialogOpen={dialogOpen}
+          restTimer={restTimer}
+          restSeconds={restSeconds}
+          handleNewWorkout={handleNewWorkout}
+          demo={demo}
+          updateNote={updateNote}
+          installOffer={installOffer}
+          statsSummary={statsSummary}
+          listCount={listCount}
+          loading={loading}
+          filters={filters}
+          setFilters={setFilters}
+          workoutList={workoutList}
+          chart={chart}
+          plan={plan}
+          muscles={muscles}
+          sideTab={sideTab}
+          setSideTab={setSideTab}
+          recordsTable={recordsTable}
+          calendar={calendar}
+        />
       )}
-
       {dialog}
       {exerciseHistory}
       {summary}
     </div>
-  )
-}
-
-function TabButton({ item, active, onSelect }) {
-  return (
-    <button
-      type="button"
-      className={`m-tab ${active ? "is-active" : ""}`}
-      aria-current={active ? "page" : undefined}
-      onClick={() => onSelect(item.page)}
-    >
-      <Icon name={item.icon} size={22} />
-      <span>{t(item.label)}</span>
-    </button>
   )
 }
 
