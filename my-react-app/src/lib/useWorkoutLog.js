@@ -48,7 +48,8 @@ const QUEUE_ERRORS = {
 }
 
 // The account has another version, but the browser can't keep both for the lifter to choose.
-function unkeptConflictText(theirs, units) {
+function unkeptConflictText(stored, units) {
+  const theirs = stored && readableWorkout(stored)
   const advice = t("Obě verze nejde nechat vedle sebe, úložiště prohlížeče je plné nebo vypnuté")
   if (!theirs) return t("trénink mezitím někdo jinde smazal, proto se nic neuložilo. {advice}.", { advice })
   const exercises = groupExercises(theirs.exercises).map(({ name, entries }) => {

@@ -6,7 +6,8 @@ import App from "./App"
 import ErrorPage from "./components/ErrorPage"
 import { replaceTable, supabase } from "./demo/demoSupabaseClient.js"
 import { asStored, readableWorkout } from "./lib/readable"
-import { versionOf } from "./lib/pendingChanges"
+import { loadChanges, mayReplace, queueChange, versionOf } from "./lib/pendingChanges"
+import WorkoutList from "./components/WorkoutList"
 
 const good = { id: "good", date: "2026-12-20", type: "push", note: "", exercises: [{ id: 1, name: "Bench", sets: 3, reps: 5, weight: 80 }] }
 const bad = { id: "bad", date: "2026-12-21", type: "pull", note: null, exercises: [null, { id: {}, name: "Row", sets: 3, reps: 8, weight: "x", timed: 1 }, { sets: 2 }, { name: 21, sets: 1, reps: 21, weight: 20 }] }
@@ -24,6 +25,7 @@ test("a damaged one keeps what can be read, and knows what is stored", () => {
   expect(read.exercises).toEqual([{ name: "Row", sets: 3, reps: 8 }, { name: "21", sets: 1, reps: 21, weight: 20 }])
   expect(versionOf({ ...read })).toEqual(versionOf(bad))
   expect(asStored(readableWorkout(read))).toBe(bad)
+  expect(versionOf({ ...read, note: "changed" })).toMatchObject({ note: "changed", exercises: read.exercises })
   expect(JSON.parse(JSON.stringify(read))).not.toHaveProperty("stored")
 })
 
@@ -43,6 +45,20 @@ test("in the whole app: it is shown, and an edit repairs it without asking which
   const row = (await supabase.from("workouts").select("*").eq("user_id", user_id)).data.find((w) => w.id === "bad")
   expect(row.note).toBe("opraveno")
   expect(row.exercises.map((ex) => ex.name)).toEqual(["Row", "21"])
+})
+
+test("edited with no connection, the change isn't lost", () => {
+  const next = versionOf({ ...readableWorkout(bad), note: "x", exercises: good.exercises })
+  expect(queueChange(localStorage, "me", { id: "bad", from: readableWorkout(bad), next, known: [versionOf(bad)] })).toBe("")
+  const [change] = loadChanges(localStorage, "me")
+  expect(change.next.note).toBe("x")
+  expect(mayReplace(change, versionOf(bad))).toBe(true)
+})
+
+test("damaged in the account and changed there too: both versions are shown", () => {
+  const conflict = { theirs: versionOf(bad) }
+  render(<WorkoutList workouts={[{ ...good, change: "edit", conflict }]} units="metric" onEdit={() => {}} onDelete={() => {}} onResolve={() => {}} emptyText="" />)
+  expect(within(screen.getByRole("group", { name: "Dvě verze tréninku" })).getByText("Row")).toBeTruthy()
 })
 
 test("an error in the app isn't an empty page", () => {

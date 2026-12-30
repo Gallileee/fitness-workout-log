@@ -4,9 +4,13 @@
 // Pure functions, tested with Vitest.
 
 // What the row really says, for writing over exactly that version. As a symbol it stays when the object is spread and
-// isn't in its JSON.
+// isn't in its JSON. A copy with something changed is a version of its own.
 const STORED = Symbol("stored")
-export const asStored = (workout) => workout?.[STORED] ?? workout
+const PARTS = ["date", "type", "note", "exercises"]
+export function asStored(workout) {
+  const { row, read } = workout?.[STORED] ?? {}
+  return row && PARTS.every((part) => workout[part] === read[part]) ? row : workout
+}
 
 const isText = (value) => typeof value === "string"
 const isNumber = (value) => (typeof value === "number" && Number.isFinite(value)) || (isText(value) && value.trim() !== "" && Number.isFinite(Number(value)))
@@ -41,5 +45,6 @@ export function readableWorkout(workout) {
   const same = read.length === list.length && read.every((ex, i) => ex === list[i])
   if (same && (exercises == null || Array.isArray(exercises)) && [date, type, note].every((v) => v == null || isText(v))) return workout
   const text = (value) => (isText(value) ? value : "")
-  return { ...workout, date: text(date), type: text(type), note: text(note), exercises: same ? list : read, [STORED]: asStored(workout) }
+  const parts = { date: text(date), type: text(type), note: text(note), exercises: same ? list : read }
+  return { ...workout, ...parts, [STORED]: { row: asStored(workout), read: parts } }
 }

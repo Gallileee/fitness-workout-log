@@ -5,7 +5,7 @@
 - `src/damaged.test.jsx` gives workouts with random damage to every card, the form and the CSV. 54 of 275 checks failed at first: one `null` among the exercises of one workout
   took down the whole app. The database takes any JSON in `exercises`.
 - `lib/readable.js` keeps what can be read of a workout before it is shown. The row itself stays as it is and is remembered next to it, because a change is written only over exactly
-  that version; an edit then repairs it.
+  that version; an edit then repairs it. The queue of changes takes a damaged version too, as long as it is only compared.
 - `components/ErrorPage.jsx`: anything else that fails shows a page with a button, not an empty one.
 
 ## 2026-12-30 (80th run): counting down a hold

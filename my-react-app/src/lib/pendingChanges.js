@@ -63,14 +63,17 @@ const isVersion = (v) =>
     [v.date, v.type, v.note].every((field) => field == null || typeof field === "string") &&
     (v.exercises == null || (Array.isArray(v.exercises) && v.exercises.every((ex) => ex && typeof ex === "object"))))
 
+// One that is only compared or shown may be damaged in the account too (lib/readable.js); without it the change would be lost.
+const isStored = (v) => v === null || (typeof v === "object" && !Array.isArray(v))
+
 function readChange(value) {
   if (!value || typeof value !== "object" || !["string", "number"].includes(typeof value.id) || value.id === "") return null
   const { id, base, known, next, before, queuedAt, refusal, conflict } = value
-  if (!isVersion(base) || !isVersion(next) || !Array.isArray(known) || !known.every(isVersion)) return null
+  if (!isStored(base) || !isVersion(next) || !Array.isArray(known) || !known.every(isStored)) return null
   const change = { id, base, known, next, queuedAt: typeof queuedAt === "string" ? queuedAt : "" }
-  if (before && isVersion(before)) change.before = before
+  if (before && isStored(before)) change.before = before
   if (typeof refusal === "string" && refusal) change.refusal = refusal
-  if (conflict && typeof conflict === "object" && isVersion(conflict.theirs)) change.conflict = conflict
+  if (conflict && typeof conflict === "object" && isStored(conflict.theirs)) change.conflict = conflict
   return change
 }
 
