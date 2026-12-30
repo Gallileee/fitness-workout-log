@@ -6,7 +6,7 @@
 // Warm-up sets are entries of their own too: lib/warmups.js.
 // Pure functions, tested with Vitest.
 import { effortField, reserveOf } from "./effort.js"
-import { formatWeight } from "./preferences.js"
+import { weightText } from "./assisted.js"
 import { supersetField } from "./supersets.js"
 import { isTimed, repsText, timedField } from "./timed.js"
 import { isWarmup, setFields, setsIn, workingEntries } from "./warmups.js"
@@ -141,8 +141,8 @@ export const formatWarmups = (entries, units) =>
 export const formatSets = (entries, units) => formatEntries(workingEntries(entries), units)
 
 function formatEntries(entries, units) {
-  const weightText = (kg) => (Number(kg) > 0 ? ` · ${formatWeight(kg, units)}` : "")
-  if (entries.length === 1) return `${entries[0].sets}×${repsText(entries[0])}${weightText(entries[0].weight)}`
+  const withWeight = (kg) => (weightText(kg, units) ? ` · ${weightText(kg, units)}` : "")
+  if (entries.length === 1) return `${entries[0].sets}×${repsText(entries[0])}${withWeight(entries[0].weight)}`
   const runs = []
   for (const ex of entries) {
     const last = runs.at(-1)
@@ -158,7 +158,7 @@ function formatEntries(entries, units) {
           ? run.map((ex) => `${ex.sets}×${repsText(ex)}`).join(", ")
           : setsOf(run).map(repsText).join(", ")
       // The weight stays on one line with the last repetitions.
-      return reps + weightText(run[0].weight).replaceAll(" ", "\u00a0")
+      return reps + withWeight(run[0].weight).replaceAll(" ", "\u00a0")
     })
     .join(" + ")
 }

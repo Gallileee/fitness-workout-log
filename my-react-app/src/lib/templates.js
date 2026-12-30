@@ -17,7 +17,7 @@ export const MAX_TEMPLATE_EXERCISES = 30
 
 const TYPES = new Set(WORKOUT_TYPES.map((t) => t.value))
 const positiveInt = (n) => (Number.isInteger(Number(n)) && Number(n) >= 1 ? Number(n) : 1)
-const weightKg = (n) => (Number.isFinite(Number(n)) && Number(n) >= 0 ? Number(n) : 0)
+const weightKg = (n) => (Number.isFinite(Number(n)) ? Number(n) : 0)
 
 // A row (or anything shaped like one) as { id, name, type, exercises }, with
 // unknown types as "other" and every exercise named and numbered; null when

@@ -1,5 +1,15 @@
 # Progress log
 
+## 2026-12-30 (82nd run): exercises with help
+
+- *Pull-up (Assisted)* is in the app's own list, but the help of the machine counted as lifted weight: more help was a record and more volume. The import left such sets out.
+- `lib/assisted.js`: help is a weight below zero, as in Strong. Every comparison then holds by itself, since less help is a bigger number, and what counts kilograms already took
+  such a weight as none. Only texts and the fields of the form had to learn it.
+- What was logged as a weight before stays so. The form ticks the box for such a name the next time, so the first workout after this looks worse than the last one.
+- As with timed sets, assisted ones don't count when an import looks for workouts it already has.
+- Measured on the way: with 3,000 workouts of 18 sets and a processor slowed four times, the app starts in 1.2 s, opening the form takes 0.2 s and a letter typed into a name 45 ms.
+  Nothing to speed up.
+
 ## 2026-12-30 (81st run): damaged data
 
 - `src/damaged.test.jsx` gives workouts with random damage to every card, the form and the CSV. 54 of 275 checks failed at first: one `null` among the exercises of one workout

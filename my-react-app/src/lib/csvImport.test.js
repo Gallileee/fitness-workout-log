@@ -130,7 +130,7 @@ describe("csvToWorkouts", () => {
       "2026-11-03,cardio,Run,1,1,0,",
       "2026-11-04,legs,Squat,0,5,100,",
       "2026-11-04,legs,Squat,3,5.5,100,",
-      "2026-11-04,legs,Squat,3,5,-0.5,",
+      "2026-11-04,legs,Squat,3,5,těžká,",
       "2026-11-04,legs,,3,5,100,",
     ].join("\n")
     const result = csvToWorkouts(csv)

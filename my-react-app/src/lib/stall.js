@@ -20,7 +20,7 @@ const MORE_WORK = 1.01 // so that a weight rounded to 0.1 kg isn't progress
 const daysBetween = (from, to) => Math.round((to - from) / 86_400_000)
 const sameSet = (a, b) => a.reps === b.reps && a.weight === b.weight && isTimed(a) === isTimed(b)
 // Repetitions alone where there is no weight.
-const workOf = (entries) => workingEntries(entries).reduce((sum, ex) => sum + ex.sets * ex.reps * (Number(ex.weight) || 1), 0)
+const workOf = (entries) => workingEntries(entries).reduce((sum, ex) => sum + ex.sets * ex.reps * (Number(ex.weight) > 0 ? Number(ex.weight) : 1), 0)
 
 // sessions: exerciseSessions() of one exercise, newest first. on: the day to judge it on (null: right after the newest session).
 // attempts: sessions since the last better one (betterOn, its date) or lighter one. lighter: the newest session
@@ -63,9 +63,9 @@ export function liftProgress(sessions, { on }) {
 // From the working sets of the last session (workingSets in lib/setLog.js).
 export function lighterWorkout({ sets, reps, weight, timed }, units) {
   const step = WEIGHT_STEP[units] ?? WEIGHT_STEP.metric
-  const target = weight * LIGHTER
+  const target = weight < 0 ? weight / LIGHTER : weight * LIGHTER // more help is lighter
   // Not through toDisplayWeight(): 2.475 rounded to 2.5 wouldn't be lighter enough. A weight in lb is stored to 0.01 kg.
   const shown = units === "imperial" ? target / KG_PER_LB : target
   const onPlates = fromDisplayWeight(Math.floor(shown / step + 0.005) * step, units)
-  return { sets: Math.min(sets, Math.max(2, sets - 1)), reps, weight: onPlates > 0 ? onPlates : target, ...timedField({ timed }) }
+  return { sets: Math.min(sets, Math.max(2, sets - 1)), reps, weight: weight < 0 || onPlates > 0 ? onPlates : target, ...timedField({ timed }) }
 }

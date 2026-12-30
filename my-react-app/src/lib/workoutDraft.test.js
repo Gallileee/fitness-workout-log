@@ -92,7 +92,7 @@ describe("workoutDraft", () => {
         { name: "  ", sets: 3, reps: 10, weight: 0 },
         { name: "Row", sets: 0, reps: 10, weight: 0 },
         { name: "Row", sets: 3, reps: 1.5, weight: 0 },
-        { name: "Row", sets: 3, reps: 10, weight: -1 },
+        { name: "Row", sets: 3, reps: 10, weight: -1001 },
         { name: "Row", sets: 3, reps: 10, weight: 1001 },
         { name: "Dip", sets: "3", reps: "8", weight: "0" },
         "Squat",

@@ -815,7 +815,6 @@ function skippedSummary(skipped) {
       ),
     )
   }
-  if (skipped.assisted) parts.push(plural(skipped.assisted, "{n} série s asistencí", "{n} série s asistencí", "{n} sérií s asistencí"))
   if (skipped.restTimer) parts.push(plural(skipped.restTimer, "{n} záznam pauzy", "{n} záznamy pauzy", "{n} záznamů pauzy"))
   if (skipped.workouts) {
     parts.push(plural(skipped.workouts, "{n} trénink bez silových cviků", "{n} tréninky bez silových cviků", "{n} tréninků bez silových cviků"))

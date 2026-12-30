@@ -3,7 +3,7 @@
 // Pure functions, tested with Vitest.
 import { exerciseSessions } from "./exerciseHistory.js"
 import { goalFor, isReached } from "./goals.js"
-import { bestLifts, standingRecords } from "./records.js"
+import { SAME_WEIGHT, bestLifts, standingRecords } from "./records.js"
 import { groupExercises, setCount } from "./setLog.js"
 import { parseLocalDate, workoutVolume } from "./stats.js"
 import { isTimed } from "./timed.js"
@@ -21,11 +21,15 @@ function strength(entries) {
   const sets = all.filter((ex) => isTimed(ex) === timed)
   const weighted = sets.filter((ex) => Number(ex.weight) > 0)
   if (weighted.length) return { timed, weighted: true, value: Math.max(...weighted.map((ex) => ex.weight * (Number(ex.reps) === 1 ? 1 : 1 + ex.reps / 30))) }
-  return sets.length ? { timed, weighted: false, value: Math.max(...sets.map((ex) => Number(ex.reps))) } : null
+  if (!sets.length) return null
+  const help = Math.max(...sets.map((ex) => Number(ex.weight) || 0)) // the least, as less than nothing (lib/assisted.js)
+  const best = sets.filter((ex) => (Number(ex.weight) || 0) === help)
+  return { timed, weighted: false, help, value: Math.max(...best.map((ex) => Number(ex.reps))) }
 }
 
 function compare(now, before) {
   if (!now || !before || now.weighted !== before.weighted || now.timed !== before.timed) return null
+  if (Math.abs((now.help ?? 0) - (before.help ?? 0)) > SAME_WEIGHT) return now.help > before.help ? "up" : "down"
   const change = now.value / before.value - 1
   return change > SAME ? "up" : change < -SAME ? "down" : "same"
 }
