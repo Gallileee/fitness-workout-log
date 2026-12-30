@@ -59,7 +59,8 @@ import {
 } from "./lib/deviceCopy"
 import { standingRecords } from "./lib/records"
 import { summarizeWorkout } from "./lib/workoutSummary"
-import { goalFor, goalsKey, loadGoals, renameGoal, saveGoal } from "./lib/goals"
+import { goalFor, goalStore, goalsKey, loadGoals, renameGoal, saveGoal } from "./lib/goals"
+import { mergeSettings } from "./lib/settingsFile"
 import { exerciseNotes } from "./lib/exerciseNotes"
 import { planRename, renameInPreferences, renameInTemplates } from "./lib/renameExercise"
 import { addPending, isNetworkError, pendingKey, pendingText, refusedText } from "./lib/pendingWorkouts"
@@ -1033,6 +1034,17 @@ function App() {
     if (layout === "mobile") setPage("workouts")
   }
 
+  // From a file made on another device (lib/settingsFile.js).
+  const handleLoadSettings = (file) => {
+    const merged = mergeSettings({ preferences, goals, notes }, file)
+    const storage = browserStorage()
+    if (!goalStore.write(storage, queueUserId, merged.goals) || !exerciseNotes.write(storage, queueUserId, merged.notes)) return false
+    setPreferences(merged.preferences)
+    setGoalState({ userId: queueUserId, goals: merged.goals })
+    setNotesState({ userId: queueUserId, notes: merged.notes })
+    return true
+  }
+
   const handleShowDay = useCallback(
     (date) => {
       setFilters({ ...EMPTY_FILTERS, from: date, to: date })
@@ -1214,6 +1226,8 @@ function App() {
       demo={demo}
       installWay={install.way}
       onInstall={install.install}
+      kept={{ preferences, goals, notes }}
+      onLoadSettings={handleLoadSettings}
     />
   )
 

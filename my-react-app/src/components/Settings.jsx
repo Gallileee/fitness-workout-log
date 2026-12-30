@@ -5,6 +5,8 @@
 import { useEffect, useRef, useState } from "react"
 import Icon from "./Icon"
 import IosInstallSteps from "./IosInstallSteps"
+import SettingsTransfer from "./SettingsTransfer"
+import { downloadFile } from "../lib/downloadFile"
 import { useLanguageChoice } from "./useLanguageChoice"
 import { FONT_THEMES, loadFontTheme } from "../lib/fonts"
 import { workoutsToCsv, csvBlob, exportFileName } from "../lib/csvExport"
@@ -166,6 +168,8 @@ function Settings({
   demo = false,
   installWay = null,
   onInstall,
+  kept,
+  onLoadSettings,
 }) {
   const set = (key, value) => onChange({ ...preferences, [key]: value })
   // Turning the notification on asks for permission from this click; the
@@ -310,6 +314,11 @@ function Settings({
                 onRemember={(choices) => set("importNames", withImportNames(preferences.importNames, choices))}
                 onForget={() => set("importNames", {})}
               />
+            )}
+            {onLoadSettings && (
+              <SettingRow title={t("Přenos na jiné zařízení")} hint={t("Nastavení, cíle a poznámky ke cvikům jsou jen v tomhle prohlížeči. Stáhni je jako soubor a jinde ho nahraj. Tréninky a plán jsou v účtu.")}>
+                <SettingsTransfer kept={kept} onLoad={onLoadSettings} />
+              </SettingRow>
             )}
           </SettingsSection>
         </div>
@@ -837,18 +846,7 @@ function exportHint(count, from) {
     : t("Jen to, co je uložené v zařízení z {time}.", { time })}`
 }
 
-// Saves the CSV through a temporary link, so no server is involved. The URL is
-// released a moment later, after the browser has started the download.
-function downloadCsv(workouts) {
-  const url = URL.createObjectURL(csvBlob(workoutsToCsv(workouts)))
-  const link = document.createElement("a")
-  link.href = url
-  link.download = exportFileName()
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 0)
-}
+const downloadCsv = (workouts) => downloadFile(csvBlob(workoutsToCsv(workouts)), exportFileName())
 
 function SettingsSection({ title, icon, children }) {
   return (

@@ -74,6 +74,7 @@ It exists because most workout apps are either paid or bloated. This one does th
 - **Demo without an account** ([`/?demo`](https://fitness-workout-log.vercel.app/?demo), also from the sign-in page): the real app with half a year of made-up training. It keeps everything in memory, so it sends nothing to Supabase and leaves the browser's own settings and unsent workouts alone
 - **Repetitions in reserve** ([screenshot](docs/screenshots/reserve-375.png)): once all sets of an exercise are ticked off, the form asks how many repetitions were left in the last one; one tap, or none. Any set can have its own. The suggestion uses it: after a set to the limit it asks for the same again, and with three or more left it adds weight without waiting for the top of the range
 - **A note and a rest of its own for an exercise** (in its history): *sedák na 4* is shown when the exercise is chosen in the form, and its sets start its own rest (1:00 to 5:00), also when the general one is off
+- **Moving to another device** (Settings → Účet → *Přenos na jiné zařízení*): settings, goals and notes to exercises as a file. What is only on the other device stays there
 - **Summary after saving** ([screenshot](docs/screenshots/summary-375.png)): how many sets, the volume next to the last workout of the same type, and for each exercise whether it was better than last time, a record with what it was until now, and a goal it reached. *Sdílet* sends it as text through the phone's menu, or copies it
 - **Renaming an exercise** (at the end of its history): in all workouts, templates and settings at once. With the name of another exercise the two become one, which is what an import or a typo needs. The app says first how many workouts will change and what it joins with. If the connection drops half way, the same again finishes it
 - **Training calendar** ([screenshot](docs/screenshots/calendar-375.png)): a square for each day of the last weeks (up to a year, as many as fit), the brighter the more sets. It says how often the lifter trains and the longest time without a workout; choosing a day says what was done and shows it in the list. With a keyboard it is one stop, and arrows go from day to day
@@ -197,6 +198,7 @@ The browser tests (`my-react-app/e2e`, Playwright) run on the production build a
 - `exerciseHistory.spec.js`: Escape, the focus and two dialogs over each other, which are the browser's work.
 - `english.spec.js`: every page in English with nothing Czech left on it, and switching the language with a rest running.
 - `security.spec.js`: a script, an image and a request put into the page by someone else are stopped by its Content Security Policy. Every other test runs under it too, and fails on anything it stops.
+- `settingsFile.spec.js`: settings, a goal and a note from one browser to another, as a file.
 - `account.spec.js`, `twoTabs.spec.js`: the app with an account, against a server played by the tests (`account.js`), which shows everybody only their own rows: signing in and out, a workout logged with no signal, a workout changed on two devices, two people on one phone, two tabs, the installed app opened offline, HTML typed as a name.
 - `demo.spec.js`: from the sign-in page to the demo and back, exactly the files each start needs, a record from the form to the exercise's history, nothing sent to another address, `localStorage` untouched.
 
@@ -268,7 +270,7 @@ cd .. && npm audit
 
 ## Limitations
 
-- Settings are stored per browser (`localStorage`), not in the Supabase account, so they don't follow you to another device. The exceptions are the weekly plan, templates and the muscles assigned by hand.
+- Settings are stored per browser (`localStorage`), not in the Supabase account, so they don't follow you to another device by themselves; a file moves them (Settings → Účet). The exceptions are the weekly plan, templates and the muscles assigned by hand.
 - A closed app can't ring: a rest that ends meanwhile is announced when the app is opened again. *+ rozcvička* is only for exercises loaded with plates, since the app doesn't know the steps of dumbbells and cables; there a warm-up is added by hand.
 - A lift trained on light and heavy days in turn is never called stuck, because every light day clears the count.
 - The overload suggestion knows how hard a set was only when the lifter says so. The 1RM estimate doesn't use it, so that records stay comparable with older ones. Per-exercise rep ranges can only be changed in the workout form (no list of them in Settings).
@@ -286,7 +288,7 @@ cd .. && npm audit
 - Opening offline needs https (or localhost) and one earlier visit online. If the sign-in had expired, renewing it can take supabase-js up to about a minute and a half after the signal returns, and signing out offline takes about 25 seconds. The heading font shows offline only if it was used online before.
 - The copy of the history is as old as the last visit online on that device, and until sign-out it can be read in the browser's storage on a shared computer. It takes at most 1.5 million characters (thousands of workouts); beyond that the oldest are left out, and the list and the CSV export say so. If the browser's storage is full, there is no copy. The plan can't be changed until it is loaded from the account, and the personal records and *Rekord* marks count only what is loaded.
 - The install button shows only in browsers that hand the page their install prompt (Chrome, Edge and others built on Chromium); Firefox on Android has it only in its menu. On an iPhone the installed app has its own storage: it needs its own sign-in, and settings, an unsaved workout and a queue stay in Safari (so the offer waits until the queue is empty).
-- Goals, and notes and rests of exercises, are kept in the browser, so they don't move to another device; an account would need a new table. There is one goal for an exercise, with a weight and at most 10 repetitions.
+- Goals, and notes and rests of exercises, are kept in the browser too, and move in the same file; an account would need a new table. There is one goal for an exercise, with a weight and at most 10 repetitions.
 - The 1RM chart labels only its highest and lowest value; exact values per workout are in the point tooltips.
 
 ## Next steps
