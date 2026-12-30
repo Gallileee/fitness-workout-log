@@ -1,5 +1,17 @@
 # Progress log
 
+## 2026-12-30 (55th run): trying to break the last three features
+
+A separate implementation of the stall rule agreed with `lib/stall.js` over 15,000 random logs (1,685 of them stuck), 2,500 damaged logs rendered
+without a crash, and the demo has exactly one stuck lift on each of 800 days. What was wrong:
+
+- **A deleted workout came back.** Two tabs both sent a waiting workout when the signal returned; the slower request arrived after the lifter had
+  deleted it. Now one tab sends at a time (`lib/otherTabs.js`, Web Locks). A tab that sleeps with the lock is waited for 20 seconds, then the others go
+  ahead: a queue that never leaves the phone would be worse than the old fault. `e2e/twoTabs.spec.js` failed before the fix.
+- **The lighter workout wasn't light enough** for 2.75 or 5.5 kg (91 %), so the app kept calling the lift stuck. It was rounded before it was
+  rounded down.
+- **180 lb after 200 lb didn't count as lighter**: in kg, stored to two decimals, it is a hair over 90 %.
+
 ## 2026-12-30 (54th run): English next to Czech
 
 A visitor from abroad couldn't read the live demo. Plan and the decision about keys: `docs/plans/2026-12-30-english-interface.md`.
