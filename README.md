@@ -174,6 +174,7 @@ npm test        # server tests: static files, SPA fallback, removed API returns 
 ```
 
 What the frontend tests cover:
+- `src/preloadPlugin.test.js`: the files `index.html` asks for in advance are the ones the app then needs, over 120 combinations of address, browser and stored choice.
 - `src/i18n.test.js`: reads the source as a syntax tree and fails on a text that doesn't go through the translations, or has none.
 - `src/lib/*.test.js`: the pure logic (statistics, dates, units, weekly plan, plan history, adherence, the save queue).
 - `src/lib/workoutSync.test.js`: sending offline changes to the demo client as the server: conflicts, lost answers, edits made while the last one is on its way, two tabs, signing out in the middle.
@@ -190,7 +191,7 @@ The browser tests (`my-react-app/e2e`, Playwright) run on the production build a
 - `exerciseHistory.spec.js`: Escape, the focus and two dialogs over each other, which are the browser's work.
 - `english.spec.js`: every page in English with nothing Czech left on it, and switching the language with a rest running.
 - `twoTabs.spec.js`: the app with an account, against a server played by the test: a workout that two tabs send at once and one of them deletes stays deleted.
-- `demo.spec.js`: from the sign-in page to the demo and back, a record from the form to the exercise's history, nothing sent to another address, `localStorage` untouched.
+- `demo.spec.js`: from the sign-in page to the demo and back, exactly the files each start needs, a record from the form to the exercise's history, nothing sent to another address, `localStorage` untouched.
 
 `src/test/setup.js` adds stand-ins for browser APIs that jsdom lacks (`matchMedia`, `ResizeObserver`) and cleans up after each test.
 

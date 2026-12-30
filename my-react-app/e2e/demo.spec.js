@@ -26,16 +26,24 @@ test('leaves what the browser keeps for a real account alone', async ({ page }) 
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).toBe(before)
 })
 
-test('only the demo downloads its data', async ({ page }) => {
-  const files = []
-  page.on('request', (request) => files.push(request.url()))
-  await page.goto('/')
-  await expect(page.getByLabel('Heslo')).toBeVisible()
-  expect(files.filter((url) => url.includes('publicDemo'))).toEqual([])
-  await page.goto('/?demo')
-  await expect(page.getByRole('note')).toBeVisible()
-  expect(files.filter((url) => url.includes('publicDemo'))).not.toEqual([])
-})
+// Everything that is asked for in advance is used, and nothing a page doesn't need is downloaded.
+for (const [address, needed, notNeeded] of [
+  ['/?lang=cs', ['account'], ['publicDemo', 'english']],
+  ['/?lang=en', ['account', 'english'], ['publicDemo']],
+  ['/?demo&lang=cs', ['publicDemo'], ['account', 'english']],
+  ['/?demo&lang=en', ['publicDemo', 'english'], ['account']],
+]) {
+  test(`what ${address} downloads`, async ({ page }) => {
+    const files = []
+    page.on('request', (request) => files.push(new URL(request.url()).pathname))
+    await page.goto(address)
+    await expect(page.locator('.auth-card, .workout-card, .today-card').first()).toBeVisible()
+    const account = await page.evaluate(() => /"account":"([^"]+)"/.exec(document.head.innerHTML)[1])
+    const count = (name) => files.filter((file) => (name === 'account' ? file === account : file.includes(name))).length
+    expect(needed.map((name) => [name, count(name)])).toEqual(needed.map((name) => [name, 1]))
+    expect(notNeeded.map((name) => [name, count(name)])).toEqual(notNeeded.map((name) => [name, 0]))
+  })
+}
 
 test('a record from the form to the history of the exercise', async ({ app }) => {
   await app.getByRole('button', { name: 'Nový trénink' }).click()
