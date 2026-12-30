@@ -25,6 +25,7 @@
 // take the warm-ups out, or drop a workout with nothing else. This one it sends as it is.
 import { hasWarmups } from "./warmups"
 import { loadPending, pendingRow, replacePending, removePending } from "./pendingWorkouts"
+import { plural, t } from "./i18n.js"
 
 export const MAX_CHANGES = 50
 const MAX_KNOWN = 6
@@ -266,15 +267,14 @@ export function withQueue(rows, queue, userId) {
 
 // What the card of a queued workout says, "" for one that is just saved.
 export function queueMark(workout) {
-  if (workout.conflict) return "Čeká na rozhodnutí"
-  if (workout.refusal) return workout.pending ? "Server ho odmítl" : "Server změnu odmítl"
-  if (workout.change) return workout.change === "delete" ? "Smaže se po připojení" : "Úprava čeká na připojení"
-  return workout.pending ? "Čeká na připojení" : ""
+  if (workout.conflict) return t("Čeká na rozhodnutí")
+  if (workout.refusal) return workout.pending ? t("Server ho odmítl") : t("Server změnu odmítl")
+  if (workout.change) return workout.change === "delete" ? t("Smaže se po připojení") : t("Úprava čeká na připojení")
+  return workout.pending ? t("Čeká na připojení") : ""
 }
 
-const countChanges = (n) => `${n} ${n === 1 ? "změna" : n >= 2 && n <= 4 ? "změny" : "změn"}`
-
 // "1 změna čeká na připojení." / "3 změny čekají …" / "5 změn čeká …"
-export const changesText = (n) => `${countChanges(n)} ${n >= 2 && n <= 4 ? "čekají" : "čeká"} na připojení.`
-export const refusedChangesText = (n) => `${n === 1 ? "1 změnu" : countChanges(n)} server odmítl.`
-export const conflictsText = (n) => `${countChanges(n)} ${n >= 2 && n <= 4 ? "čekají" : "čeká"} na tvoje rozhodnutí.`
+export const changesText = (n) => plural(n, "{n} změna čeká na připojení.", "{n} změny čekají na připojení.", "{n} změn čeká na připojení.")
+export const refusedChangesText = (n) => plural(n, "{n} změnu server odmítl.", "{n} změny server odmítl.", "{n} změn server odmítl.")
+export const conflictsText = (n) =>
+  plural(n, "{n} změna čeká na tvoje rozhodnutí.", "{n} změny čekají na tvoje rozhodnutí.", "{n} změn čeká na tvoje rozhodnutí.")

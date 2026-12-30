@@ -2,29 +2,30 @@
 import { memo } from "react"
 import { summarize } from "../lib/stats"
 import { formatWeight } from "../lib/preferences"
+import { t } from "../lib/i18n.js"
 
 function StatsSummary({ workouts, today, units, source, onSourceChange, filtersActive }) {
-  const hint = source === "filtered" && !filtersActive ? "Žádný filtr není nastavený, počítá se ze všech tréninků." : ""
+  const hint = source === "filtered" && !filtersActive ? t("Žádný filtr není nastavený, počítá se ze všech tréninků.") : ""
   const { totalWorkouts, totalVolume, volumeLast7Days, avgVolumePerWorkout } = summarize(workouts, today)
-  const weight = (kg) => formatWeight(kg, units, { decimals: 0, locale: "cs-CZ" })
+  const weight = (kg) => formatWeight(kg, units, { decimals: 0 })
 
   const tiles = [
-    { label: "Objem za 7 dní", value: weight(volumeLast7Days), featured: true },
-    { label: "Tréninky", value: totalWorkouts },
-    { label: "Celkový objem", value: weight(totalVolume) },
-    { label: "Ø objem / trénink", value: weight(avgVolumePerWorkout) },
+    { label: t("Objem za 7 dní"), value: weight(volumeLast7Days), featured: true },
+    { label: t("Tréninky"), value: totalWorkouts },
+    { label: t("Celkový objem"), value: weight(totalVolume) },
+    { label: t("Ø objem / trénink"), value: weight(avgVolumePerWorkout) },
   ]
 
   return (
-    <section className="stats-summary" aria-label="Souhrn">
+    <section className="stats-summary" aria-label={t("Souhrn")}>
       <div className="section-bar">
         <h2 className="section-title">
-          Souhrn {hint && <span className="muted small section-hint">· {hint}</span>}
+          {t("Souhrn")} {hint && <span className="muted small section-hint">· {hint}</span>}
         </h2>
-        <div className="segmented segmented-small" role="radiogroup" aria-label="Statistiky počítat z">
+        <div className="segmented segmented-small" role="radiogroup" aria-label={t("Statistiky počítat z")}>
           {[
-            { value: "all", label: "Vše" },
-            { value: "filtered", label: "Podle filtru" },
+            { value: "all", label: t("Vše") },
+            { value: "filtered", label: t("Podle filtru") },
           ].map((opt) => (
             <label key={opt.value} className="segmented-option">
               <input

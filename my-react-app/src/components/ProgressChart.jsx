@@ -2,6 +2,7 @@
 import { memo, useId, useState } from "react"
 import OneRepMaxChart from "./OneRepMaxChart"
 import { personalRecords, oneRepMaxHistory } from "../lib/stats"
+import { t } from "../lib/i18n.js"
 
 function ProgressChart({ workouts, units }) {
   const id = useId()
@@ -15,13 +16,13 @@ function ProgressChart({ workouts, units }) {
   const exercise = options.includes(selected) ? selected : (strongest?.name ?? "")
 
   if (options.length === 0) {
-    return <p className="empty">Zatím žádné série, ze kterých jde odhadnout 1RM.</p>
+    return <p className="empty">{t("Zatím žádné série, ze kterých jde odhadnout 1RM.")}</p>
   }
 
   return (
     <OneRepMaxChart history={oneRepMaxHistory(workouts, exercise)} exercise={exercise} units={units}>
       <label className="visually-hidden" htmlFor={`${id}-exercise`}>
-        Cvik pro graf
+        {t("Cvik pro graf")}
       </label>
       <select
         id={`${id}-exercise`}

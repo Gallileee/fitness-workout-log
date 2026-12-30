@@ -4,6 +4,7 @@
 // `timer` comes from useRestTimer() in App, so it is the same timer as everywhere else.
 import RestClock from "./RestClock"
 import { formatClock, DEFAULT_REST_SECONDS } from "../lib/restTimer"
+import { t } from "../lib/i18n.js"
 
 const PRESETS = [60, 90, 120, 180]
 
@@ -14,15 +15,15 @@ function RestTimerPanel({ timer, restSeconds, primary = true }) {
 
   if (timer.running) {
     return (
-      <section className="card card-featured rest-panel is-running" aria-label="Pauza">
-        <div className="rest-panel-label">Pauza</div>
+      <section className="card card-featured rest-panel is-running" aria-label={t("Pauza")}>
+        <div className="rest-panel-label">{t("Pauza")}</div>
         <RestClock className="rest-panel-clock" endsAt={timer.endsAt} />
         <div className="rest-panel-actions">
           <button type="button" className="btn btn-secondary rest-panel-btn" onClick={() => timer.addTime(30)}>
             +30 s
           </button>
           <button type="button" className="btn btn-ghost rest-panel-btn" onClick={timer.stop}>
-            Zastavit
+            {t("Zastavit")}
           </button>
         </div>
       </section>
@@ -31,13 +32,13 @@ function RestTimerPanel({ timer, restSeconds, primary = true }) {
 
   if (timer.finished) {
     return (
-      <section className="card rest-panel is-finished" aria-label="Pauza">
+      <section className="card rest-panel is-finished" aria-label={t("Pauza")}>
         <div className="rest-panel-clock" role="status">
-          Pauza skončila
+          {t("Pauza skončila")}
         </div>
         <div className="rest-panel-actions">
           <button type="button" className="btn btn-primary rest-panel-btn" onClick={timer.dismiss}>
-            Jdu na sérii
+            {t("Jdu na sérii")}
           </button>
         </div>
       </section>
@@ -45,16 +46,16 @@ function RestTimerPanel({ timer, restSeconds, primary = true }) {
   }
 
   return (
-    <section className="card rest-panel" aria-label="Pauza">
-      <div className="rest-panel-label">Pauza</div>
+    <section className="card rest-panel" aria-label={t("Pauza")}>
+      <div className="rest-panel-label">{t("Pauza")}</div>
       <button
         type="button"
         className={`btn ${primary ? "btn-primary" : "btn-secondary"} rest-panel-start`}
         onClick={() => timer.start(defaultSeconds)}
       >
-        Spustit {formatClock(defaultSeconds)}
+        {t("Spustit {clock}", { clock: formatClock(defaultSeconds) })}
       </button>
-      <div className="rest-panel-presets" role="group" aria-label="Jiná délka pauzy">
+      <div className="rest-panel-presets" role="group" aria-label={t("Jiná délka pauzy")}>
         {PRESETS.filter((s) => s !== defaultSeconds).map((s) => (
           <button key={s} type="button" className="btn btn-secondary rest-panel-btn" onClick={() => timer.start(s)}>
             {formatClock(s)}

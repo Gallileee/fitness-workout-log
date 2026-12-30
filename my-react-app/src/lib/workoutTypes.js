@@ -1,5 +1,6 @@
 // src/lib/workoutTypes.js
 // Workout types shared by the form, the filters and the weekly plan.
+import { t } from "./i18n.js"
 export const WORKOUT_TYPES = [
   { value: "push", label: "Push" },
   { value: "pull", label: "Pull" },
@@ -10,5 +11,5 @@ export const WORKOUT_TYPES = [
 ]
 
 export function workoutTypeLabel(value) {
-  return WORKOUT_TYPES.find((t) => t.value === value)?.label ?? "Bez typu"
+  return WORKOUT_TYPES.find((t) => t.value === value)?.label ?? t("Bez typu")
 }

@@ -82,6 +82,7 @@ import { hasWarmups } from "./lib/warmups"
 import { useOnline } from "./lib/useOnline"
 import { useInstall, OFFER_AFTER_WORKOUTS } from "./lib/installApp"
 import { loadLastImport, saveLastImport, clearLastImport, presentImportIds, deleteWorkoutsByIds, sanitizeLastImport } from "./lib/lastImport"
+import { msg, t, useLanguage } from "./lib/i18n.js"
 
 // Below this width "auto" layout switches to the mobile layout.
 const NARROW_VIEWPORT = "(max-width: 760px)"
@@ -89,24 +90,25 @@ const NARROW_VIEWPORT = "(max-width: 760px)"
 const WORKOUTS_PAGE_SIZE = 10
 
 const MOBILE_NAV = [
-  { page: "overview", label: "Přehled", icon: "home" },
-  { page: "workouts", label: "Tréninky", icon: "list" },
-  { page: "plan", label: "Plán", icon: "calendar" },
-  { page: "settings", label: "Nastavení", icon: "settings" },
+  { page: "overview", label: msg("Přehled"), icon: "home" },
+  { page: "workouts", label: msg("Tréninky"), icon: "list" },
+  { page: "plan", label: msg("Plán"), icon: "calendar" },
+  { page: "settings", label: msg("Nastavení"), icon: "settings" },
 ]
 
 const DESKTOP_NAV = [
-  { page: "overview", label: "Přehled", icon: "home" },
-  { page: "settings", label: "Nastavení", icon: "settings" },
+  { page: "overview", label: msg("Přehled"), icon: "home" },
+  { page: "settings", label: msg("Nastavení"), icon: "settings" },
 ]
 
-const OFFLINE_LIST = "Nejde se připojit. Uložené tréninky se načtou, až bude signál. Nový trénink si můžeš zapsat i teď."
+const OFFLINE_LIST = msg("Nejde se připojit. Uložené tréninky se načtou, až bude signál. Nový trénink si můžeš zapsat i teď.")
 
 // The list comes from the copy in the browser (lib/deviceCopy.js), and why the account's isn't here.
 function copyText({ at, partial }, reason) {
-  const from = `${partial ? "novější tréninky" : "tréninky"} uložené v zařízení z ${dayTimeText(new Date(at))}`
-  if (reason === OFFLINE_LIST) return `Nejde se připojit. Vidíš ${from}. Zapisovat a upravovat můžeš i teď.`
-  return `${reason}. Vidíš ${from}.`
+  const when = dayTimeText(new Date(at))
+  const from = partial ? t("novější tréninky uložené v zařízení z {when}", { when }) : t("tréninky uložené v zařízení z {when}", { when })
+  if (reason === OFFLINE_LIST) return t("Nejde se připojit. Vidíš {from}. Zapisovat a upravovat můžeš i teď.", { from })
+  return t("{reason}. Vidíš {from}.", { reason, from })
 }
 
 // What is known about a user's account before it answers: the copy from the last visit. `workouts` is
@@ -125,25 +127,25 @@ function forgetUser() {
   browserStorage()?.removeItem("user")
   clearCopies(browserStorage())
 }
-const OFFLINE_FULL = "nejde se připojit a nevešel se ani do fronty v prohlížeči. Nech formulář otevřený a zkus to znovu, až se připojíš."
-const SAVE_AGAIN = "První verze je uložená. Od té doby přibyly změny, ulož je taky."
+const OFFLINE_FULL = msg("nejde se připojit a nevešel se ani do fronty v prohlížeči. Nech formulář otevřený a zkus to znovu, až se připojíš.")
+const SAVE_AGAIN = msg("První verze je uložená. Od té doby přibyly změny, ulož je taky.")
 // Why a change couldn't be queued (queueChange in lib/pendingChanges.js).
 const QUEUE_ERRORS = {
-  full: "ve frontě už čeká příliš mnoho změn, nejdřív se musí odeslat",
-  storage: "změna musí počkat v prohlížeči, ale jeho úložiště je plné nebo vypnuté. Uvolni ho, nebo to zkus znovu s připojením",
-  conflict: "nejdřív v seznamu vyber, která verze tréninku platí",
+  full: msg("ve frontě už čeká příliš mnoho změn, nejdřív se musí odeslat"),
+  storage: msg("změna musí počkat v prohlížeči, ale jeho úložiště je plné nebo vypnuté. Uvolni ho, nebo to zkus znovu s připojením"),
+  conflict: msg("nejdřív v seznamu vyber, která verze tréninku platí"),
 }
 
 // The account has another version, but the browser can't keep both for the lifter to choose.
 function unkeptConflictText(theirs, units) {
-  const advice = "Obě verze nejde nechat vedle sebe, úložiště prohlížeče je plné nebo vypnuté"
-  if (!theirs) return `trénink mezitím někdo jinde smazal, proto se nic neuložilo. ${advice}.`
+  const advice = t("Obě verze nejde nechat vedle sebe, úložiště prohlížeče je plné nebo vypnuté")
+  if (!theirs) return t("trénink mezitím někdo jinde smazal, proto se nic neuložilo. {advice}.", { advice })
   const exercises = groupExercises(theirs.exercises).map(({ name, entries }) => {
     const warmups = formatWarmups(entries, units)
-    return [name, formatSets(entries, units), warmups && `(rozcvička ${warmups})`].filter(Boolean).join(" ")
+    return [name, formatSets(entries, units), warmups && t("(rozcvička {warmups})", { warmups })].filter(Boolean).join(" ")
   })
   const version = [formatWorkoutDate(theirs.date), workoutTypeLabel(theirs.type), ...exercises, theirs.note].filter(Boolean).join(", ")
-  return `trénink se mezitím jinde změnil, proto se nic nepřepsalo. V účtu je: ${version}. ${advice}. Seznam už ukazuje verzi z účtu, změny udělej v ní.`
+  return t("trénink se mezitím jinde změnil, proto se nic nepřepsalo. V účtu je: {version}. {advice}. Seznam už ukazuje verzi z účtu, změny udělej v ní.", { version, advice })
 }
 
 // Puts the account's version of a workout into the loaded ones (null: it's not there).
@@ -246,6 +248,8 @@ function App() {
   // { userId, status: "loading" | "account" | "local", edits made before "account", save queue }.
   const musclesSyncRef = useRef(null)
 
+  // Every text on the screen is made while rendering, so another language draws everything below again (key).
+  const language = useLanguage()
   const [preferences, setPreferences] = useState(() => loadPreferences(browserStorage()))
   const isNarrow = useMediaQuery(NARROW_VIEWPORT)
   const layout = resolveLayout(preferences.layout, isNarrow)
@@ -402,7 +406,7 @@ function App() {
     try {
       await sendQueue(supabase, browserStorage(), queueUserId, { onRow: applyRow, onQueue: refreshQueue })
     } catch (err) {
-      if (!isNetworkError(err)) message = "Nepovedlo se odeslat trénink: " + (err?.message || "neznámá chyba")
+      if (!isNetworkError(err)) message = t("Nepovedlo se odeslat trénink: ") + (err?.message || t("neznámá chyba"))
     }
     // Another user has signed in and is sending theirs.
     if (syncingRef.current !== queueUserId) return
@@ -461,7 +465,7 @@ function App() {
         if (!cancelled) syncPending()
       } catch (err) {
         console.error("Chyba při načítání:", err)
-        if (!cancelled) setLoadError(isNetworkError(err) ? OFFLINE_LIST : "Nepovedlo se načíst tréninky: " + (err?.message || "neznámá chyba"))
+        if (!cancelled) setLoadError(isNetworkError(err) ? OFFLINE_LIST : t("Nepovedlo se načíst tréninky: ") + (err?.message || t("neznámá chyba")))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -487,7 +491,7 @@ function App() {
       })
       .catch((err) => {
         console.error("Chyba při načítání šablon:", err)
-        if (!cancelled) setTemplatesError(err?.message || "neznámá chyba")
+        if (!cancelled) setTemplatesError(err?.message || t("neznámá chyba"))
       })
     return () => {
       cancelled = true
@@ -548,7 +552,7 @@ function App() {
   const handleSaveTemplate = async (workout, name) => {
     const template = templateFromWorkout(workout, templateSaveName(templates, name))
     if (!template) {
-      throw new Error(hasWarmups(workout) ? "trénink má jen rozcvičovací série a ty do šablony nepatří." : "Trénink nemá žádné cviky.")
+      throw new Error(hasWarmups(workout) ? t("trénink má jen rozcvičovací série a ty do šablony nepatří.") : t("Trénink nemá žádné cviky."))
     }
     const saved = await saveTemplate(supabase, user.userId, template)
     setTemplates((prev) => withTemplate(prev, saved))
@@ -700,14 +704,14 @@ function App() {
     const storage = browserStorage()
     const keep = ({ tried = false, conflict } = {}) => {
       if (!from && !known.length && !conflict && !isQueued(storage, user.userId, id) && !hasWarmups(next)) {
-        if (!addPending(storage, user.userId, { id, ...next }, { unsent: !tried })) throw new Error(OFFLINE_FULL)
+        if (!addPending(storage, user.userId, { id, ...next }, { unsent: !tried })) throw new Error(t(OFFLINE_FULL))
       } else {
         const problem = queueChange(storage, user.userId, { id, from, next, known, tried, conflict })
         if (problem && conflict) {
           applyRow(id, conflict.theirs)
           throw new Error(unkeptConflictText(conflict.theirs, units))
         }
-        if (problem) throw new Error(QUEUE_ERRORS[problem])
+        if (problem) throw new Error(t(QUEUE_ERRORS[problem]))
       }
       refreshQueue()
       return false
@@ -782,7 +786,7 @@ function App() {
       console.error("Chyba při ukládání:", err)
       if (isOpen()) {
         setSaving(false)
-        setSaveError("Nepovedlo se uložit trénink: " + (id === null && isNetworkError(err) ? OFFLINE_FULL : err.message))
+        setSaveError(t("Nepovedlo se uložit trénink: ") + (id === null && isNetworkError(err) ? t(OFFLINE_FULL) : err.message))
       } else if (editingId !== null) {
         // Nobody would see the error, and an edit has no draft: the list shows it instead.
         queueChange(browserStorage(), user.userId, { id, from: editedVersion, next: version, tried: true })
@@ -798,7 +802,7 @@ function App() {
       closeForm()
     } else if (isOpen()) {
       setSaving(false)
-      setSaveNote(SAVE_AGAIN)
+      setSaveNote(t(SAVE_AGAIN))
       setEditingId(id)
       setEditedVersion(version)
       setView("editWorkout")
@@ -962,7 +966,7 @@ function App() {
   if (!user) {
     if (historyOf !== null) setHistoryOf(null) // not for whoever signs in next
     return (
-      <div className="app-shell" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
+      <div key={language} className="app-shell" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
         <Login onLogin={handleLogin} />
       </div>
     )
@@ -988,14 +992,14 @@ function App() {
   // While offline the load may take a while to give up, so say it straight away.
   const loadProblem = loadError || (loading && !online ? OFFLINE_LIST : "")
   const hasCopy = account.workouts.at !== null
-  const loadMessage = loadProblem && hasCopy ? copyText(account.workouts, loadProblem) : loadProblem
+  const loadMessage = loadProblem && hasCopy ? copyText(account.workouts, loadProblem) : t(loadProblem)
   const demo = isDemo()
   // Reloading loses the form and the rest timer, so not during a workout.
   const updateNote = appUpdate.ready && !workout.active && (
     <div className="alert load-error app-update" role="status">
-      <span>Je tu nová verze aplikace.</span>
+      <span>{t("Je tu nová verze aplikace.")}</span>
       <button className="btn btn-secondary btn-small" type="button" onClick={appUpdate.apply}>
-        Načíst novou verzi
+        {t("Načíst novou verzi")}
       </button>
     </div>
   )
@@ -1014,7 +1018,7 @@ function App() {
   // What needs a decision comes first whatever the filter, so it isn't lost on a later page.
   const attention = [...conflicts, ...refused]
   const listItems = [...attention, ...filterWorkouts(listed, filters).filter((w) => !attention.includes(w))]
-  const listCount = filtersActive ? `${filteredWorkouts.length} z ${workouts.length}` : `${workouts.length}`
+  const listCount = filtersActive ? t("{shown} z {all}", { shown: filteredWorkouts.length, all: workouts.length }) : `${workouts.length}`
 
   const statsSummary = (
     <StatsSummary
@@ -1028,10 +1032,10 @@ function App() {
   )
 
   const emptyText = loadMessage && !hasCopy
-    ? "Tréninky se nenačetly."
+    ? t("Tréninky se nenačetly.")
     : filtersActive
-      ? "Filtru neodpovídá žádný trénink."
-      : "Zatím žádné tréninky. Přidej první!"
+      ? t("Filtru neodpovídá žádný trénink.")
+      : t("Zatím žádné tréninky. Přidej první!")
 
   const workoutList = (
     <>
@@ -1044,7 +1048,7 @@ function App() {
             onClick={() => setLoadAttempt((n) => n + 1)}
             disabled={loading}
           >
-            Zkusit znovu
+            {t("Zkusit znovu")}
           </button>
         </div>
       )}
@@ -1053,7 +1057,7 @@ function App() {
           <span>{queueText}</span>
           {conflicts.length < queued.length && (
             <button className="btn btn-secondary btn-small" type="button" onClick={syncPending} disabled={pendingSync.busy}>
-              {pendingSync.busy ? "Odesílám…" : waiting.length > 0 ? "Odeslat teď" : "Odeslat znovu"}
+              {pendingSync.busy ? t("Odesílám…") : waiting.length > 0 ? t("Odeslat teď") : t("Odeslat znovu")}
             </button>
           )}
         </div>
@@ -1183,14 +1187,14 @@ function App() {
   if (layout === "mobile") {
     const current = MOBILE_NAV.find((n) => n.page === page) ?? MOBILE_NAV[0]
     return (
-      <div className="app-shell" data-layout="mobile" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
+      <div key={language} className="app-shell" data-layout="mobile" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
         <header className="m-appbar">
           <span className="brand-mark" aria-hidden="true">
             <Icon name="brand" size={18} />
           </span>
-          <h1 className="m-title">{current.label}</h1>
+          <h1 className="m-title">{t(current.label)}</h1>
           {!dialogOpen && current.page !== "overview" && <RestTimer timer={restTimer} compact />}
-          {loading && <span className="loading-dot" role="status" aria-label="Načítám tréninky" />}
+          {loading && <span className="loading-dot" role="status" aria-label={t("Načítám tréninky")} />}
         </header>
 
         <main className="m-main">
@@ -1201,7 +1205,7 @@ function App() {
             <>
               {attention.length > 0 && (
                 <div className="alert load-error app-update" role="status">
-                  <span>{conflicts.length > 0 ? conflictsText(conflicts.length) : "Server něco odmítl uložit."}</span>
+                  <span>{conflicts.length > 0 ? conflictsText(conflicts.length) : t("Server něco odmítl uložit.")}</span>
                   <button
                     className="btn btn-secondary btn-small"
                     type="button"
@@ -1210,7 +1214,7 @@ function App() {
                       setPage("workouts")
                     }}
                   >
-                    Ukázat
+                    {t("Ukázat")}
                   </button>
                 </div>
               )}
@@ -1239,10 +1243,10 @@ function App() {
 
           {current.page === "workouts" && (
             <>
-              <div className="segmented m-view-switch" role="radiogroup" aria-label="Zobrazit">
+              <div className="segmented m-view-switch" role="radiogroup" aria-label={t("Zobrazit")}>
                 {[
-                  { value: "list", label: "Seznam" },
-                  { value: "progress", label: "Pokrok" },
+                  { value: "list", label: t("Seznam") },
+                  { value: "progress", label: t("Pokrok") },
                 ].map((opt) => (
                   <label key={opt.value} className="segmented-option">
                     <input
@@ -1263,15 +1267,15 @@ function App() {
             <>
               {statsSummary}
               <section className="card card-featured">
-                <h2 className="card-title">Vývoj odhadu 1RM</h2>
+                <h2 className="card-title">{t("Vývoj odhadu 1RM")}</h2>
                 {chart}
               </section>
               <section className="card">
-                <h2 className="card-title">Série na partie</h2>
+                <h2 className="card-title">{t("Série na partie")}</h2>
                 {muscles}
               </section>
               <section className="card">
-                <h2 className="card-title">Osobní rekordy</h2>
+                <h2 className="card-title">{t("Osobní rekordy")}</h2>
                 {recordsTable}
               </section>
             </>
@@ -1281,20 +1285,20 @@ function App() {
             <>
               <details className="card filters-card" open={filtersActive}>
                 <summary className="card-title">
-                  <Icon name="filter" size={18} /> Filtry
-                  {filtersActive && <span className="badge">aktivní</span>}
+                  <Icon name="filter" size={18} /> {t("Filtry")}
+                  {filtersActive && <span className="badge">{t("aktivní")}</span>}
                 </summary>
                 <WorkoutFilters filters={filters} onChange={setFilters} />
               </details>
-              <p className="muted small list-count">Tréninků: {listCount}</p>
+              <p className="muted small list-count">{t("Tréninků: {listCount}", { listCount })}</p>
               {workoutList}
             </>
           )}
 
           {current.page === "plan" && (
             <section className="card">
-              <h2 className="card-title">Týdenní plán</h2>
-              <p className="muted small">Klepnutím na den zobrazíš tréninky daného typu.</p>
+              <h2 className="card-title">{t("Týdenní plán")}</h2>
+              <p className="muted small">{t("Klepnutím na den zobrazíš tréninky daného typu.")}</p>
               {plan}
             </section>
           )}
@@ -1302,11 +1306,11 @@ function App() {
           {current.page === "settings" && settings}
         </main>
 
-        <nav className="m-tabbar" aria-label="Hlavní navigace">
+        <nav className="m-tabbar" aria-label={t("Hlavní navigace")}>
           {MOBILE_NAV.slice(0, 2).map((n) => (
             <TabButton key={n.page} item={n} active={page === n.page} onSelect={setPage} />
           ))}
-          <button type="button" className="m-fab" onClick={handleNewWorkout} aria-label="Nový trénink">
+          <button type="button" className="m-fab" onClick={handleNewWorkout} aria-label={t("Nový trénink")}>
             <Icon name="plus" size={26} />
           </button>
           {MOBILE_NAV.slice(2).map((n) => (
@@ -1323,7 +1327,7 @@ function App() {
   // --- DESKTOP LAYOUT: everything important on one dashboard ---
   const desktopPage = page === "settings" ? "settings" : "overview"
   return (
-    <div className="app-shell" data-layout="desktop" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
+    <div key={language} className="app-shell" data-layout="desktop" data-accent={preferences.accent} data-font={preferences.font} data-density={preferences.density}>
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
@@ -1332,7 +1336,7 @@ function App() {
           <span className="brand-name">Fitness tracker</span>
         </div>
 
-        <nav className="topnav" aria-label="Hlavní navigace">
+        <nav className="topnav" aria-label={t("Hlavní navigace")}>
           {DESKTOP_NAV.map((n) => (
             <button
               key={n.page}
@@ -1342,7 +1346,7 @@ function App() {
               onClick={() => setPage(n.page)}
             >
               <Icon name={n.icon} size={18} />
-              {n.label}
+              {t(n.label)}
             </button>
           ))}
         </nav>
@@ -1352,7 +1356,7 @@ function App() {
           {!dialogOpen && <RestTimer timer={restTimer} defaultSeconds={restSeconds ?? DEFAULT_REST_SECONDS} />}
           <button type="button" className="btn btn-primary" onClick={handleNewWorkout}>
             <Icon name="plus" size={18} />
-            Nový trénink
+            {t("Nový trénink")}
           </button>
         </div>
       </header>
@@ -1374,9 +1378,9 @@ function App() {
             <section className="card panel" aria-labelledby="workouts-title">
               <div className="card-head">
                 <h2 id="workouts-title" className="card-title">
-                  Tréninky <span className="count">{listCount}</span>
+                  {t("Tréninky")} <span className="count">{listCount}</span>
                 </h2>
-                {loading && <span className="muted small">Načítám…</span>}
+                {loading && <span className="muted small">{t("Načítám…")}</span>}
               </div>
               <WorkoutFilters filters={filters} onChange={setFilters} />
               {workoutList}
@@ -1385,17 +1389,17 @@ function App() {
             <div className="dashboard-side">
               <section className="card card-featured" aria-labelledby="chart-title">
                 <h2 id="chart-title" className="card-title">
-                  Vývoj odhadu 1RM
+                  {t("Vývoj odhadu 1RM")}
                 </h2>
                 {chart}
               </section>
 
               <section className="card panel">
-                <div className="tabs" role="tablist" aria-label="Plán, partie a rekordy">
+                <div className="tabs" role="tablist" aria-label={t("Plán, partie a rekordy")}>
                   {[
-                    { id: "plan", label: "Týdenní plán" },
-                    { id: "muscles", label: "Partie" },
-                    { id: "records", label: "Osobní rekordy" },
+                    { id: "plan", label: t("Týdenní plán") },
+                    { id: "muscles", label: t("Partie") },
+                    { id: "records", label: t("Osobní rekordy") },
                   ].map((t) => (
                     <button
                       key={t.id}
@@ -1439,7 +1443,7 @@ function TabButton({ item, active, onSelect }) {
       onClick={() => onSelect(item.page)}
     >
       <Icon name={item.icon} size={22} />
-      <span>{item.label}</span>
+      <span>{t(item.label)}</span>
     </button>
   )
 }

@@ -2658,6 +2658,13 @@ textarea.input {
   gap: var(--space-3);
 }
 
+.auth-language {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .auth-demo {
   display: flex;
   flex-direction: column;

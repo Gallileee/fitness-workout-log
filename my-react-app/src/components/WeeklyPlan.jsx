@@ -1,21 +1,22 @@
 // src/components/WeeklyPlan.jsx
 import { WORKOUT_TYPES } from "../lib/workoutTypes"
+import { msg, t } from "../lib/i18n.js"
 
-const OPTIONS = [{ value: "off", label: "Volno" }, ...WORKOUT_TYPES]
+const OPTIONS = [{ value: "off", label: msg("Volno") }, ...WORKOUT_TYPES]
 
 function statusText({ state, message }, fromCopy) {
   switch (state) {
     case "loading":
-      return "Načítám plán…"
+      return t("Načítám plán…")
     case "saving":
-      return "Ukládám…"
+      return t("Ukládám…")
     case "saved":
-      return "Plán uložen."
+      return t("Plán uložen.")
     case "error":
-      return `Plán se nepovedlo uložit (${message}). Změny platí jen do obnovení stránky.`
+      return t("Plán se nepovedlo uložit ({message}). Změny platí jen do obnovení stránky.", { message })
     case "load-error":
-      if (fromCopy) return `Plán se nepovedlo načíst z účtu (${message}). Vidíš ten uložený v zařízení, měnit ho půjde po načtení.`
-      return `Uložený plán se nepovedlo načíst (${message}). Zobrazuji výchozí plán, měnit ho půjde po načtení.`
+      if (fromCopy) return t("Plán se nepovedlo načíst z účtu ({message}). Vidíš ten uložený v zařízení, měnit ho půjde po načtení.", { message })
+      return t("Uložený plán se nepovedlo načíst ({message}). Zobrazuji výchozí plán, měnit ho půjde po načtení.", { message })
     default:
       return ""
   }
@@ -45,21 +46,21 @@ function WeeklyPlan({ plan, onChange, onDayClick, activeType, status = { state: 
                 type="button"
                 className="plan-day-button"
                 onClick={() => onDayClick(index, day)}
-                title={isOff ? "Zrušit filtr typu" : `Zobrazit tréninky typu ${day.type}`}
+                title={isOff ? t("Zrušit filtr typu") : t("Zobrazit tréninky typu {type}", { type: day.type })}
               >
-                {day.day}
+                {t(day.day)}
               </button>
               <select
                 className="input input-select plan-select"
                 value={day.type}
-                aria-label={`Plán na ${day.day}`}
+                aria-label={t("Plán na {day}", { day: t(day.day) })}
                 // After a failed load this is the default plan or an old copy, and saving it would replace the real one.
                 disabled={status.state === "loading" || status.state === "load-error"}
                 onChange={(e) => handleTypeChange(index, e.target.value)}
               >
                 {OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {t(opt.label)}
                   </option>
                 ))}
               </select>

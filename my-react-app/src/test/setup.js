@@ -17,6 +17,9 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 }
 
+// jsdom asks for English; the tests read the Czech texts.
+Object.defineProperty(navigator, "languages", { configurable: true, get: () => ["cs-CZ"] })
+
 // Unmount rendered components and clear storage, so tests can't affect each other.
 afterEach(() => {
   cleanup()

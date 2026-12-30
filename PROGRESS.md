@@ -1,5 +1,15 @@
 # Progress log
 
+## 2026-12-30 (54th run): English next to Czech
+
+A visitor from abroad couldn't read the live demo. Plan and the decision about keys: `docs/plans/2026-12-30-english-interface.md`.
+
+- **A new text**: write it in Czech inside `t("…")` (`plural` with a number, `msg` in a constant, `rich` with elements in it) and add the English to
+  `lib/english.js`. `src/i18n.test.js` says what is missing. Don't put a sentence together from pieces: English has another order.
+- The language is in `fitness.language`, not in the preferences: an older release open in another tab would drop a preference it doesn't know.
+- The demo's notes are written once, when it opens, so they stay in the language it was opened in.
+- Dates and numbers come from `lib/format.js`; nothing else names a locale.
+
 ## 2026-12-30 (53rd run): saying when a lift is stuck
 
 *Návrh* asked for more forever, and after a lighter workout it went on from the lighter weight. Plan and the exact rule: `docs/plans/2026-12-30-stalled-lifts.md`.

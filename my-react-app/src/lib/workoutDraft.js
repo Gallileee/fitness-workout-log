@@ -6,6 +6,9 @@
 import { groupExercises, setCount } from "./setLog"
 import { isWarmup, setFields, setsIn } from "./warmups"
 import { WORKOUT_TYPES } from "./workoutTypes"
+import { toIsoDate } from "./adherence"
+import { formatShortDate } from "./format"
+import { getLanguage, t } from "./i18n.js"
 
 // Entries of equal sets: an exercise whose sets all differ takes one for each.
 export const MAX_DRAFT_EXERCISES = 200
@@ -117,6 +120,7 @@ export function clearDraft(storage, userId) {
 
 // "13. 12. ve 14:05" (Czech "ve" before 2–4, 12–14 and 20–23 hours: "ve 14:05", "v 9:30").
 export function dayTimeText(at) {
+  if (getLanguage() === "en") return `${formatShortDate(toIsoDate(at))} at ${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")}`
   const h = at.getHours()
   const prep = [2, 3, 4, 12, 13, 14, 20, 21, 22, 23].includes(h) ? "ve" : "v"
   return `${at.getDate()}. ${at.getMonth() + 1}. ${prep} ${h}:${String(at.getMinutes()).padStart(2, "0")}`
@@ -125,6 +129,6 @@ export function dayTimeText(at) {
 // "Neuložený trénink z 13. 12. ve 14:05 je zpátky."
 export function draftRestoredText(savedAt) {
   const at = savedAt ? new Date(savedAt) : null
-  if (!at || Number.isNaN(at.getTime())) return "Neuložený trénink je zpátky."
-  return `Neuložený trénink z ${dayTimeText(at)} je zpátky.`
+  if (!at || Number.isNaN(at.getTime())) return t("Neuložený trénink je zpátky.")
+  return t("Neuložený trénink z {when} je zpátky.", { when: dayTimeText(at) })
 }

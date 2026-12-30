@@ -11,17 +11,18 @@ import { queueMark } from "../lib/pendingChanges"
 import ExerciseName from "./ExerciseName"
 import ExerciseSets from "./ExerciseSets"
 import RecordMark from "./RecordMark"
+import { t } from "../lib/i18n.js"
 
 function TodayCard({ today, workouts, records, units, onEdit, onStart, onOpenExercise }) {
-  const planned = today.type === "off" ? "Volno" : workoutTypeLabel(today.type)
+  const planned = today.type === "off" ? t("Volno") : workoutTypeLabel(today.type)
 
   return (
     <section className="card today-card" aria-labelledby="today-title">
       <div className="card-head">
         <h2 id="today-title" className="card-title">
-          Dnes
+          {t("Dnes")}
         </h2>
-        <span className={`pill pill-${today.type === "off" ? "other" : today.type}`}>Plán: {planned}</span>
+        <span className={`pill pill-${today.type === "off" ? "other" : today.type}`}>{t("Plán: {planned}", { planned })}</span>
       </div>
 
       {workouts.length === 0 ? (
@@ -43,7 +44,7 @@ function TodayCard({ today, workouts, records, units, onEdit, onStart, onOpenExe
             {queueMark(w) && <span className="workout-pending">{queueMark(w)}</span>}
             {!w.conflict && (
               <button type="button" className="btn btn-ghost btn-small" onClick={() => onEdit(w.id)}>
-                Upravit
+                {t("Upravit")}
               </button>
             )}
           </div>
@@ -57,9 +58,9 @@ function TodayStart({ today, planned, onStart, onOpenExercise }) {
   if (today.type === "off") {
     return (
       <>
-        <p className="muted today-text">Dnes je v plánu volno.</p>
+        <p className="muted today-text">{t("Dnes je v plánu volno.")}</p>
         <button type="button" className="btn btn-secondary today-start" onClick={onStart}>
-          Zapsat trénink
+          {t("Zapsat trénink")}
         </button>
       </>
     )
@@ -70,7 +71,7 @@ function TodayStart({ today, planned, onStart, onOpenExercise }) {
     <>
       {names.length > 0 ? (
         <div className="today-last">
-          <div className="today-last-label">Minule ({formatWorkoutDate(today.sourceDate)})</div>
+          <div className="today-last-label">{t("Minule ({date})", { date: formatWorkoutDate(today.sourceDate) })}</div>
           <ul className="today-last-list">
             {names.map((name) => (
               <li key={name}>
@@ -80,10 +81,10 @@ function TodayStart({ today, planned, onStart, onOpenExercise }) {
           </ul>
         </div>
       ) : (
-        <p className="muted today-text">Zatím žádný předchozí trénink tohoto typu.</p>
+        <p className="muted today-text">{t("Zatím žádný předchozí trénink tohoto typu.")}</p>
       )}
       <button type="button" className="btn btn-primary today-start" onClick={onStart}>
-        Začít {planned}
+        {t("Začít {planned}", { planned })}
       </button>
     </>
   )

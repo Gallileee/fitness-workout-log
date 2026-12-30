@@ -4,7 +4,7 @@ A web app for logging gym workouts (push / pull / legs and more): record exercis
 
 It exists because most workout apps are either paid or bloated. This one does the few things I need: fast logging, a weekly PPL plan, and numbers that show progress.
 
-**[Try it with sample data](https://fitness-workout-log.vercel.app/?demo)**, no account needed. The interface is in Czech.
+**[Try it with sample data](https://fitness-workout-log.vercel.app/?demo&lang=en)**, no account needed. The interface is in English and Czech; this README calls things by their Czech names, and [`english.js`](my-react-app/src/lib/english.js) has both.
 
 ![The dashboard of the demo: workouts, the 1RM chart and the weekly plan](docs/screenshots/demo-1440.png)
 
@@ -72,6 +72,7 @@ It exists because most workout apps are either paid or bloated. This one does th
 - **Import from Strong and Hevy**: the same *Nahrát CSV* recognises a CSV exported from [Strong](https://www.strong.app/) or [Hevy](https://www.hevyapp.com/) by its columns. Their one row per set becomes this app's sets × reps × weight: consecutive sets of an exercise with the same reps and weight are one entry (*2×6 · 80 kg*, then *1×5 · 80 kg*), so the volume stays exact. Warm-up sets come in as warm-ups. Sets without reps (cardio, planks), Strong's rest timer rows and assisted sets (negative weight) are left out, and the preview says how many (*Vynechá se: 1 série bez opakování (kardio, výdrž)*). The workout type is guessed from the workout's name (*Push Day* → Push, *Nohy* → Legs; anything else is Other with the name in the note). Strong's file doesn't say its weight unit, so its preview asks (kg / lb, starting from the unit in Settings); Hevy's column names it. Pounds are converted to kg
 - **Exercise names on import**: names the app doesn't know (neither in your workouts nor in its built-in list) are listed in the preview, each with a select: keep it as a new exercise, or save it under one of your or the built-in names, so it continues that exercise's history, *Minule*, overload suggestion, records and 1RM chart. Where exactly one known name clearly fits, it is filled in: word order, brackets, hyphens, plurals and abbreviations don't matter (*Barbell Bench Press*, *Chest Dip*, *Pull Up*, *Squat (Barbell)* → *Bench Press (Barbell)*, *Dips (Chest)*, *Pull-up*, *Squat (Barbell Back)*), and a name without equipment matches one with it, but different equipment or extra words (a grip, *Straight Bar*) never do. Your own spelling wins over the built-in one. The choices, *Nový cvik* included, are remembered (in the browser, like the other settings) after a successful import and fill in the next preview before any guess, so importing a newer export of the same app needs no clicks; a remembered name that no longer exists is guessed again. *Zapomenout* under the import button clears them
 - **Demo without an account** ([`/?demo`](https://fitness-workout-log.vercel.app/?demo), also from the sign-in page): the real app with half a year of made-up training. It keeps everything in memory, so it sends nothing to Supabase and leaves the browser's own settings and unsent workouts alone
+- **English and Czech**: the browser's language to start with, then the choice on the sign-in page or in Settings. `?lang=en` in a link opens it in English. Dates, numbers, plurals and what a screen reader says change too; the English texts are downloaded only by those who use them
 - **Demo mode for development** (`npm run demo`): the app with eight weeks of samples and no Supabase project
 
 ## Layout
@@ -172,6 +173,7 @@ npm test        # server tests: static files, SPA fallback, removed API returns 
 ```
 
 What the frontend tests cover:
+- `src/i18n.test.js`: reads the source as a syntax tree and fails on a text that doesn't go through the translations, or has none.
 - `src/lib/*.test.js`: the pure logic (statistics, dates, units, weekly plan, plan history, adherence, the save queue).
 - `src/lib/workoutSync.test.js`: sending offline changes to the demo client as the server: conflicts, lost answers, edits made while the last one is on its way, two tabs, signing out in the middle.
 - `src/serviceWorker.test.js`: the real service worker on a fake cache and network: opening offline, updates, half-finished deploys, and what it must leave alone.
@@ -183,6 +185,7 @@ What the frontend tests cover:
 The browser tests (`my-react-app/e2e`, Playwright) run on the production build and its demo, in Chromium as a desktop and in WebKit, the engine of Safari, as an iPhone:
 - `everyPage.spec.js`: every page and dialog has no WCAG 2.1 A or AA violation that axe can find, and is never wider than the screen.
 - `exerciseHistory.spec.js`: Escape, the focus and two dialogs over each other, which are the browser's work.
+- `english.spec.js`: every page in English with nothing Czech left on it, and switching the language with a rest running.
 - `demo.spec.js`: from the sign-in page to the demo and back, a record from the form to the exercise's history, nothing sent to another address, `localStorage` untouched.
 
 `src/test/setup.js` adds stand-ins for browser APIs that jsdom lacks (`matchMedia`, `ResizeObserver`) and cleans up after each test.
@@ -255,7 +258,7 @@ cd .. && npm audit
 - Keep screen on needs Chrome/Edge 84+, Safari 16.4+ or Firefox 126+ over https (or localhost). On iOS before 18.4 it doesn't work in an app added to the Home Screen. Embedded browsers may refuse it, which the hint then shows.
 - The plate calculator assumes a pair of every enabled plate is always free, and guesses the loading from the exercise name. An exercise the name doesn't mark as plate-loaded (e.g. a custom *Chest Press*) has no calculator and no picker; naming it *... (Plate Loaded)* turns it on. The sled's own weight is never counted for machines.
 - The rest notification relies on the page still running: a phone that freezes the browser in the background (locked screen, battery saver) shows it when it wakes the page, which can be late. On iPhone, notifications only work in the app added to the Home Screen (iOS 16.4+). Embedded browsers may block them; the Settings hint then says so.
-- The UI text is Czech only. The workout types stay English (*Push*, *Pull*, *Legs*, …) next to Czech *Volno*: they are gym jargon, and the owner decided to keep them (2026-11-24).
+- The workout types stay English (*Push*, *Pull*, *Legs*, …) in Czech too: they are gym jargon, and the owner decided to keep them (2026-11-24). The installed app's description is in Czech, and messages from Supabase (a wrong password) are in English in both languages.
 - The muscle map is a fixed, simplified one (ten groups; traps count as back, adductors and forearms aren't tracked) and the name rules are English. A custom name the rules don't know is listed as *Nezapočítáno* rather than guessed, and can be given one muscle by hand (not a main and a helping one). Only this week's unknown names are offered: a name logged only last week stays uncounted there until it is logged again. Once a device has loaded the choices from the account, choices made there while the account can't be reached are saved to it when the connection comes back, but are replaced by the account's if the app is closed before that; the one-time upload is per device, so on a browser shared by two people, the earlier choices go to whoever signs in first.
 - The unsaved workout is kept only in the browser it was typed in (`localStorage`, per user, up to 50 exercises), so it doesn't move to another device. It stays after sign-out, so a session that expires mid-workout doesn't lose it; on a shared computer it can be read in the browser's storage until it is saved or thrown away.
 - The queue holds up to 20 new workouts and changes to 50 saved ones, in the browser they were made in; when it is full, the form stays open. It stays there after signing out and is sent when the same user signs in again, so on a shared computer it can be read in the browser's storage until then. After opening the app offline without a copy of the history (see below), only workouts with a waiting change are listed, so only those can be edited.

@@ -23,6 +23,7 @@
 import { fromDisplayWeight } from "./preferences.js"
 import { setFields } from "./warmups.js"
 import { parseLocalDate } from "./stats.js"
+import { t } from "./i18n.js"
 
 const COLUMNS = {
   strong: {
@@ -137,11 +138,11 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
     const name = get(fields, "exercise").trim()
     const date = parseWorkoutDate(rawDate)
     if (!date) {
-      errors.push({ line, message: `datum tréninku „${rawDate}“ neumím přečíst.` })
+      errors.push({ line, message: t("datum tréninku „{rawDate}“ neumím přečíst.", { rawDate }) })
       continue
     }
     if (!name) {
-      errors.push({ line, message: "chybí název cviku." })
+      errors.push({ line, message: t("chybí název cviku.") })
       continue
     }
 
@@ -157,11 +158,11 @@ export function foreignToWorkouts(rows, format, { weightUnit = "kg" } = {}) {
       else weight = kg !== 0 || col.weightLbs < 0 ? Math.round(kg * 100) / 100 : fromDisplayWeight(lb, "imperial")
     }
     if (reps === null || (reps !== 0 && !Number.isInteger(reps))) {
-      errors.push({ line, message: `opakování musí být celé číslo (je „${get(fields, "reps").trim()}“).` })
+      errors.push({ line, message: t("opakování musí být celé číslo (je „{value}“).", { value: get(fields, "reps").trim() }) })
       continue
     }
     if (weight === null) {
-      errors.push({ line, message: "váha musí být číslo." })
+      errors.push({ line, message: t("váha musí být číslo.") })
       continue
     }
 

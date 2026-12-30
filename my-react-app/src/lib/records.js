@@ -4,6 +4,7 @@
 // Pure functions, tested with Vitest.
 import { isWarmup } from "./warmups.js"
 import { estimateOneRepMax, parseLocalDate } from "./stats.js"
+import { t } from "./i18n.js"
 
 // The form shows weights rounded to 0.1 kg or lb, so last time's 61.25 kg is saved again as 61.3 kg.
 // Weights this close (kg) are the same one, and only more repetitions with it can be a record.
@@ -95,4 +96,4 @@ export const groupRecord = (kinds, group) => topRecord(group.entries.map((_, i) 
 
 export const topRecord = (held) => (held.includes("weight") ? "weight" : held.find(Boolean))
 
-export const recordLabel = (kind) => (kind === "weight" ? "Rekord" : "Rekord 1RM")
+export const recordLabel = (kind) => (kind === "weight" ? t("Rekord") : t("Rekord 1RM"))

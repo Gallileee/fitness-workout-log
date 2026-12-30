@@ -3,11 +3,12 @@
 // stays in place from set to set, and one to take the last set back.
 // Both use aria-disabled instead of disabled or disappearing, so the focus isn't lost.
 import Icon from "./Icon"
+import { t } from "../lib/i18n.js"
 
 // next: the name of the set to do now, "Série 2" or "Rozcvička 1".
 function SetTracker({ name, sets, done, next, onChange }) {
   const finished = done >= sets
-  const label = finished ? "Všechny série hotové" : `${next} hotová`
+  const label = finished ? t("Všechny série hotové") : t("{next} hotová", { next })
 
   return (
     <div className="set-tracker">
@@ -27,7 +28,7 @@ function SetTracker({ name, sets, done, next, onChange }) {
       <button
         type="button"
         className="icon-btn"
-        aria-label={`Vrátit sérii, ${name}`}
+        aria-label={t("Vrátit sérii, {name}", { name })}
         aria-disabled={done === 0 || undefined}
         onClick={() => done > 0 && onChange(done - 1)}
       >
