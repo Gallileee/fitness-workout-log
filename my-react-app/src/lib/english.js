@@ -138,6 +138,22 @@ export default {
   "Při současném tempu nejdřív {from}, spíš později: pokrok časem zpomaluje.": "At the current pace {from} at the earliest, and more likely later: progress slows down over time.",
   "Odhad 1RM je teď kolem {level}, na cíl je potřeba asi {needed}.": "The estimated 1RM is about {level} now, and the goal needs about {needed}.",
 
+  // Renaming an exercise
+  "Přejmenovat cvik": "Rename the exercise",
+  "Nový název cviku": "New name of the exercise",
+  "Přejmenovat": "Rename",
+  "Spojit cviky": "Join the exercises",
+  "Napiš jiný název. Název jiného cviku je spojí do jednoho.": "Type another name. The name of another exercise joins them into one.",
+  "Změní se {n} trénink, šablony i nastavení cviku.": ["This changes {n} workout, the templates and what is set for the exercise.", "This changes {n} workouts, the templates and what is set for the exercise."],
+  "Spojí se s cvikem {name} ({workouts}). Nejde to vrátit.": "It becomes one with {name} ({workouts}). This can't be undone.",
+  "Přejmenovávám {done} z {all}…": "Renaming {done} of {all}…",
+  "Hotovo, přejmenováno: {workouts}.": "Done, renamed in {workouts}.",
+  "Přejmenováno {done} z {all}, pak to selhalo: {reason}. Zkus to znovu, naváže se.": "Renamed {done} of {all}, then it failed: {reason}. Try again to do the rest.",
+  "Přejmenovat se nepovedlo: {reason}": "The exercise couldn't be renamed: {reason}",
+  "není připojení": "there is no connection",
+  "nejdřív se musí odeslat tréninky, které čekají": "the workouts that are waiting have to be sent first",
+  "připojení vypadlo nebo se trénink mezitím změnil": "the connection was lost, or the workout was changed meanwhile",
+
   // Installing
   "Měj aplikaci na ploše": "Put the app on your home screen",
   "Otevře se jedním klepnutím, na celou obrazovku a i bez signálu.": "It opens with one tap, on the whole screen and without a signal too.",

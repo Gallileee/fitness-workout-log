@@ -110,6 +110,46 @@ test('two people on one phone never see or send each other\'s workouts', async (
   await expect.poll(() => server.rows.workouts.find((w) => w.note === 'můj čekající')?.user_id).toBe(ME.id)
 })
 
+test('an exercise renamed into another one: every workout, in order, and an interruption is finished by trying again', async ({ page, context }) => {
+  const press = (name, n) => workout({ date: `2026-12-${String(n).padStart(2, '0')}`, exercises: [{ id: n, name, sets: 3, reps: 5, weight: 60 + n }] })
+  let left = Infinity
+  const server = await playServer(context, {
+    rows: { workouts: [...[1, 3, 5, 7].map((n) => press('Benchpres', n)), ...[2, 4].map((n) => press('Bench Press (Barbell)', n)), workout({ user_id: OTHER.id, exercises: [{ id: 1, name: 'Benchpres', sets: 1, reps: 1, weight: 1 }] })] },
+    before: (request) => {
+      if (request.method() === 'PATCH' && left-- <= 0) return 'lost'
+    },
+  })
+  await page.goto('/')
+  await signIn(page)
+  await showList(page)
+  await page.getByRole('button', { name: 'Benchpres' }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Přejmenovat cvik' }).click()
+  const field = page.getByLabel('Nový název cviku')
+  await expect(field).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Zrušit', exact: true })).toBeInViewport()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Přejmenovat cvik' }).click()
+  await field.fill('Bench Press (Barbell)')
+  await expect(page.getByText('Spojí se s cvikem Bench Press (Barbell) (2 tréninky).')).toBeVisible()
+
+  left = 2
+  await page.getByRole('button', { name: 'Spojit cviky' }).click()
+  await expect(page.getByRole('alert')).toContainText('Přejmenováno 2 z 4')
+  // The third one waits, as any change without an answer; nothing is lost and nothing goes on by itself.
+  left = Infinity
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  const names = () => server.rows.workouts.filter((w) => w.user_id === ME.id).map((w) => w.exercises[0].name)
+  await expect.poll(() => names().filter((name) => name === 'Benchpres').length).toBe(1)
+  await page.getByRole('button', { name: 'Spojit cviky' }).click()
+  await expect(page.getByRole('dialog', { name: 'Bench Press (Barbell)' })).toBeVisible()
+  await expect(page.getByText('Hotovo, přejmenováno: 1 trénink.')).toBeVisible()
+  await expect(page.getByRole('dialog').getByText(/^6 tréninků, první/)).toBeVisible()
+  expect(new Set(names())).toEqual(new Set(['Bench Press (Barbell)']))
+  expect(server.rows.workouts.map((w) => w.exercises[0].weight).sort((a, b) => a - b)).toEqual([1, 61, 62, 63, 64, 65, 67])
+  expect(server.rows.workouts.find((w) => w.user_id === OTHER.id).exercises[0].name).toBe('Benchpres')
+})
+
 test('what someone types stays text everywhere', async ({ page, context }) => {
   const evil = '<img src=x onerror="window.gotIn=1"><b>x</b>'
   await playServer(context, { rows: { workouts: [workout({ note: evil, exercises: [{ id: 1, name: evil, sets: 3, reps: 5, weight: 100 }] })] } })

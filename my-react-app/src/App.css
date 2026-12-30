@@ -2127,6 +2127,13 @@ button.calendar-day[aria-pressed="true"] {
   gap: var(--space-3);
 }
 
+.rename-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
 .goal-remove {
   margin-left: auto;
 }
