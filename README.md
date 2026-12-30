@@ -191,7 +191,7 @@ The browser tests (`my-react-app/e2e`, Playwright) run on the production build a
 - `exerciseHistory.spec.js`: Escape, the focus and two dialogs over each other, which are the browser's work.
 - `english.spec.js`: every page in English with nothing Czech left on it, and switching the language with a rest running.
 - `security.spec.js`: a script, an image and a request put into the page by someone else are stopped by its Content Security Policy. Every other test runs under it too, and fails on anything it stops.
-- `twoTabs.spec.js`: the app with an account, against a server played by the test: a workout that two tabs send at once and one of them deletes stays deleted.
+- `account.spec.js`, `twoTabs.spec.js`: the app with an account, against a server played by the tests (`account.js`), which shows everybody only their own rows: signing in and out, a workout logged with no signal, a workout changed on two devices, two people on one phone, two tabs, the installed app opened offline, HTML typed as a name.
 - `demo.spec.js`: from the sign-in page to the demo and back, exactly the files each start needs, a record from the form to the exercise's history, nothing sent to another address, `localStorage` untouched.
 
 `src/test/setup.js` adds stand-ins for browser APIs that jsdom lacks (`matchMedia`, `ResizeObserver`) and cleans up after each test.
