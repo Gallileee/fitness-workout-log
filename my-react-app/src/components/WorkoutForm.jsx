@@ -32,6 +32,7 @@ import { beats, bestLifts, groupRecord, standingRecords } from "../lib/records"
 import { estimateOneRepMax, parseLocalDate } from "../lib/stats"
 import { reserveLabel, reserveOf, reserveText, rpeOf } from "../lib/effort"
 import { exerciseSessions } from "../lib/exerciseHistory"
+import { exerciseNotes } from "../lib/exerciseNotes"
 import { goalFor, goalText, isReached, reaches } from "../lib/goals"
 import { liftProgress, lighterWorkout } from "../lib/stall"
 import RecordMark from "./RecordMark"
@@ -87,6 +88,7 @@ function exerciseError({ name, sets, reps, weight, unit }) {
 // history: the user's other workouts, for the "Minule" (last time) hint and prefill.
 // onOpenExercise(name): shows everything about the chosen exercise (*Historie*).
 // goals: loadGoals() in lib/goals.js; the one of the chosen exercise is shown until it is reached.
+// notes: exerciseNotes.load(): the note is shown at its exercise, and its rest starts after its sets.
 // repRange: "6-10" etc., for the progressive overload suggestion.
 // exerciseRepRanges: per-exercise ranges ({ "lateral raise": "12-15" }) that replace repRange for that exercise;
 // onRepRangeChange(name, range) saves one ("" = follow repRange again). Without it there is no picker.
@@ -120,6 +122,7 @@ function WorkoutForm({
   history = [],
   onOpenExercise,
   goals,
+  notes,
   repRange = "6-10",
   exerciseRepRanges = {},
   onRepRangeChange,
@@ -224,6 +227,7 @@ function WorkoutForm({
   // Unless the lift is stuck, or the last workout was a lighter one.
   const sessions = useMemo(() => exerciseSessions(history.filter((w) => !date || w.date <= date), currentName), [history, date, currentName])
   const progress = useMemo(() => liftProgress(sessions, { on: parseLocalDate(date) }), [sessions, date])
+  const cue = exerciseNotes.find(notes, currentName)?.note
   const goal = goalFor(goals, currentName)
   const goalAhead = goal && !isReached(sessions, goal)
   const working = last && workingSets(last.entries)
@@ -258,6 +262,12 @@ function WorkoutForm({
     else if (templateEntryFor(name)) fillIn(templateEntryFor(name))
   }
 
+  // An exercise with its own rest starts it even where the general one is off.
+  const startRest = (name) => {
+    const seconds = exerciseNotes.find(notes, name)?.rest ?? restSeconds
+    if (restTimer && seconds) restTimer.start(seconds)
+  }
+
   const handleExerciseSelect = (name) => {
     setExerciseName(name)
     fillInFor(name)
@@ -285,7 +295,7 @@ function WorkoutForm({
       setWarmup(false)
       fillInFor(finalName)
     } else resetExerciseForm()
-    if (restTimer && restSeconds) restTimer.start(restSeconds)
+    startRest(finalName)
   }
 
   // Entries of one exercise next to each other are one exercise with sets that differ (lib/setLog.js).
@@ -336,7 +346,7 @@ function WorkoutForm({
     const added = count > doneOf(group)
     setDoneOf(group, count)
     setDoneMessage(t("{name}: hotové série {count} z celkem {all}", { name: group.name, count, all: setCount(group.entries) }))
-    if (added && restTimer && restSeconds) restTimer.start(restSeconds)
+    if (added) startRest(group.name)
   }
 
   const handleSubmit = (e) => {
@@ -515,6 +525,8 @@ function WorkoutForm({
               </select>
             )}
           </div>
+
+          {cue && <p className="exercise-cue">{cue}</p>}
 
           {(last || templateEntry) && (
             <div className="last-time" aria-live="polite">

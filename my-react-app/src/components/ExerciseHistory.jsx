@@ -2,6 +2,7 @@
 // Everything about one exercise, over whatever is on the screen (also over the workout form): its best
 // sets, the 1RM chart and every session.
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
+import ExerciseNote from "./ExerciseNote"
 import ExerciseSets from "./ExerciseSets"
 import GoalSection from "./GoalSection"
 import Icon from "./Icon"
@@ -24,9 +25,10 @@ const fullDate = (date) => formatWorkoutDate(date, { withYear: true })
 // workouts: the whole log. records: standingRecords in lib/records.js.
 // today: a lift is called stuck only while it is being trained.
 // goal: { weight, reps } or null; onGoalChange(goal or null) as in GoalSection.jsx.
+// note, onNoteChange(value or null) as in ExerciseNote.jsx.
 // onRename(name, onProgress) as in RenameExercise.jsx; without it the name stays.
 // onClose() is called once the dialog has closed, however that happened.
-function ExerciseHistory({ name, workouts, records, units, today = null, goal = null, onGoalChange, onRename, onClose }) {
+function ExerciseHistory({ name, workouts, records, units, today = null, goal = null, onGoalChange, note = null, onNoteChange, onRename, onClose }) {
   const id = useId()
   const dialogRef = useRef(null)
   const [shown, setShown] = useState(PAGE_SIZE)
@@ -78,6 +80,9 @@ function ExerciseHistory({ name, workouts, records, units, today = null, goal = 
         {onGoalChange && oneRepMax.length > 0 && (
           <GoalSection goal={goal} progress={goalNow} heaviest={best[0]} units={units} today={today ?? new Date()} onChange={onGoalChange} />
         )}
+
+        {/* The key: another name after a rename may have a note of its own. */}
+        {onNoteChange && <ExerciseNote key={name} value={note} onChange={onNoteChange} />}
 
         {best.length > 0 && (
           <section>

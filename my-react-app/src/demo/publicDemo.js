@@ -4,6 +4,7 @@
 // the same for everybody.
 import { replaceTable, supabase } from "./demoSupabaseClient.js"
 import { DEMO_USER, demoStorage } from "../lib/demoMode.js"
+import { exerciseNotes } from "../lib/exerciseNotes.js"
 import { goalsKey } from "../lib/goals.js"
 import { msg, t } from "../lib/i18n.js"
 
@@ -129,6 +130,7 @@ export function halfYear(today) {
 
 const now = new Date()
 demoStorage().setItem(goalsKey(user_id), JSON.stringify(DEMO_GOALS))
+demoStorage().setItem(exerciseNotes.keyFor(user_id), JSON.stringify({ "deadlift (conventional)": { note: t("Pás až od 140 kg, tyč u holení."), rest: 180 } }))
 replaceTable("workouts", halfYear(now))
 replaceTable("weekly_plans", [{ id: "demo-plan", user_id, days: DEMO_PLAN }])
 replaceTable("weekly_plan_history", [{ user_id, week_start: toIso(monday(now, WEEKS - 1)), days: DEMO_PLAN }])
