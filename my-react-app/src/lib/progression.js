@@ -46,7 +46,7 @@ export function suggestProgression(last, { repRange = "6-10", units = "metric" }
   const step = WEIGHT_STEP[units] ?? WEIGHT_STEP.metric
   const heavier = fromDisplayWeight(nextStep(toDisplayWeight(weight, units), step), units)
   if (reserve === 0 && (weight === 0 || reps < max)) return { sets, reps, weight, reason: "limit" }
-  if (reserve >= EASY && weight > 0 && reps < max && !(last.lighter > 0) && reserveWith(heavier, last) >= 1) {
+  if (reserve >= EASY && weight > 0 && reps >= min && reps < max && !(last.lighter > 0) && reserveWith(heavier, last) >= 1) {
     return { sets, reps, weight: heavier, reason: "easy" }
   }
   if (weight === 0) return { sets, reps: reps + 1, weight: 0, reason: "bodyweight" }

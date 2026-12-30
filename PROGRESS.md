@@ -2,6 +2,9 @@
 
 ## 2026-12-30 (61st run): repetitions in reserve
 
+A review of everything since #108 found three faults, fixed here: a missing file under `/assets` was cached as missing for a year (since #113; now a
+day), more weight for an easy set below the rep range, and `?demo=1` broken by changing the language.
+
 - An entry of a workout can have `rpe` (`lib/effort.js`: 10 minus the repetitions left), as Strong and Hevy write it. It is in the `exercises`
   JSON, so there is no migration. An entry stands for equal sets, so a set with its own effort becomes an entry of its own; everything that reads
   entries already puts equal neighbours together again, and the import compares workouts without it.

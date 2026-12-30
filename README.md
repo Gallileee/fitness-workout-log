@@ -260,7 +260,7 @@ cd .. && npm audit
 
 - Every row in the database belongs to a user, and Supabase's row level security lets nobody else read or change it (`supabase/migrations`). The key in the browser bundle is the public one.
 - The sign-in is kept in `localStorage`, as supabase-js does it, so a foreign script in the page could take it. A Content Security Policy (`my-react-app/securityPlugin.js`) lets the browser run only the app's own files and talk only to the app and its Supabase project. The build writes it into `index.html`.
-- `vercel.json` adds what only headers can say: no other site may show the app in a frame, files are what they say they are. Files with a hash in their name are cached for a year.
+- `vercel.json` adds what only headers can say: no other site may show the app in a frame, files are what they say they are. Files with a hash in their name are cached for a day, not longer: Vercel puts the header on a missing file too, and the service worker keeps them anyway.
 - What a user types is never put into the page as HTML, and the CSV export disarms cells that a spreadsheet would run as a formula.
 
 ## Limitations

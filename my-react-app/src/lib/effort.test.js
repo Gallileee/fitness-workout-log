@@ -79,6 +79,8 @@ describe("the suggestion", () => {
     expect(suggest([bench(3, 8, 80, 7)])).toEqual({ sets: 3, reps: 8, weight: 82.5, reason: "easy" })
     // On a light dumbbell the next step is too much for three spare repetitions.
     expect(suggest([bench(3, 8, 10, 7)])).toMatchObject({ reps: 9, weight: 10, reason: "reps" })
+    // Fewer repetitions than the range has: more of them first.
+    expect(suggest([bench(3, 4, 100, 6)])).toMatchObject({ reps: 5, weight: 100, reason: "reps" })
     // Some sets were lighter: all of them with this weight first.
     expect(suggest([bench(2, 8, 80, 7), bench(1, 8, 75)])).toMatchObject({ reps: 9, weight: 80, reason: "reps" })
   })
@@ -91,7 +93,7 @@ describe("the suggestion", () => {
     for (let weight = 2.5; weight <= 200; weight += 2.5) {
       for (let reps = 1; reps <= 9; reps++) {
         for (const reserve of [3, 4]) {
-          const next = suggest([bench(3, reps, weight, rpeOf(reserve))])
+          const next = suggest([bench(3, reps, weight, rpeOf(reserve))], { repRange: "1-10" })
           if (reps + reserve > 10 || next.reps > 10) continue // the estimate goes up to 10
           expect(estimateOneRepMax(next.weight, next.reps)).toBeLessThanOrEqual(estimateOneRepMax(weight, reps + reserve) + 0.1)
         }
