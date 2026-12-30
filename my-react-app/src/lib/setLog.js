@@ -24,6 +24,18 @@ export function groupExercises(exercises) {
   return groups
 }
 
+// `list` with the exercise that starts at `start` moved by one place, up (-1) or down (1). Two exercises of the same name that
+// come together this way become one, as everywhere.
+export function moveExercise(list, start, by) {
+  const groups = groupExercises(list)
+  const at = groups.findIndex((g) => g.start === start)
+  const to = at + by
+  if (at < 0 || to < 0 || to >= groups.length) return list
+  const [moved] = groups.splice(at, 1)
+  groups.splice(to, 0, moved)
+  return groups.flatMap((g) => g.entries)
+}
+
 // All sets of an exercise, warm-ups too.
 export const setCount = (entries) => entries.reduce((sum, ex) => sum + setsIn(ex), 0)
 
