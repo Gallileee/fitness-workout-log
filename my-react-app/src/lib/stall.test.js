@@ -52,6 +52,10 @@ describe("liftProgress", () => {
     expect(progress([...times(5, SAME), [set(3, 5, 90)], [set(3, 5, 90)]])).toMatchObject({ lighter: false, attempts: 1 })
   })
 
+  test("an ordinary session after a day of heavy singles isn't a lighter one", () => {
+    expect(progress([SAME, [set(1, 1, 120)], SAME])).toMatchObject({ lighter: false, before: null, attempts: 1 })
+  })
+
   test("after a break over three weeks the old bests don't count", () => {
     const items = [...times(3, [set(3, 5, 120)]).map((s, i) => [i * 7, ...s]), [36, set(3, 5, 80)], [43, set(3, 5, 85)], [50, set(3, 5, 90)], [57, set(3, 5, 95)], [64, set(3, 5, 97.5)]]
     expect(progress(items)).toMatchObject({ stalled: false, attempts: 0, lighter: false })

@@ -8,7 +8,7 @@ same again, forever. And after a deliberately lighter workout it goes on from th
 One pass over an exercise's sessions, oldest first (`lib/stall.js`). A session is
 
 - **better** when it has a set no earlier set beats in weight and repetitions at once (`bestSets`), or over 1 % more work in total;
-- **lighter** when its working weight is at most 90 % of the session before: a rest, not a failed attempt. It clears the count;
+- **lighter** when its working weight is at most 90 % of the session before and it is less work: a rest, not a failed attempt. It clears the count;
 - otherwise an **attempt**.
 
 A lift is stuck after 4 attempts in a row, at least 14 days after it last got better. The bar is high on purpose: a false alarm costs a

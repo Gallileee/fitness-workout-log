@@ -12,7 +12,7 @@ const ATTEMPTS = 4 // sessions in a row that weren't better
 const MIN_DAYS = 14 // since the last better one
 const BREAK_DAYS = 21 // a longer break starts from nothing
 const RECENT_DAYS = 28 // a lift left alone for longer isn't stuck
-const LIGHTER = 0.9 // this part of the last working weight or less is a rest, not an attempt
+const LIGHTER = 0.9 // this part of the last working weight or less, with less work, is a rest, not an attempt
 const MORE_WORK = 1.01 // so that a weight rounded to 0.1 kg isn't progress
 
 const daysBetween = (from, to) => Math.round((to - from) / 86_400_000)
@@ -25,7 +25,7 @@ const workOf = (entries) => workingEntries(entries).reduce((sum, ex) => sum + ex
 // was a lighter one, and `before` has the entries of the one before it.
 export function liftProgress(sessions, { on }) {
   let state = { attempts: 0, betterOn: null, lighter: false, before: null }
-  let last = null // { day, weight, entries } of the session before
+  let last = null // { day, weight, work, entries } of the session before
   let best = [] // the best sets since the last break
   let mostWork = 0
 
@@ -41,7 +41,7 @@ export function liftProgress(sessions, { on }) {
     const nextBest = bestSets([{ date, entries }, { date, entries: best.map((set) => ({ ...set, sets: 1 })) }]) // newest first
     const work = workOf(entries)
     const better = work > mostWork * MORE_WORK || nextBest.some((set) => !best.some((old) => sameSet(old, set)))
-    const lighter = last !== null && working.weight > 0 && working.weight <= last.weight * LIGHTER
+    const lighter = last !== null && working.weight > 0 && working.weight <= last.weight * LIGHTER && work < last.work
     state = {
       attempts: better || lighter ? 0 : state.attempts + 1,
       betterOn: better ? date : state.betterOn,
@@ -50,7 +50,7 @@ export function liftProgress(sessions, { on }) {
     }
     best = nextBest
     mostWork = Math.max(mostWork, work)
-    last = { day, weight: working.weight, entries }
+    last = { day, weight: working.weight, work, entries }
   }
 
   const stalled =
