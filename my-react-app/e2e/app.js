@@ -18,8 +18,9 @@ export const test = base.extend({
     })
     await page.goto(`/?demo&lang=${lang}`)
     await expect(page.getByRole('note')).toBeVisible()
+    page.expected = [] // errors a test causes on purpose
     await use(page)
-    expect(problems).toEqual([])
+    expect(problems.filter((problem) => !page.expected.some((pattern) => pattern.test(problem)))).toEqual([])
   },
 })
 

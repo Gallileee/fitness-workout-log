@@ -16,6 +16,11 @@ function createApp({ buildPath = DEFAULT_BUILD_PATH } = {}) {
 
   const app = express()
   app.disable('x-powered-by')
+  // The rest of the policy is in index.html (my-react-app/securityPlugin.js). Vercel has the same headers in vercel.json.
+  app.use((req, res, next) => {
+    res.set({ 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' })
+    next()
+  })
 
   // Vite puts content hashes into asset file names, so they can be cached for a long time.
   app.use('/assets', express.static(path.join(buildPath, 'assets'), { immutable: true, maxAge: '1y' }))
