@@ -1,5 +1,13 @@
 # Progress log
 
+## 2026-12-30 (58th run): a content security policy
+
+- `my-react-app/securityPlugin.js` writes the policy into `index.html` at build time, with the hash of the inline script and the address of the
+  Supabase project from `VITE_SUPABASE_URL`. **A new outside address (an API, an image host) has to be added there**; the browser tests
+  fail on anything it stops, because it is an error in the console.
+- They found the first one at once: Vite puts files under 4 kB into the CSS, also fonts nobody uses. Fonts stay files now.
+- The headers are in `my-react-app/vercel.json` and `server.js`. `vercel dev` and previews add their own toolbar, which the policy stops; the app isn't affected.
+
 ## 2026-12-30 (57th run): a faster start, measured
 
 On a slow phone (1.6 Mbit/s, 150 ms, a 4 times slower processor), median of 5 to 7 cold starts in Edge:

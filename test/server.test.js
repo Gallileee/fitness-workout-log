@@ -31,6 +31,14 @@ async function get(urlPath, options) {
   return fetch((await serverUrl) + urlPath, options)
 }
 
+test('says who may show the app in a frame, and not to guess types', async () => {
+  for (const address of ['/', '/assets/index-abc123.js', '/api/x']) {
+    const { headers } = await get(address)
+    assert.equal(headers.get('content-security-policy'), "frame-ancestors 'none'")
+    assert.equal(headers.get('x-content-type-options'), 'nosniff')
+  }
+})
+
 // --- static files ---
 
 test('serves index.html at /', async () => {
