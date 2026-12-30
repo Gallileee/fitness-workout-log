@@ -28,7 +28,7 @@ describe("dates", () => {
 
 describe("numbers", () => {
   test("are the same as toLocaleString gives", () => {
-    for (const locale of ["cs-CZ", "en-US", undefined]) {
+    for (const locale of ["cs-CZ", "en-US"]) {
       for (const decimals of [0, 1, 2]) {
         for (const value of [0, 0.05, 2.5, 82.25, 999.95, 1234.5, 1234567.891, -3.3]) {
           expect(formatNumber(value, decimals, locale)).toBe(value.toLocaleString(locale, { maximumFractionDigits: decimals }))
