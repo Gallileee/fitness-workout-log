@@ -638,6 +638,7 @@ export default {
   "Uložit ho znovu": "Save it again",
   "Zahodit úpravu": "Discard the edit",
   "Trénink se má smazat, ale mezitím se v jiné záložce změnil:": "This workout is to be deleted, but it was changed in another tab in the meantime:",
+  "Trénink byl smazaný, ale opožděné odeslání ho do účtu nejspíš vrátilo:": "This workout was deleted, but sending it late has probably put it back in the account:",
   "Trénink se má smazat, ale mezitím se jinde změnil:": "This workout is to be deleted, but it was changed somewhere else in the meantime:",
   "Přesto smazat": "Delete it anyway",
   "Nemazat": "Don't delete",

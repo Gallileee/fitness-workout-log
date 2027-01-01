@@ -13,6 +13,7 @@ import {
   settleChange,
   versionOf,
 } from "./pendingChanges"
+import { startDeletion, startSend, takeBack } from "./lateSends"
 import { requireSession } from "./session"
 import { t } from "./i18n.js"
 
@@ -59,6 +60,7 @@ const matching = (query, conditions) =>
 // Applies a change (pendingChanges.js) to the account. Returns { row } with what is there now
 // (null once deleted) or { conflict: { theirs } } when the account has another version, and
 // nothing is written. Throws when it can't tell; err.status is the server's answer, if any.
+// inserted: the workout wasn't there and this request created it.
 export async function applyChange(supabase, userId, change) {
   const { id, next } = change
   const table = () => supabase.from("workouts")
@@ -103,10 +105,49 @@ export async function applyChange(supabase, userId, change) {
       // Then compare first and write right after. With no connection the reading fails as well.
       plain = true
     }
-    if (written?.length) return { row: next ? written[0] : null }
+    if (written?.length) return { row: next ? written[0] : null, ...(!expected && { inserted: true }) }
     look = true
   }
   throw new Error(t("trénink se v účtu nepovedlo změnit, zkus to za chvíli"))
+}
+
+// applyChange, which also remembers new workouts on their way and deletions made meanwhile (lateSends.js). Returns
+// broughtBack: true when the request came after the lifter had deleted the workout and created it again; give the
+// row to takeBack() then.
+export async function writeChange(supabase, storage, userId, change) {
+  if (!change.next) {
+    const deletion = startDeletion(storage, userId, change.id)
+    try {
+      const result = await applyChange(supabase, userId, change)
+      if (result.conflict) deletion.failed()
+      else deletion.done()
+      return result
+    } catch (err) {
+      // Without an answer it may have been deleted.
+      if (!isNetworkError(err)) deletion.failed()
+      throw err
+    }
+  }
+  // Only over a version in the account: it can't create a workout.
+  if (!mayReplace(change, null)) return applyChange(supabase, userId, change)
+  return sending(storage, userId, change.id, change.next, () => applyChange(supabase, userId, change))
+}
+
+// Runs request(), which may create the workout and returns { row, inserted }.
+async function sending(storage, userId, id, version, request) {
+  const send = startSend(storage, userId, id, version)
+  let result
+  try {
+    result = await request()
+  } catch (err) {
+    // Anything but a refusal may still have arrived, or arrive later.
+    if (isRefusal(err.status)) send.answered()
+    else send.lost()
+    throw err
+  }
+  const broughtBack = Boolean(result.inserted) && (await send.broughtBack())
+  send.answered()
+  return broughtBack ? { ...result, broughtBack } : result
 }
 
 const oldestFirst = (a, b) => (a.queuedAt || "").localeCompare(b.queuedAt || "")
@@ -146,16 +187,19 @@ export async function sendQueue(supabase, storage, userId, { onRow, onQueue }) {
   }
 
   async function sendNew(item) {
-    let row
+    let result
     try {
-      const rows = await answer(
-        supabase
-          .from("workouts")
-          .upsert({ ...pendingRow(item), user_id: userId }, { onConflict: "id", ignoreDuplicates: true })
-          .select(),
-      )
-      // A duplicate gives no row back: it arrived earlier, and may have been edited since.
-      row = rows?.[0] ?? (await answer(supabase.from("workouts").select("*").eq("id", item.id).eq("user_id", userId).maybeSingle()))
+      result = await sending(storage, userId, item.id, item, async () => {
+        const rows = await answer(
+          supabase
+            .from("workouts")
+            .upsert({ ...pendingRow(item), user_id: userId }, { onConflict: "id", ignoreDuplicates: true })
+            .select(),
+        )
+        if (rows?.length) return { row: rows[0], inserted: true }
+        // A duplicate gives no row back: it arrived earlier, and may have been edited since.
+        return { row: await answer(supabase.from("workouts").select("*").eq("id", item.id).eq("user_id", userId).maybeSingle()) }
+      })
     } catch (err) {
       if (!isRefusal(err.status)) throw err
       await requireSession(supabase, userId)
@@ -164,17 +208,19 @@ export async function sendQueue(supabase, storage, userId, { onRow, onQueue }) {
     }
     // If it was edited or deleted while on its way, that is a change by now and goes out next.
     removePending(storage, userId, item.id)
-    onRow(item.id, row)
+    if (result.broughtBack) takeBack(storage, userId, result.row)
+    onRow(item.id, result.row)
     onQueue()
   }
 
   async function sendChange(change) {
     try {
-      const result = await applyChange(supabase, userId, change)
+      const result = await writeChange(supabase, storage, userId, change)
       if (result.conflict) {
         markConflict(storage, userId, change.id, result.conflict.theirs)
       } else {
         settleChange(storage, userId, change.id, result.row)
+        if (result.broughtBack) takeBack(storage, userId, result.row)
         onRow(change.id, result.row)
       }
     } catch (err) {

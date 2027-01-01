@@ -1,5 +1,17 @@
 # Progress log
 
+## 2027-01-01: a deleted workout still came back
+
+The lock of the 55th run makes tabs take turns. Four ways around it were left, each now a test in `e2e/twoTabs.spec.js` that fails on the old code:
+a browser without Web Locks, a first tab so slow that the second goes ahead after 20 seconds, a tab closed while its request is on its way, and one unsaved workout saved from the form in two tabs, which
+never used the lock.
+
+- `lib/lateSends.js` notes in the browser which new workouts are on their way, and which were deleted meanwhile. An insert that isn't a duplicate gives its row back, so a tab whose late request
+  created the workout again knows it did, and queues deleting exactly that version. That goes through the usual queue: it survives no signal and signing out, and can be taken back.
+- When nobody hears that answer (a closed tab, a lost answer), the next load finds the workout and **asks**. Deleting it without asking could lose one that another device put back on purpose.
+- The notes are prints of a version without its text, one key each (two tabs writing one list would overwrite each other), and are ignored after a day. A full storage only means the old behaviour.
+- Left: a deletion on **another device** while the request is out. This browser can't know of it; that needs a record of deletions in the database.
+
 ## 2026-12-30: the muscles table is in the live project
 
 - The owner ran `20261211000000_exercise_muscles.sql`. Compared with the file by reading the database: columns, checks, the unique key, RLS and its four policies are the same.

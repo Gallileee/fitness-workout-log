@@ -10,8 +10,9 @@
 //   next      the version to save, null to delete the workout
 //   before    for a deletion, the version it was deleted from (undoing goes back to it)
 //   refusal   why the server refused it
-//   conflict  { theirs, local? }: the account has (or, local, another tab queued) a version the
-//             lifter hasn't seen. Nothing is sent until they pick one.
+//   conflict  { theirs, local?, returned? }: the account has (or, local, another tab queued) a version
+//             the lifter hasn't seen, or (returned) one they deleted and a late request brought back
+//             (lateSends.js). Nothing is sent until they pick one.
 //
 // A version is { date, type, exercises, note }; null stands for "not there". They are stored as
 // they came, not cleaned up like a draft: a comparison with the account must be exact, and an
@@ -47,7 +48,7 @@ function sortKeys(value) {
   return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sortKeys(value[key])]))
 }
 
-const fingerprint = (version) =>
+export const fingerprint = (version) =>
   version && JSON.stringify([version.date ?? null, version.type ?? null, version.note || "", sortKeys(version.exercises ?? [])])
 
 export const sameVersion = (a, b) => fingerprint(a ?? null) === fingerprint(b ?? null)
@@ -137,7 +138,7 @@ export function queueChange(storage, userId, { id, from, next: rawNext, tried = 
     : { id, base: seen, known: [], next, queuedAt: at }
   if (!next && seen) result.before = seen
   for (const version of tried ? [...known, next] : known) result.known = withKnown(result.known, version)
-  if (conflict) result.conflict = { theirs: conflict.theirs }
+  if (conflict) result.conflict = { theirs: conflict.theirs, ...(conflict.returned && { returned: true }) }
   // Another tab queued something this one hadn't shown when the form was opened.
   else if (queued && !sameVersion(queued.next, seen) && !sameVersion(queued.next, next)) {
     result.conflict = { theirs: queued.next, local: true }

@@ -1,9 +1,10 @@
 // Tests in real browsers (e2e/), against the production build and its demo, so they need no account.
 //   npm run build && npm run e2e
 // Without Playwright's own browsers: E2E_CHANNEL=msedge npm run e2e -- --project=desktop
+// E2E_PORT: another port, when 4173 is taken.
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 4173
+const PORT = Number(process.env.E2E_PORT ?? 4173)
 
 export default defineConfig({
   testDir: './e2e',
