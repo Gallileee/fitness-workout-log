@@ -109,7 +109,7 @@ function ExerciseList({ workout, units, records, onOpenExercise }) {
 // The workout changed somewhere else while this change waited: both versions, and a choice.
 // The card itself shows this device's version.
 function Conflict({ workout, units, onResolve }) {
-  const { local } = workout.conflict
+  const { local, returned } = workout.conflict
   const theirs = workout.conflict.theirs && readableWorkout(workout.conflict.theirs)
   const deleting = workout.change === "delete"
   let text
@@ -122,7 +122,9 @@ function Conflict({ workout, units, onResolve }) {
     mine = t("Uložit ho znovu")
     other = t("Zahodit úpravu")
   } else if (deleting) {
-    text = local ? t("Trénink se má smazat, ale mezitím se v jiné záložce změnil:") : t("Trénink se má smazat, ale mezitím se jinde změnil:")
+    if (returned) text = t("Trénink byl smazaný, ale opožděné odeslání ho do účtu nejspíš vrátilo:")
+    else if (local) text = t("Trénink se má smazat, ale mezitím se v jiné záložce změnil:")
+    else text = t("Trénink se má smazat, ale mezitím se jinde změnil:")
     mine = t("Přesto smazat")
     other = t("Nemazat")
   } else {

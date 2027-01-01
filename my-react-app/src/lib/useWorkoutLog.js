@@ -17,7 +17,8 @@ import {
 } from "./deviceCopy"
 import { addPending, isNetworkError, pendingKey } from "./pendingWorkouts"
 import { changesKey, isQueued, queueChange, readQueue, versionOf, withQueue } from "./pendingChanges"
-import { applyChange, sendQueue } from "./workoutSync"
+import { sendQueue, writeChange } from "./workoutSync"
+import { askAboutReturned, takeBack } from "./lateSends"
 import { inOneTab } from "./otherTabs"
 import { requireSession } from "./session"
 import { formatSets, formatWarmups, groupExercises } from "./setLog"
@@ -145,7 +146,8 @@ export function useWorkoutLog(user, units) {
     setPendingSync({ busy: true, error: "" })
     let message = ""
     try {
-      // Two tabs could send the same workout, and the slower one bring it back after it was deleted.
+      // Two tabs could send the same workout, and the slower one bring it back after it was deleted. Where they
+      // can't wait for each other, lib/lateSends.js takes it out again.
       await inOneTab(`fitness.sync.${queueUserId}`, () =>
         sendQueue(supabase, browserStorage(), queueUserId, { onRow: applyRow, onQueue: refreshQueue }),
       )
@@ -192,6 +194,7 @@ export function useWorkoutLog(user, units) {
         // Something was written while the answer was on its way: it may be out of date already.
         for (let writes = -1; !cancelled && writes !== writesRef.current; ) {
           writes = writesRef.current
+          const askedAt = Date.now()
           const { data, error } = await supabase
             .from("workouts")
             .select("*")
@@ -204,6 +207,7 @@ export function useWorkoutLog(user, units) {
             const loaded = { rows: data || [], at, partial: false }
             saveWorkoutsCopy(browserStorage(), user.userId, { workouts: loaded.rows, at })
             setAccount((prev) => (prev.userId === user.userId ? { ...prev, workouts: loaded } : prev))
+            if (askAboutReturned(browserStorage(), user.userId, loaded.rows, askedAt)) refreshQueue()
           }
         }
         if (!cancelled) syncPending()
@@ -219,7 +223,7 @@ export function useWorkoutLog(user, units) {
     return () => {
       cancelled = true
     }
-  }, [user, loadAttempt, syncPending])
+  }, [user, loadAttempt, syncPending, refreshQueue])
 
   // LOAD TEMPLATES
   useEffect(() => {
@@ -323,15 +327,19 @@ export function useWorkoutLog(user, units) {
     try {
       await requireSession(supabase, user.userId)
       sent = true
-      result = await applyChange(supabase, user.userId, { id, base: from, known, next })
+      result = await writeChange(supabase, storage, user.userId, { id, base: from, known, next })
     } catch (err) {
       // The request may have arrived even though its answer didn't.
       if (isNetworkError(err)) return keep({ tried: sent })
       throw err
     }
     if (result.conflict) return keep({ conflict: result.conflict })
+    const again = result.broughtBack && takeBack(storage, user.userId, result.row)
     applyRow(id, result.row)
-    return true
+    if (!again) return true
+    refreshQueue()
+    syncPending()
+    return false
   }
 
   // Without crypto.randomUUID (plain http) the database makes the id, and the workout can't be queued.
